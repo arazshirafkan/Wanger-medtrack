@@ -110,6 +110,9 @@ declare
   visible_count integer;
   occurrence_count integer;
   created_medication_id uuid;
+  old_schedule_id uuid;
+  old_occurrence_count integer;
+  old_schedule_count integer;
   rejected boolean := false;
   error_message text;
 begin
@@ -191,7 +194,7 @@ begin
     'Synthetic medication via validated RPC',
     '5 mg',
     'Synthetic test record',
-    '[{"local_time":"09:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
+    '[{"local_time":"00:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
     'UTC'
   );
   if created_medication_id is null then
@@ -199,6 +202,57 @@ begin
   end if;
 
   perform public.ensure_dose_occurrences(2);
+
+  select id into old_schedule_id
+  from public.medication_schedule_versions
+  where medication_id = created_medication_id
+    and user_id = '10000000-0000-4000-8000-000000000001'
+    and effective_until is null;
+
+  select count(*) into old_occurrence_count
+  from public.dose_occurrences
+  where medication_id = created_medication_id
+    and schedule_version_id = old_schedule_id
+    and scheduled_for < now();
+
+  if old_occurrence_count = 0 then
+    raise exception 'Schedule revision setup failure: no historical occurrence was generated';
+  end if;
+
+  perform public.save_medication_with_schedule(
+    created_medication_id,
+    'Synthetic medication via validated RPC',
+    '5 mg',
+    'Revised synthetic schedule',
+    '[{"local_time":"10:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
+    'UTC'
+  );
+
+  select count(*) into old_schedule_count
+  from public.medication_schedule_versions
+  where medication_id = created_medication_id
+    and user_id = '10000000-0000-4000-8000-000000000001';
+
+  if old_schedule_count <> 2 then
+    raise exception 'Schedule revision failure: expected two immutable versions, got %', old_schedule_count;
+  end if;
+
+  if not exists (
+    select 1 from public.medication_schedule_versions
+    where id = old_schedule_id and effective_until is not null
+  ) then
+    raise exception 'Schedule revision failure: prior version was not closed';
+  end if;
+
+  if not exists (
+    select 1 from public.dose_occurrences
+    where medication_id = created_medication_id
+      and schedule_version_id = old_schedule_id
+      and scheduled_for < now()
+  ) then
+    raise exception 'Schedule revision failure: historical occurrence was not preserved';
+  end if;
+
   select count(*) into occurrence_count
   from public.dose_occurrences
   where user_id = '10000000-0000-4000-8000-000000000001';
