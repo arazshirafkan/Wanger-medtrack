@@ -35,16 +35,6 @@ Deno.serve(async (request) => {
   if (!allowedTasks.has(task)) return jsonError("This assistant task is not allowed.", 400);
   if (!prompt || prompt.length > 3000 || context.length > 8000) return jsonError("Prompt or context is empty or too long.", 400);
   const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
-  if (isBlockedClinicalRequest(prompt)) {
-    await admin.from("ai_request_audit").insert({
-      user_id: userId,
-      provider: Deno.env.get("AI_PROVIDER") ?? "openai-compatible",
-      model: Deno.env.get("AI_MODEL") ?? "unconfigured",
-      task_category: task,
-      outcome: "blocked",
-    });
-    return jsonError("این دستیار برای تشخیص، تصمیم درمانی یا تعیین اقدام درباره دوز دارو طراحی نشده است. برای چنین پرسشی با پزشک یا داروساز تماس بگیر.", 422);
-  }
 
   const { data: preferences, error: preferenceError } = await admin.from("user_preferences")
     .select("ai_enabled").eq("user_id", userId).maybeSingle();
@@ -58,6 +48,18 @@ Deno.serve(async (request) => {
     .gte("created_at", hourAgo);
   if (rate.error) return jsonError("Could not verify request limits.", 500);
   if ((rate.count ?? 0) >= 20) return jsonError("Hourly assistant request limit reached.", 429);
+
+  if (isBlockedClinicalRequest(prompt)) {
+    await admin.from("ai_request_audit").insert({
+      user_id: userId,
+      provider: Deno.env.get("AI_PROVIDER") ?? "openai-compatible",
+      model: Deno.env.get("AI_MODEL") ?? "unconfigured",
+      task_category: task,
+      outcome: "blocked",
+    });
+    return jsonError("این دستیار برای تشخیص، تصمیم درمانی یا تعیین اقدام درباره دوز دارو طراحی نشده است. برای چنین پرسشی با پزشک یا داروساز تماس بگیر.", 422);
+  }
+
 
   const baseUrl = Deno.env.get("AI_BASE_URL");
   const apiKey = Deno.env.get("AI_API_KEY");
