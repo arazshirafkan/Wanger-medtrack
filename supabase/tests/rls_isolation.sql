@@ -72,6 +72,30 @@ values
   ('medical-documents', '10000000-0000-4000-8000-000000000001/a.pdf', '10000000-0000-4000-8000-000000000001'),
   ('medical-documents', '10000000-0000-4000-8000-000000000002/b.pdf', '10000000-0000-4000-8000-000000000002');
 
+-- Anonymous browser sessions must not see or create health data.
+set local role anon;
+do $test$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 0 then
+    raise exception 'Anonymous isolation failure: anonymous role can read medications';
+  end if;
+  select count(*) into visible_count from storage.objects where bucket_id = 'medical-documents';
+  if visible_count <> 0 then
+    raise exception 'Anonymous storage failure: anonymous role can read private documents';
+  end if;
+  begin
+    insert into public.medications (user_id, display_name)
+    values ('10000000-0000-4000-8000-000000000001', 'Anonymous write attempt');
+    raise exception 'Anonymous write failure: anonymous role inserted a medication';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$test$;
+reset role;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
