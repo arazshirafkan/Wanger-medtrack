@@ -33,7 +33,7 @@ begin
     select 1 from public.push_subscriptions ps where ps.user_id = new.user_id
   ) and coalesce((
     select rp.enabled from public.reminder_preferences rp where rp.user_id = new.user_id
-  ), true) then
+  ), false) then
     insert into public.notification_jobs(user_id, occurrence_id, scheduled_for)
     values (new.user_id, new.id, new.scheduled_for)
     on conflict (user_id, occurrence_id, scheduled_for) do nothing;
@@ -56,7 +56,7 @@ as $$
 begin
   if coalesce((
     select rp.enabled from public.reminder_preferences rp where rp.user_id = new.user_id
-  ), true) then
+  ), false) then
     insert into public.notification_jobs(user_id, occurrence_id, scheduled_for)
     select o.user_id, o.id, o.scheduled_for
     from public.dose_occurrences o
