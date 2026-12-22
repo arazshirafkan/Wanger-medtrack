@@ -154,7 +154,7 @@ begin
     null;
   end;
 
-  select id into first_event_id
+  select event_id into first_event_id
   from public.record_dose_event(
     '40000000-0000-4000-8000-000000000001',
     'taken',
@@ -163,7 +163,7 @@ begin
     null
   );
 
-  select id into retry_event_id
+  select event_id into retry_event_id
   from public.record_dose_event(
     '40000000-0000-4000-8000-000000000001',
     'taken',
@@ -176,7 +176,7 @@ begin
     raise exception 'Idempotency failure: retry created a second dose event';
   end if;
 
-  select id into correction_event_id
+  select event_id into correction_event_id
   from public.record_dose_event(
     '40000000-0000-4000-8000-000000000001',
     'skipped',
