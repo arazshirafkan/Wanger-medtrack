@@ -1,7 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
+import { loadWorkspace, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
 
@@ -54,6 +55,8 @@ export default function App() {
   const [events, setEvents] = useState<DoseEvent[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [dataError, setDataError] = useState('');
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
   const [showMeasurementForm, setShowMeasurementForm] = useState(false);
@@ -61,16 +64,43 @@ export default function App() {
   const [appointmentDraft, setAppointmentDraft] = useState({ title: '', clinician: '', startsAt: '' });
   const [measurementDraft, setMeasurementDraft] = useState({ kind: '', value: '', unit: '' });
 
+  useEffect(() => {
+    if (!configured || !user) return;
+    let active = true;
+    setWorkspaceLoading(true);
+    setDataError('');
+    void loadWorkspace(user.id).then((workspace) => {
+      if (!active) return;
+      setMedications(workspace.medications);
+      setAppointments(workspace.appointments);
+      setMeasurements(workspace.measurements);
+    }).catch((error: unknown) => {
+      if (active) setDataError(error instanceof Error ? error.message : 'بارگذاری اطلاعات با خطا روبه‌رو شد.');
+    }).finally(() => {
+      if (active) setWorkspaceLoading(false);
+    });
+    return () => { active = false; };
+  }, [configured, user?.id]);
+
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
     const today = new Date();
     return eventDate.toDateString() === today.toDateString();
   }), [events]);
 
-  function addMedication(event: FormEvent<HTMLFormElement>) {
+  async function addMedication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!medicationDraft.name.trim()) return;
-    setMedications((current) => [...current, { ...medicationDraft, id: createId() }]);
+    setDataError('');
+    try {
+      const record = configured && user
+        ? await saveMedication(user.id, medicationDraft)
+        : { ...medicationDraft, id: createId() };
+      setMedications((current) => [...current, record]);
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : 'ثبت دارو انجام نشد.');
+      return;
+    }
     setMedicationDraft({ name: '', strength: '', instructions: '', schedule: '' });
     setShowMedicationForm(false);
   }
@@ -84,18 +114,40 @@ export default function App() {
     }]);
   }
 
-  function addAppointment(event: FormEvent<HTMLFormElement>) {
+  async function addAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!appointmentDraft.title.trim() || !appointmentDraft.startsAt) return;
-    setAppointments((current) => [...current, { ...appointmentDraft, id: createId() }]);
+    setDataError('');
+    try {
+      const record = configured && user
+        ? await saveAppointment(user.id, appointmentDraft)
+        : { ...appointmentDraft, id: createId() };
+      setAppointments((current) => [...current, record]);
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : 'ثبت قرار انجام نشد.');
+      return;
+    }
     setAppointmentDraft({ title: '', clinician: '', startsAt: '' });
     setShowAppointmentForm(false);
   }
 
-  function addMeasurement(event: FormEvent<HTMLFormElement>) {
+  async function addMeasurement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!measurementDraft.kind.trim() || !measurementDraft.value.trim() || !measurementDraft.unit.trim()) return;
-    setMeasurements((current) => [...current, { ...measurementDraft, id: createId(), measuredAt: new Date().toISOString() }]);
+    if (!Number.isFinite(Number(measurementDraft.value))) {
+      setDataError('مقدار اندازه‌گیری باید عدد معتبر باشد.');
+      return;
+    }
+    setDataError('');
+    try {
+      const record = configured && user
+        ? await saveMeasurement(user.id, measurementDraft)
+        : { ...measurementDraft, id: createId(), measuredAt: new Date().toISOString() };
+      setMeasurements((current) => [...current, record]);
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : 'ثبت اندازه‌گیری انجام نشد.');
+      return;
+    }
     setMeasurementDraft({ kind: '', value: '', unit: '' });
     setShowMeasurementForm(false);
   }
@@ -137,9 +189,11 @@ export default function App() {
           <span className="preview-pill"><i /> پیش‌نمایش توسعه</span>
         </header>
 
+        {dataError && <div className="data-error" role="alert">{dataError}</div>}
+        {workspaceLoading && <div className="loading-note" role="status">در حال بارگذاری اطلاعات حساب…</div>}
         <div className="preview-warning" role="status">
           <span className="warning-icon">!</span>
-          <p><strong>حالت پیش‌نمایش:</strong> اطلاعاتی که اینجا وارد می‌کنی فقط در حافظه همین صفحه می‌ماند و با بارگذاری مجدد پاک می‌شود. تا راه‌اندازی ورود امن و پایگاه داده، اطلاعات واقعی سلامت وارد نکن.</p>
+          <p><strong>حالت پیش‌نمایش:</strong> در حالت پیش‌نمایش، داده‌ها فقط در حافظه صفحه می‌مانند. پس از ورود، داروها، قرارها و اندازه‌گیری‌ها در حساب امن ذخیره می‌شوند؛ ثبت سوابق مصرف تا تکمیل فاز بعدی همچنان پیش‌نمایش است.</p>
         </div>
 
         {section === 'overview' && (
