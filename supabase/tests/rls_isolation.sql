@@ -152,7 +152,7 @@ begin
     '20000000-0000-4000-8000-000000000001',
     '[{"local_time":"12:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
     'UTC',
-    now() + interval '1 second'
+    now() + interval '24 hours'
   );
   if (select count(*) from public.medication_schedule_versions
       where medication_id = '20000000-0000-4000-8000-000000000001'
