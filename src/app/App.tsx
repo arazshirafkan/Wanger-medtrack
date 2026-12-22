@@ -3,6 +3,7 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseOccurrenc
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadWorkspace, recordDoseEvent, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
+import { disablePushNotifications, enablePushNotifications } from '../data/notifications';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
 
@@ -58,6 +59,8 @@ export default function App() {
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [dataError, setDataError] = useState('');
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState('');
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
   const [showMeasurementForm, setShowMeasurementForm] = useState(false);
@@ -90,6 +93,24 @@ export default function App() {
     const today = new Date();
     return eventDate.toDateString() === today.toDateString();
   }), [events]);
+
+  async function updatePushNotifications(enable: boolean) {
+    if (!user || !configured) {
+      setPushMessage('برای فعال‌کردن اعلان‌ها ابتدا اتصال امن حساب را پیکربندی کن.');
+      return;
+    }
+    setPushBusy(true);
+    setPushMessage('');
+    try {
+      if (enable) await enablePushNotifications(user.id);
+      else await disablePushNotifications(user.id);
+      setPushMessage(enable ? 'اشتراک اعلان این مرورگر فعال شد.' : 'اشتراک اعلان این مرورگر غیرفعال شد.');
+    } catch (error) {
+      setPushMessage(error instanceof Error ? error.message : 'تغییر تنظیم اعلان انجام نشد.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   async function addMedication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -257,7 +278,7 @@ export default function App() {
         {section === 'documents' && <Placeholder title="مدارک پزشکی" text="آپلود امن فایل، فضای ذخیره‌سازی خصوصی، لینک دانلود موقت و کنترل دسترسی در فاز مدارک پزشکی پیاده‌سازی می‌شود." />}
         {section === 'reports' && <Placeholder title="گزارش‌ها و روندها" text="گزارش‌های توصیفی بر پایه رویدادهای ثبت‌شده ساخته می‌شوند. هیچ شاخصی به‌عنوان توصیه درمانی یا ارزیابی پزشکی نمایش داده نخواهد شد." />}
         {section === 'assistant' && <Placeholder title="دستیار هوشمند" text="دستیار تا زمان تکمیل درگاه امن، رضایت آگاهانه، محدودیت‌های ایمنی و آزمون‌های ارزیابی غیرفعال است. این بخش تشخیص یا توصیه دوز ارائه نخواهد کرد." />}
-        {section === 'settings' && <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب، زبان، منطقه زمانی، اعلان‌ها، خروجی داده و حذف حساب پس از اتصال سرویس هویت فعال می‌شوند." />}
+        {section === 'settings' && <section className="panel full-panel"><span className="eyebrow">حساب و ترجیحات</span><h3>تنظیمات و حریم خصوصی</h3><div className="settings-group"><div><strong>اعلان‌های مرورگر</strong><p>برای یادآوری‌های عمومی برنامه. متن اعلان شامل نام دارو یا اطلاعات حساس نیست.</p></div><div className="form-actions"><button className="primary-button" disabled={pushBusy || !configured || !user} onClick={() => void updatePushNotifications(true)}>فعال‌سازی اعلان‌ها</button><button className="secondary-button" disabled={pushBusy || !configured || !user} onClick={() => void updatePushNotifications(false)}>غیرفعال‌سازی</button></div>{pushMessage && <p className="settings-feedback" role="status">{pushMessage}</p>}</div><div className="settings-group"><strong>حساب کاربری</strong><p>{user?.email ?? 'حساب هنوز متصل نشده است.'}</p>{user && <button className="secondary-button" onClick={() => void signOut()}>خروج امن</button>}</div><div className="settings-group"><strong>حریم خصوصی</strong><p>اطلاعات سلامت فقط برای حساب مالک در نظر گرفته شده است. اشتراک‌گذاری با مراقب و پردازش هوش مصنوعی تا تکمیل کنترل‌های رضایت و دسترسی غیرفعال می‌ماند.</p></div></section>}
         <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
       </section>
     </main>
