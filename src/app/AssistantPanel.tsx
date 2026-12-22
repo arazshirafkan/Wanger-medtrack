@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { askAssistant, getAiConsent, setAiConsent } from '../data/ai';
+import { buildBlockedAiMessage, isAllowedAiTask, isProhibitedAiOutput, isProhibitedMedicalRequest } from '../domain/ai-safety';
 
 export default function AssistantPanel({ userId, configured }: { userId?: string; configured: boolean }) {
   const [consent, setConsent] = useState(false);
@@ -40,12 +41,20 @@ export default function AssistantPanel({ userId, configured }: { userId?: string
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!consent || !prompt.trim()) return;
+    if (!isAllowedAiTask(task)) {
+      setError('این نوع درخواست پشتیبانی نمی‌شود.');
+      return;
+    }
+    if (isProhibitedMedicalRequest(prompt)) {
+      setError(buildBlockedAiMessage(prompt));
+      return;
+    }
     setBusy(true);
     setError('');
     setAnswer('');
     try {
       const result = await askAssistant(task, prompt, context);
-      setAnswer(result.answer);
+      setAnswer(isProhibitedAiOutput(result.answer) ? buildBlockedAiMessage(prompt) : result.answer);
       setNotice(result.notice);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'درخواست دستیار انجام نشد.');
