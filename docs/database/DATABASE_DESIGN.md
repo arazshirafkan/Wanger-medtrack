@@ -17,7 +17,7 @@ profiles; user_preferences; medications; medication_schedule_versions; dose_occu
 Medication identity/catalog data is separate from a user's prescribed instructions. A medication record is not itself a prescription.
 
 ### Schedule versioning
-Changing a schedule creates a new version with effective dates. Historical occurrences remain linked to the version that generated them.
+Changing a schedule creates a new immutable version with an effective timestamp. Historical occurrences remain linked to the version that generated them. The initial UI accepts explicit 24-hour local times and stores daily rules with an IANA timezone; it does not yet generate reminders or infer a dose.
 
 ### Dose occurrence and events
 A dose occurrence represents a planned event, not proof of ingestion. Dose events record user-reported status and timestamp. Allowed states include taken, skipped, uncertain, and not_recorded. No automatic transition infers taken.
