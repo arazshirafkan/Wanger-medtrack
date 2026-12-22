@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseOccurrence, type DoseStatus } from '../domain/dose';
-import { useAuth } from '../auth/AuthProvider';
+import { useAuth } from '../auth/useAuth';
 import AuthScreen from '../auth/AuthScreen';
 import DocumentsPanel from './DocumentsPanel';
 import AssistantPanel from './AssistantPanel';
