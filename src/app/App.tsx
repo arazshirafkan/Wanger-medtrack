@@ -3,6 +3,7 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } 
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import NotificationSettings from './NotificationSettings';
+import HealthRecordsPanel from './HealthRecordsPanel';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
@@ -36,7 +37,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'dose-log', label: 'سوابق مصرف', icon: '✓' },
   { id: 'appointments', label: 'قرارها', icon: '▦' },
   { id: 'measurements', label: 'اندازه‌گیری‌ها', icon: '⌁' },
-  { id: 'documents', label: 'مدارک پزشکی', icon: '▤' },
+  { id: 'documents', label: 'سوابق سلامت', icon: '▤' },
   { id: 'reports', label: 'گزارش‌ها', icon: '▥' },
   { id: 'assistant', label: 'دستیار هوشمند', icon: '✳' },
 ];
@@ -297,7 +298,9 @@ export default function App() {
           {measurements.length === 0 ? <EmptyState title="اندازه‌گیری‌ای ثبت نشده" text="نسخه نهایی روند تغییرات را بدون نتیجه‌گیری تشخیصی نمایش می‌دهد." /> : measurements.map((item) => <div className="list-row" key={item.id}><span className="list-icon">⌁</span><div><strong>{item.kind}: {item.value} {item.unit}</strong><small>{formatDate(item.measuredAt)}</small></div></div>)}
         </section>}
 
-        {section === 'documents' && <Placeholder title="مدارک پزشکی" text="آپلود امن فایل، فضای ذخیره‌سازی خصوصی، لینک دانلود موقت و کنترل دسترسی در فاز مدارک پزشکی پیاده‌سازی می‌شود." />}
+        {section === 'documents' && (user
+          ? <HealthRecordsPanel userId={user.id} />
+          : <Placeholder title="سوابق سلامت" text="مدیریت سوابق و مدارک پس از اتصال حساب امن فعال می‌شود." />)}
         {section === 'reports' && <Placeholder title="گزارش‌ها و روندها" text="گزارش‌های توصیفی بر پایه رویدادهای ثبت‌شده ساخته می‌شوند. هیچ شاخصی به‌عنوان توصیه درمانی یا ارزیابی پزشکی نمایش داده نخواهد شد." />}
         {section === 'assistant' && <Placeholder title="دستیار هوشمند" text="دستیار تا زمان تکمیل درگاه امن، رضایت آگاهانه، محدودیت‌های ایمنی و آزمون‌های ارزیابی غیرفعال است. این بخش تشخیص یا توصیه دوز ارائه نخواهد کرد." />}
         {section === 'settings' && (user
