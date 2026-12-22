@@ -70,7 +70,7 @@ export async function loadWorkspace(userId: string) {
     db.from('dose_occurrences')
       .select('id, medication_id, scheduled_for, timezone')
       .eq('user_id', userId)
-       .gte('scheduled_for', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString())
+       .gte('scheduled_for', new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000).toISOString())
       .lte('scheduled_for', end.toISOString())
       .order('scheduled_for', { ascending: true }),
     db.from('medication_schedule_versions')
