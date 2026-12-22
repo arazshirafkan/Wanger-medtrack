@@ -1,8 +1,12 @@
--- Run with Supabase CLI against a disposable local/test database after migrations.
--- This script creates only synthetic users and rolls every change back.
+-- Run with Supabase CLI against a disposable local/test database after all migrations.
+-- Synthetic users only. The enclosing transaction rolls all fixtures back.
+
 begin;
 
-insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+)
 values
   ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'medtrack-a@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'medtrack-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
@@ -13,26 +17,60 @@ values
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Synthetic medication A'),
   ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Synthetic medication B');
 
-insert into public.medication_schedule_versions (id, medication_id, user_id, effective_from, schedule_timezone, schedule)
+insert into public.medication_schedule_versions (
+  id, medication_id, user_id, effective_from, schedule_timezone, schedule
+)
 values
-  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC', '[]'::jsonb),
-  ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', now(), 'UTC', '[]'::jsonb);
+  (
+    '30000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '10000000-0000-4000-8000-000000000001',
+    now() - interval '1 day',
+    'UTC',
+    '[{"local_time":"08:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb
+  ),
+  (
+    '30000000-0000-4000-8000-000000000002',
+    '20000000-0000-4000-8000-000000000002',
+    '10000000-0000-4000-8000-000000000002',
+    now() - interval '1 day',
+    'UTC',
+    '[]'::jsonb
+  );
 
-insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
-values
-  ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC');
+insert into public.dose_occurrences (
+  id, medication_id, schedule_version_id, user_id, scheduled_for, timezone
+)
+values (
+  '40000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  now(),
+  'UTC'
+);
 
 insert into public.access_grants (owner_user_id, grantee_user_id, grantee_email, scopes)
-values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'medtrack-b@example.invalid', array['medications']);
+values (
+  '10000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000002',
+  'medtrack-b@example.invalid',
+  array['medications']
+);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$
-declare visible_count integer;
+-- User A sees only their own record and can generate occurrences through the validated RPC.
+do $test$
+declare
+  visible_count integer;
+  occurrence_count integer;
 begin
   select count(*) into visible_count from public.medications;
-  if visible_count <> 1 then raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count; end if;
+  if visible_count <> 1 then
+    raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count;
+  end if;
 
   begin
     insert into public.medications (user_id, display_name)
@@ -58,62 +96,112 @@ begin
     null;
   end;
 
-  begin
-    update public.medications
-      set user_id = '10000000-0000-4000-8000-000000000002'
-      where id = '20000000-0000-4000-8000-000000000001';
+  update public.medications
+  set user_id = '10000000-0000-4000-8000-000000000002'
+  where id = '20000000-0000-4000-8000-000000000001';
+  if found then
     raise exception 'RLS failure: medication ownership reassignment unexpectedly succeeded';
+  end if;
+
+  delete from public.medications
+  where id = '20000000-0000-4000-8000-000000000001';
+  if found then
+    raise exception 'History failure: authenticated client hard-deleted a medication';
+  end if;
+
+  select public.ensure_dose_occurrences(2);
+  select count(*) into occurrence_count
+  from public.dose_occurrences
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if occurrence_count < 2 then
+    raise exception 'Schedule failure: expected generated occurrences, found %', occurrence_count;
+  end if;
+
+  begin
+    insert into public.dose_occurrences (
+      medication_id, schedule_version_id, user_id, scheduled_for, timezone
+    )
+    values (
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000001',
+      now() + interval '1 day',
+      'UTC'
+    );
+    raise exception 'Write boundary failure: direct occurrence insert unexpectedly succeeded';
   exception when insufficient_privilege then
     null;
   end;
+end
+$test$;
 
-  delete from public.medications where id = '20000000-0000-4000-8000-000000000001';
-  if found then raise exception 'History failure: authenticated client hard-deleted a medication'; end if;
+-- Dose events are append-only and must belong to the authenticated user.
+insert into public.dose_events (occurrence_id, user_id, event_type)
+values (
+  '40000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  'taken'
+);
 
-  begin
-    insert into public.dose_occurrences (medication_id, schedule_version_id, user_id, scheduled_for, timezone)
-    values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
-    raise exception 'Ownership failure: cross-tenant schedule reference unexpectedly succeeded';
-  exception when foreign_key_violation then
-    null;
-  end;
+do $test$
+begin
+  update public.dose_events
+  set note = 'tampered'
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if found then
+    raise exception 'Append-only failure: authenticated client updated a dose event';
+  end if;
 
-  insert into public.dose_events (occurrence_id, user_id, event_type)
-  values ('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'taken');
+  delete from public.dose_events
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if found then
+    raise exception 'Append-only failure: authenticated client deleted a dose event';
+  end if;
+end
+$test$;
 
-  update public.dose_events set note = 'tampered' where user_id = '10000000-0000-4000-8000-000000000001';
-  if found then raise exception 'Append-only failure: authenticated client updated a dose event'; end if;
-
-  delete from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001';
-  if found then raise exception 'Append-only failure: authenticated client deleted a dose event'; end if;
-end $$;
-
+-- User B sees their own medication plus only the medication explicitly shared by A.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
-do $$
-declare visible_count integer;
+do $test$
+declare
+  visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
-  if visible_count <> 2 then raise exception 'RLS failure: user B should see own medication plus explicitly shared medication, got %', visible_count; end if;
+  if visible_count <> 2 then
+    raise exception 'RLS failure: user B should see own plus one shared medication, got %', visible_count;
+  end if;
 
-  select count(*) into visible_count from public.medications
+  select count(*) into visible_count
+  from public.medications
   where user_id = '10000000-0000-4000-8000-000000000001';
-  if visible_count <> 1 then raise exception 'Sharing failure: user B should see exactly one medication shared by user A'; end if;
+  if visible_count <> 1 then
+    raise exception 'Sharing failure: user B should see exactly one medication shared by A';
+  end if;
 
-  select count(*) into visible_count from public.appointments
+  select count(*) into visible_count
+  from public.appointments
   where user_id = '10000000-0000-4000-8000-000000000001';
-  if visible_count <> 0 then raise exception 'Sharing failure: medication-only grant exposed appointments'; end if;
+  if visible_count <> 0 then
+    raise exception 'Sharing failure: medication-only grant exposed appointments';
+  end if;
 
-  update public.medications set display_name = 'Unauthorized edit'
+  update public.medications
+  set display_name = 'Unauthorized edit'
   where id = '20000000-0000-4000-8000-000000000001';
-  if found then raise exception 'Sharing failure: caregiver edited owner medication'; end if;
-end $;
+  if found then
+    raise exception 'Sharing failure: caregiver edited owner medication';
+  end if;
+end
+$test$;
 
 reset role;
 
--- Account deletion must cascade through schedules, occurrences, events, and grants.
-delete from auth.users where id = '10000000-0000-4000-8000-000000000001';
-do $
+-- Deleting an account must cascade through schedules, occurrences, events, and grants.
+delete from auth.users
+where id = '10000000-0000-4000-8000-000000000001';
+
+do $test$
 begin
   if exists (select 1 from public.medications where user_id = '10000000-0000-4000-8000-000000000001')
     or exists (select 1 from public.medication_schedule_versions where user_id = '10000000-0000-4000-8000-000000000001')
@@ -122,6 +210,7 @@ begin
     or exists (select 1 from public.access_grants where owner_user_id = '10000000-0000-4000-8000-000000000001') then
     raise exception 'Deletion failure: user-owned health data or grants remain';
   end if;
-end $;
+end
+$test$;
 
 rollback;
