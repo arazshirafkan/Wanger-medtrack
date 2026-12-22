@@ -27,3 +27,7 @@ AI use with sensitive health context is opt-in. Explain what data is sent, to wh
 
 ## Evaluation
 Maintain safety test sets, prompt-injection tests for uploaded documents, citation checks, privacy leakage tests, and regression tests across provider/model changes. AI features remain disabled in production until evaluations pass.
+
+
+## Current implementation
+The first deployed-code candidate uses the OpenAI Responses API behind an internal `AiProvider` interface. Requests set `store: false`, and the gateway does not retrieve records automatically. Only the user's message and optional explicitly selected context are sent. Application audit stores metadata only. The AI path remains disabled unless the user opts in and server-side credentials/model settings exist.
