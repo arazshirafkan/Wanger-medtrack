@@ -74,6 +74,8 @@ do $test$
 declare
   visible_count integer;
   occurrence_count integer;
+  created_medication_id uuid;
+  rejected boolean := false;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then
@@ -115,6 +117,35 @@ begin
   where id = '20000000-0000-4000-8000-000000000001';
   if found then
     raise exception 'History failure: authenticated client hard-deleted a medication';
+  end if;
+
+  begin
+    perform public.save_medication_with_schedule(
+      null,
+      'Invalid synthetic medication',
+      null,
+      null,
+      '[{"local_time":"25:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
+      'UTC'
+    );
+  exception when others then
+    rejected := true;
+  end;
+  if not rejected then
+    raise exception 'Validation failure: invalid schedule time was accepted';
+  end if;
+
+  select id into created_medication_id
+  from public.save_medication_with_schedule(
+    null,
+    'Synthetic medication via validated RPC',
+    '5 mg',
+    'Synthetic test record',
+    '[{"local_time":"09:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
+    'UTC'
+  );
+  if created_medication_id is null then
+    raise exception 'Medication RPC failure: valid medication was not created';
   end if;
 
   perform public.ensure_dose_occurrences(2);
@@ -238,15 +269,15 @@ declare
   visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
-  if visible_count <> 2 then
-    raise exception 'RLS failure: user B should see own plus one shared medication, got %', visible_count;
+  if visible_count <> 3 then
+    raise exception 'RLS failure: user B should see own plus two shared medications, got %', visible_count;
   end if;
 
   select count(*) into visible_count
   from public.medications
   where user_id = '10000000-0000-4000-8000-000000000001';
-  if visible_count <> 1 then
-    raise exception 'Sharing failure: user B should see exactly one medication shared by A';
+  if visible_count <> 2 then
+    raise exception 'Sharing failure: user B should see exactly two medications shared by A';
   end if;
 
   select count(*) into visible_count
