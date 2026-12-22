@@ -1,5 +1,24 @@
 import { supabase } from '../lib/supabase';
 
+type PagedQuery = {
+  range(from: number, to: number): PromiseLike<{
+    data: unknown[] | null;
+    error: { message: string } | null;
+  }>;
+};
+
+async function fetchAllRows(query: PagedQuery): Promise<unknown[]> {
+  const rows: unknown[] = [];
+  const pageSize = 500;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
 function client() {
   if (!supabase) throw new Error('اتصال امن حساب فعال نیست.');
   return supabase;
@@ -8,28 +27,31 @@ function client() {
 export async function exportUserHealthData(userId: string): Promise<void> {
   const db = client();
   const tables = [
-    ['profile', db.from('profiles').select('*').eq('id', userId)],
-    ['preferences', db.from('user_preferences').select('*').eq('user_id', userId)],
-    ['medications', db.from('medications').select('*').eq('user_id', userId)],
-    ['medical_conditions', db.from('medical_conditions').select('*').eq('user_id', userId)],
-    ['schedule_versions', db.from('medication_schedule_versions').select('*').eq('user_id', userId)],
-    ['dose_occurrences', db.from('dose_occurrences').select('*').eq('user_id', userId)],
-    ['dose_events', db.from('dose_events').select('*').eq('user_id', userId)],
-    ['reminder_preferences', db.from('reminder_preferences').select('*').eq('user_id', userId)],
-    ['notification_jobs', db.from('notification_jobs').select('*').eq('user_id', userId)],
-    ['notification_attempts', db.from('notification_attempts').select('*').eq('user_id', userId)],
-    ['appointments', db.from('appointments').select('*').eq('user_id', userId)],
-    ['health_measurements', db.from('health_measurements').select('*').eq('user_id', userId)],
-    ['medical_documents', db.from('medical_documents').select('id,file_name,media_type,byte_size,document_date,category,created_at').eq('user_id', userId)],
-    ['access_grants', db.from('access_grants').select('*').eq('owner_user_id', userId)],
-    ['ai_request_audit', db.from('ai_request_audit').select('*').eq('user_id', userId)],
-    ['security_audit_events', db.from('security_audit_events').select('*').eq('user_id', userId)],
+    ['profile', fetchAllRows(db.from('profiles').select('*').eq('id', userId))],
+    ['preferences', fetchAllRows(db.from('user_preferences').select('*').eq('user_id', userId))],
+    ['medications', fetchAllRows(db.from('medications').select('*').eq('user_id', userId).order('id'))],
+    ['medical_conditions', fetchAllRows(db.from('medical_conditions').select('*').eq('user_id', userId).order('id'))],
+    ['schedule_versions', fetchAllRows(db.from('medication_schedule_versions').select('*').eq('user_id', userId).order('id'))],
+    ['dose_occurrences', fetchAllRows(db.from('dose_occurrences').select('*').eq('user_id', userId).order('id'))],
+    ['dose_events', fetchAllRows(db.from('dose_events').select('*').eq('user_id', userId).order('id'))],
+    ['reminder_preferences', fetchAllRows(db.from('reminder_preferences').select('*').eq('user_id', userId))],
+    ['notification_jobs', fetchAllRows(db.from('notification_jobs').select('*').eq('user_id', userId).order('id'))],
+    ['notification_attempts', fetchAllRows(db.from('notification_attempts').select('*').eq('user_id', userId).order('id'))],
+    ['appointments', fetchAllRows(db.from('appointments').select('*').eq('user_id', userId).order('id'))],
+    ['health_measurements', fetchAllRows(db.from('health_measurements').select('*').eq('user_id', userId).order('id'))],
+    ['medical_documents', fetchAllRows(db.from('medical_documents').select('id,file_name,media_type,byte_size,document_date,category,created_at').eq('user_id', userId).order('id'))],
+    ['access_grants', fetchAllRows(db.from('access_grants').select('*').eq('owner_user_id', userId).order('id'))],
+    ['ai_request_audit', fetchAllRows(db.from('ai_request_audit').select('*').eq('user_id', userId).order('id'))],
+    ['security_audit_events', fetchAllRows(db.from('security_audit_events').select('*').eq('user_id', userId).order('id'))],
   ] as const;
 
   const results = await Promise.all(tables.map(async ([name, query]) => {
-    const { data, error } = await query;
-    if (error) throw new Error(`Export failed for ${name}: ${error.message}`);
-    return [name, data ?? []] as const;
+    try {
+      const data = await query;
+      return [name, data] as const;
+    } catch (error) {
+      throw new Error(`Export failed for ${name}: ${error instanceof Error ? error.message : 'unknown error'}`);
+    }
   }));
 
   const payload = {
