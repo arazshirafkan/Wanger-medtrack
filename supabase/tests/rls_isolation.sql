@@ -135,16 +135,60 @@ begin
 end
 $test$;
 
--- Dose events are append-only and must belong to the authenticated user.
-insert into public.dose_events (occurrence_id, user_id, event_type)
-values (
-  '40000000-0000-4000-8000-000000000001',
-  '10000000-0000-4000-8000-000000000001',
-  'taken'
-);
-
+-- Dose events are written only through the idempotent append-only RPC.
 do $test$
+declare
+  first_event_id uuid;
+  retry_event_id uuid;
+  correction_event_id uuid;
 begin
+  begin
+    insert into public.dose_events (occurrence_id, user_id, event_type)
+    values (
+      '40000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000001',
+      'taken'
+    );
+    raise exception 'Write boundary failure: direct dose event insert unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  select id into first_event_id
+  from public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'taken',
+    '50000000-0000-4000-8000-000000000001',
+    null,
+    null
+  );
+
+  select id into retry_event_id
+  from public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'taken',
+    '50000000-0000-4000-8000-000000000001',
+    null,
+    null
+  );
+
+  if first_event_id is distinct from retry_event_id then
+    raise exception 'Idempotency failure: retry created a second dose event';
+  end if;
+
+  select id into correction_event_id
+  from public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'skipped',
+    '50000000-0000-4000-8000-000000000002',
+    'Synthetic correction',
+    first_event_id
+  );
+
+  if correction_event_id is null then
+    raise exception 'Correction failure: correction event was not returned';
+  end if;
+
   update public.dose_events
   set note = 'tampered'
   where user_id = '10000000-0000-4000-8000-000000000001';
