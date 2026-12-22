@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
@@ -64,6 +64,7 @@ export default function App() {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [events, setEvents] = useState<DoseEvent[]>([]);
   const [pendingOccurrenceIds, setPendingOccurrenceIds] = useState<string[]>([]);
+  const doseIdempotencyKeys = useRef(new Map<string, string>());
   const [doseOccurrences, setDoseOccurrences] = useState<WorkspaceDoseOccurrence[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
@@ -169,10 +170,14 @@ export default function App() {
     setPendingOccurrenceIds((current) => [...current, occurrenceId]);
     setDataError('');
     const reportedAt = new Date().toISOString();
+    const requestIdentity = `${occurrenceId}:${status}`;
+    const idempotencyKey = doseIdempotencyKeys.current.get(requestIdentity) ?? createId();
+    doseIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
     try {
       const id = configured && user
-        ? await saveDoseEvent(occurrenceId, status, createId())
-        : createId();
+        ? await saveDoseEvent(occurrenceId, status, idempotencyKey)
+        : idempotencyKey;
+      doseIdempotencyKeys.current.delete(requestIdentity);
       setEvents((current) => [...current, { id, occurrenceId, status, reportedAt }]);
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'ثبت رویداد انجام نشد.');
