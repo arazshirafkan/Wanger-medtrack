@@ -1,5 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
+import { useAuth } from '../auth/AuthProvider';
+import AuthScreen from '../auth/AuthScreen';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
 
@@ -46,6 +48,7 @@ function formatDate(value: string) {
 }
 
 export default function App() {
+  const { configured, loading, user, signOut } = useAuth();
   const [section, setSection] = useState<Section>('overview');
   const [medications, setMedications] = useState<Medication[]>([]);
   const [events, setEvents] = useState<DoseEvent[]>([]);
@@ -97,6 +100,9 @@ export default function App() {
     setShowMeasurementForm(false);
   }
 
+  if (configured && loading) return <main className="auth-screen"><p>در حال بررسی نشست امن…</p></main>;
+  if (configured && !user) return <AuthScreen />;
+
   const title = navigation.find((item) => item.id === section)?.label ?? 'تنظیمات';
 
   return (
@@ -121,7 +127,7 @@ export default function App() {
             <span className="nav-icon" aria-hidden="true">⚙</span>
             <span>تنظیمات</span>
           </button>
-          <div className="profile-placeholder"><span className="avatar">؟</span><span><strong>حساب کاربری</strong><small>اتصال حساب در فاز بعدی</small></span></div>
+          <div className="profile-placeholder"><span className="avatar">؟</span><span><strong>{user?.email ?? 'حساب پیش‌نمایش'}</strong><small>{user ? 'ورود امن فعال است' : 'بدون اتصال حساب'}</small></span>{user && <button className="text-button" onClick={() => void signOut()}>خروج</button>}</div>
         </div>
       </aside>
 
