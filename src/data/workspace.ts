@@ -179,7 +179,6 @@ export async function saveMedication(userId: string, input: MedicationInput): Pr
       p_medication_id: data.id,
       p_schedule: toDailyScheduleRules(scheduleTimes),
       p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-      p_effective_from: new Date().toISOString(),
     });
     if (scheduleError) {
       await db.from('medications').update({ status: 'archived', archived_at: new Date().toISOString() }).eq('id', data.id).eq('user_id', userId);
@@ -219,7 +218,6 @@ export async function reviseMedicationSchedule(
     p_medication_id: medicationId,
     p_schedule: toDailyScheduleRules(times),
     p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    p_effective_from: new Date().toISOString(),
   });
 
   if (error) throw error;
