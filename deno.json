@@ -1,6 +1,6 @@
 {
   "nodeModulesDir": "auto",
   "imports": {
-    "web-push": "npm:web-push@3.6.7"
+    "@std/assert": "jsr:@std/assert@1.0.14"
   }
 }
