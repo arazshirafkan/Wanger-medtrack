@@ -22,6 +22,27 @@ insert into public.dose_occurrences (id, medication_id, schedule_version_id, use
 values
   ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC');
 
+do $
+declare v_rejected boolean := false;
+begin
+  begin
+    insert into public.dose_occurrences (
+      medication_id, schedule_version_id, user_id, scheduled_for, timezone
+    ) values (
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000002',
+      '10000000-0000-4000-8000-000000000001',
+      now() + interval '2 days',
+      'UTC'
+    );
+  exception when foreign_key_violation then
+    v_rejected := true;
+  end;
+  if not v_rejected then
+    raise exception 'Ownership constraint failure: cross-owner schedule reference was accepted';
+  end if;
+end $;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
