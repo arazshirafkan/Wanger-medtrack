@@ -196,3 +196,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
 .report-taken{background:#398363}.report-skipped{background:#c47b68}.report-uncertain{background:#b89a56}.report-unrecorded{background:#a7b3ac}
 @media print{body{background:#fff!important}.sidebar,.page-header,.preview-warning,.app-footer,.report-actions{display:none!important}.app-shell{display:block}.workspace{padding:0!important}.panel{box-shadow:none;break-inside:avoid}.reports-stack{gap:8px}}
 @media(max-width:600px){.report-stats{grid-template-columns:1fr}.report-actions{width:100%}}
+
+.caregiver-panel h3{margin:8px 0;font-size:19px}
+.caregiver-panel>.muted{line-height:1.9;max-width:760px}
+.scope-fieldset{grid-column:1/-1;border:1px solid #e3ebe5;border-radius:10px;padding:12px}
+.scope-fieldset legend{font-size:10px;color:#526c60;padding:0 6px}
+.scope-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.scope-grid label{display:flex;align-items:center;gap:7px;font-size:10px;color:#5e7568}
+.scope-grid input{width:14px;height:14px;accent-color:#287052}
+.caregiver-form .form-actions{grid-column:1/-1}
+.grant-list{margin-top:16px}
+.grant-list .list-row{align-items:flex-start}
+.grant-list .list-row>div{display:grid;gap:5px}
+@media(max-width:600px){.scope-grid{grid-template-columns:1fr}}
