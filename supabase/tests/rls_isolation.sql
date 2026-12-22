@@ -174,9 +174,21 @@ end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$
-declare v_grant_id uuid;
+do $
+declare
+  v_grant_id uuid;
+  v_direct_insert_blocked boolean := false;
 begin
+  begin
+    insert into public.access_grants (owner_user_id, grantee_user_id, scopes, expires_at)
+    values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', array['medications:read'], now() + interval '30 days');
+  exception when insufficient_privilege then
+    v_direct_insert_blocked := true;
+  end;
+  if not v_direct_insert_blocked then
+    raise exception 'Caregiver audit failure: direct grant insertion bypassed the audited RPC';
+  end if;
+
   select public.create_caregiver_access(
     'medtrack-b@example.invalid',
     array['medications:read', 'documents:read'],
@@ -214,10 +226,15 @@ end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$
+do $
 begin
+  update public.access_grants set scopes = array['dose_history:read']
+   where id = current_setting('test.caregiver_grant_id')::uuid;
+  if found then
+    raise exception 'Caregiver audit failure: direct grant update bypassed the audited RPC';
+  end if;
   perform public.revoke_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
-end $$;
+end $;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
