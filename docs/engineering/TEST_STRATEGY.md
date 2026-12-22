@@ -11,13 +11,14 @@
 
 ## Database integration checks
 Run only against a disposable local/test Supabase database:
-- RLS owner isolation and cross-tenant read/write denial.
+- RLS owner isolation and cross-tenant read/write denial for every health-data table, including medical conditions.
 - Validated medication RPC and immutable schedule versions.
 - Idempotent dose occurrence generation.
 - Append-only dose events and same-occurrence correction checks.
 - Caregiver scope, expiry, and read-only access.
 - Account deletion cascades through health data and grants.
 - Private Storage object authorization and signed URL expiry.
+- Anonymous-role denial and caregiver expiry/revocation visibility checks.
 - DST gap/overlap behavior.
 
 ## Browser acceptance checks
