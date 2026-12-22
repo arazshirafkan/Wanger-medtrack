@@ -5,11 +5,11 @@
 - Confirm current recurring project cost before provisioning.
 - Apply all migrations in order and run the live RLS acceptance suite with two independent users.
 - Configure Google OAuth client ID/secret in Google Cloud and Supabase Auth; exact redirect allowlist only.
-- Configure GitHub Pages to deploy from GitHub Actions and verify the HTTPS URL.
+- The Pages workflow uses `configure-pages` with enablement enabled. Run it once with `workflow_dispatch` and verify the HTTPS URL.
 - Set repository variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY`.
-- Set Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_ORIGIN`.
+- Set Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `REMINDER_WORKER_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_ORIGIN`.
 - Deploy Edge Functions with JWT verification enabled.
-- Configure a trusted scheduler to invoke `process-reminders` every minute with a server-side service-role bearer token.
+- Configure a trusted scheduler to invoke `process-reminders` every minute with `Authorization: Bearer <REMINDER_WORKER_SECRET>`. Do not reuse the Supabase service-role key as the scheduler credential.
 
 ## Pre-launch validation
 1. Test Google sign-in, sign-out, session refresh, and redirect handling on the actual Pages origin.
