@@ -198,3 +198,9 @@ button{cursor:pointer}
 .quiet-hours{display:flex;flex-wrap:wrap;gap:12px}
 .quiet-hours label{display:grid;gap:5px;color:#7a8e82;font-size:10px}
 .quiet-hours input{border:1px solid #dfe9e2;border-radius:8px;padding:8px;color:#395947;background:white}
+
+.skip-link{position:absolute;top:8px;right:8px;z-index:1000;transform:translateY(-160%);background:#173f32;color:#fff;padding:10px 14px;border-radius:8px;font-size:12px}
+.skip-link:focus{transform:translateY(0)}
+:focus-visible{outline:3px solid #2f805c;outline-offset:3px}
+#main-content:focus{outline:none}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
