@@ -234,3 +234,15 @@ export async function archiveMedication(userId: string, medicationId: string): P
 
   if (error) throw error;
 }
+
+export async function deleteAppointment(userId: string, appointmentId: string): Promise<void> {
+  const { error } = await client().from('appointments')
+    .delete().eq('id', appointmentId).eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function deleteMeasurement(userId: string, measurementId: string): Promise<void> {
+  const { error } = await client().from('health_measurements')
+    .delete().eq('id', measurementId).eq('user_id', userId);
+  if (error) throw error;
+}
