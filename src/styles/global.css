@@ -157,3 +157,10 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
 .settings-message,.settings-note{font-size:10px;color:#31765a;background:#edf5f0;padding:10px 12px;border-radius:9px;margin:14px 0}
 .settings-footnote{display:block;margin-top:16px;line-height:1.7}
 @media(max-width:600px){.settings-row{align-items:flex-start;flex-direction:column}.quiet-inputs{align-items:stretch;flex-direction:column}.quiet-inputs button{align-self:flex-start}}
+
+.health-records-grid{display:grid;grid-template-columns:1fr;gap:15px}
+.upload-button{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.upload-button input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.form-wide{grid-column:1/-1}
+.danger-text{color:#a64e46}
+@media(max-width:700px){.health-records-grid .list-row{flex-wrap:wrap}.health-records-grid .list-row>div{min-width:calc(100% - 50px)}}
