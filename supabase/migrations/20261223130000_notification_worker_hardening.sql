@@ -1,4 +1,4 @@
--- Phase 11 hardening: retry scheduling, worker leases, and endpoint input bounds.
+-- Phase 11 hardening: retry scheduling, worker leases, and explicit opt-in queue management.
 alter table public.notification_jobs
   add column if not exists next_attempt_at timestamptz not null default now(),
   add column if not exists processing_started_at timestamptz;
@@ -10,3 +10,153 @@ create index if not exists notification_jobs_retry_idx
 alter table public.push_subscriptions
   add constraint push_subscriptions_https_endpoint_check
   check (left(endpoint, 8) = 'https://' and length(endpoint) <= 2048);
+
+-- Browser clients may read their own preferences, but changes go through a single audited RPC.
+drop policy if exists reminder_preferences_owner_all on public.reminder_preferences;
+create policy reminder_preferences_owner_select
+on public.reminder_preferences for select to authenticated
+using (user_id = (select auth.uid()));
+
+create or replace function public.enqueue_reminder_for_occurrence()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if exists (select 1 from public.push_subscriptions ps where ps.user_id = new.user_id)
+     and exists (select 1 from public.reminder_preferences rp where rp.user_id = new.user_id and rp.enabled) then
+    insert into public.notification_jobs(user_id, occurrence_id, scheduled_for, status, next_attempt_at)
+    values (new.user_id, new.id, new.scheduled_for, 'pending', now())
+    on conflict (user_id, occurrence_id, scheduled_for)
+    do update set
+      status = 'pending',
+      attempts = 0,
+      next_attempt_at = now(),
+      processing_started_at = null
+    where public.notification_jobs.status in ('cancelled', 'failed');
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists dose_occurrence_enqueue_reminder on public.dose_occurrences;
+create trigger dose_occurrence_enqueue_reminder
+after insert on public.dose_occurrences
+for each row execute function public.enqueue_reminder_for_occurrence();
+
+create or replace function public.enqueue_future_reminders_for_subscription()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if exists (select 1 from public.reminder_preferences rp where rp.user_id = new.user_id and rp.enabled) then
+    insert into public.notification_jobs(user_id, occurrence_id, scheduled_for, status, next_attempt_at)
+    select o.user_id, o.id, o.scheduled_for, 'pending', now()
+    from public.dose_occurrences o
+    where o.user_id = new.user_id
+      and o.scheduled_for >= now()
+      and not exists (select 1 from public.dose_events e where e.occurrence_id = o.id)
+    on conflict (user_id, occurrence_id, scheduled_for)
+    do update set
+      status = 'pending',
+      attempts = 0,
+      next_attempt_at = now(),
+      processing_started_at = null
+    where public.notification_jobs.status in ('cancelled', 'failed');
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists push_subscription_enqueue_future on public.push_subscriptions;
+create trigger push_subscription_enqueue_future
+after insert or update on public.push_subscriptions
+for each row execute function public.enqueue_future_reminders_for_subscription();
+
+create or replace function public.set_reminder_preferences(
+  p_enabled boolean,
+  p_quiet_hours_start time,
+  p_quiet_hours_end time,
+  p_timezone text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then raise exception 'Authentication required'; end if;
+  if (p_quiet_hours_start is null) <> (p_quiet_hours_end is null) then
+    raise exception 'Both quiet-hours times must be provided together';
+  end if;
+  if p_timezone is null or not exists (select 1 from pg_timezone_names where name = p_timezone) then
+    raise exception 'A valid IANA timezone is required';
+  end if;
+
+  insert into public.reminder_preferences(user_id, enabled, quiet_hours_start, quiet_hours_end, timezone, updated_at)
+  values (v_user_id, p_enabled, p_quiet_hours_start, p_quiet_hours_end, p_timezone, now())
+  on conflict (user_id) do update set
+    enabled = excluded.enabled,
+    quiet_hours_start = excluded.quiet_hours_start,
+    quiet_hours_end = excluded.quiet_hours_end,
+    timezone = excluded.timezone,
+    updated_at = now();
+
+  insert into public.user_preferences(user_id, reminder_enabled)
+  values (v_user_id, p_enabled)
+  on conflict (user_id) do update set reminder_enabled = excluded.reminder_enabled, updated_at = now();
+
+  if p_enabled and exists (select 1 from public.push_subscriptions where user_id = v_user_id) then
+    insert into public.notification_jobs(user_id, occurrence_id, scheduled_for, status, next_attempt_at)
+    select o.user_id, o.id, o.scheduled_for, 'pending', now()
+    from public.dose_occurrences o
+    where o.user_id = v_user_id
+      and o.scheduled_for >= now()
+      and not exists (select 1 from public.dose_events e where e.occurrence_id = o.id)
+    on conflict (user_id, occurrence_id, scheduled_for)
+    do update set
+      status = 'pending',
+      attempts = 0,
+      next_attempt_at = now(),
+      processing_started_at = null
+    where public.notification_jobs.status in ('cancelled', 'failed');
+  else
+    update public.notification_jobs
+    set status = 'cancelled', processing_started_at = null
+    where user_id = v_user_id and status in ('pending', 'processing');
+  end if;
+end;
+$$;
+
+revoke all on function public.enqueue_reminder_for_occurrence() from public, anon, authenticated;
+revoke all on function public.enqueue_future_reminders_for_subscription() from public, anon, authenticated;
+revoke all on function public.set_reminder_preferences(boolean, time, time, text) from public, anon;
+grant execute on function public.set_reminder_preferences(boolean, time, time, text) to authenticated;
+
+create or replace function public.cancel_reminder_after_dose_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.notification_jobs
+  set status = 'cancelled', processing_started_at = null
+  where occurrence_id = new.occurrence_id
+    and user_id = new.user_id
+    and status in ('pending', 'processing');
+  return new;
+end;
+$$;
+
+drop trigger if exists dose_event_cancel_reminder on public.dose_events;
+create trigger dose_event_cancel_reminder
+after insert on public.dose_events
+for each row execute function public.cancel_reminder_after_dose_event();
+
+revoke all on function public.cancel_reminder_after_dose_event() from public, anon, authenticated;
