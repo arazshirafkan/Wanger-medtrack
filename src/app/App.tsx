@@ -6,6 +6,7 @@ import NotificationSettings from './NotificationSettings';
 import HealthRecordsPanel from './HealthRecordsPanel';
 import AiConsentSettings from './AiConsentSettings';
 import AiAssistantPanel from './AiAssistantPanel';
+import ReportsPanel from './ReportsPanel';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
@@ -303,7 +304,9 @@ export default function App() {
         {section === 'documents' && (user
           ? <HealthRecordsPanel userId={user.id} />
           : <Placeholder title="سوابق سلامت" text="مدیریت سوابق و مدارک پس از اتصال حساب امن فعال می‌شود." />)}
-        {section === 'reports' && <Placeholder title="گزارش‌ها و روندها" text="گزارش‌های توصیفی بر پایه رویدادهای ثبت‌شده ساخته می‌شوند. هیچ شاخصی به‌عنوان توصیه درمانی یا ارزیابی پزشکی نمایش داده نخواهد شد." />}
+        {section === 'reports' && (user
+          ? <ReportsPanel userId={user.id} />
+          : <Placeholder title="گزارش‌ها و روندها" text="گزارش‌ها پس از اتصال حساب امن فعال می‌شوند." />)}
         {section === 'assistant' && (user
           ? <AiAssistantPanel userId={user.id} onOpenSettings={() => setSection('settings')} />
           : <Placeholder title="دستیار هوشمند" text="برای استفاده از دستیار، ابتدا باید وارد حساب امن شوی." />)}
