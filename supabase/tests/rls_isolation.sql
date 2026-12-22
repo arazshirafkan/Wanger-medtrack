@@ -58,7 +58,7 @@ begin
     insert into public.dose_occurrences (medication_id, schedule_version_id, user_id, scheduled_for, timezone)
     values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
     raise exception 'Ownership failure: cross-tenant schedule reference unexpectedly succeeded';
-  exception when foreign_key_violation then
+  exception when foreign_key_violation or insufficient_privilege then
     null;
   end;
 
