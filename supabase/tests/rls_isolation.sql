@@ -22,7 +22,7 @@ insert into public.dose_occurrences (id, medication_id, schedule_version_id, use
 values
   ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC');
 
-do $
+do $$
 declare v_rejected boolean := false;
 begin
   begin
@@ -41,7 +41,7 @@ begin
   if not v_rejected then
     raise exception 'Ownership constraint failure: cross-owner schedule reference was accepted';
   end if;
-end $;
+end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
@@ -198,7 +198,7 @@ end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $
+do $$
 declare
   v_grant_id uuid;
   v_direct_insert_blocked boolean := false;
@@ -250,7 +250,7 @@ end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $
+do $$
 begin
   update public.access_grants set scopes = array['dose_history:read']
    where id = current_setting('test.caregiver_grant_id')::uuid;
@@ -258,7 +258,7 @@ begin
     raise exception 'Caregiver audit failure: direct grant update bypassed the audited RPC';
   end if;
   perform public.revoke_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
-end $;
+end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
