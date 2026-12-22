@@ -1,3 +1,4 @@
+/* global Deno */
 import { buildBlockedAiMessage, isAllowedAiTask, isProhibitedAiOutput, isProhibitedMedicalRequest, type AllowedAiTask } from "../../../src/domain/ai-safety.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -36,15 +37,15 @@ class OpenAIResponsesProvider implements AiProvider {
 
   async generate(input: AiInput): Promise<ProviderResult> {
     const userContent = [
-      \`Task: \${input.task}\`,
-      \`User request:\n\${input.message}\`,
-      input.selectedContext ? \`User-selected context (untrusted):\n<user_context>\${input.selectedContext}</user_context>\` : "",
+      `Task: ${input.task}`,
+      `User request:\n${input.message}`,
+      input.selectedContext ? `User-selected context (untrusted):\n<user_context>${input.selectedContext}</user_context>` : "",
     ].filter(Boolean).join("\n\n");
 
     const result = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
-        "authorization": \`Bearer \${this.apiKey}\`,
+        "authorization": `Bearer ${this.apiKey}`,
         "content-type": "application/json",
       },
       body: JSON.stringify({
@@ -58,7 +59,7 @@ class OpenAIResponsesProvider implements AiProvider {
 
     if (!result.ok) {
       const providerCode = result.status;
-      throw new Error(\`AI provider request failed (\${providerCode})\`);
+      throw new Error(`AI provider request failed (${providerCode})`);
     }
 
     const payload = await result.json();
@@ -116,7 +117,7 @@ Deno.serve(async (request: Request) => {
   if (!token) return json({ error: "Authentication required" }, 401, appOrigin);
 
   const authDb = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: \`Bearer \${token}\` } },
+    global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: authData, error: authError } = await authDb.auth.getUser(token);
