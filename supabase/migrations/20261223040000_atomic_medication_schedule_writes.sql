@@ -9,9 +9,9 @@ create or replace function public.save_medication_with_schedule(
 )
 returns table(id uuid, display_name text, strength text, instructions text)
 language plpgsql
-security invoker
+security definer
 set search_path = public
-as $$
+as $
 declare
   target_id uuid;
   effective_time timestamptz := clock_timestamp();
@@ -42,6 +42,18 @@ begin
     returning m.id into target_id;
 
     if target_id is null then raise exception 'Medication not found or not editable'; end if;
+
+    delete from public.dose_occurrences o
+    using public.medication_schedule_versions old_schedule
+    where o.schedule_version_id = old_schedule.id
+      and o.user_id = auth.uid()
+      and o.medication_id = target_id
+      and old_schedule.effective_until is null
+      and o.scheduled_for >= effective_time
+      and not exists (
+        select 1 from public.dose_events de
+        where de.occurrence_id = o.id and de.user_id = auth.uid()
+      );
 
     update public.medication_schedule_versions
     set effective_until = effective_time
