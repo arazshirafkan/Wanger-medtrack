@@ -190,7 +190,7 @@ end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $
+do $$
 declare v_grant_id uuid;
 begin
   begin
