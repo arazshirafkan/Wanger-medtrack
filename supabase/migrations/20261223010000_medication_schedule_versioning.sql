@@ -29,11 +29,8 @@ create trigger medication_schedule_version_immutable
 before update or delete on public.medication_schedule_versions
 for each row execute function public.guard_schedule_version_update();
 
-create policy "schedule_versions_owner_close"
-on public.medication_schedule_versions
-for update to authenticated
-using (user_id = (select auth.uid()))
-with check (user_id = (select auth.uid()));
+drop policy if exists "schedule_versions_owner_insert" on public.medication_schedule_versions;
+drop policy if exists "schedule_versions_owner_close" on public.medication_schedule_versions;
 
 create or replace function public.revise_medication_schedule(
   p_medication_id uuid,
