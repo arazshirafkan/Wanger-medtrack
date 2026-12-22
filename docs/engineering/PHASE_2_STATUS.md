@@ -10,7 +10,7 @@
 
 ## Validation state
 - Frontend CI has passed on the merged baseline.
-- PostgreSQL migration and RLS simulation are now exercised by a dedicated CI workflow against PostgreSQL 16 using a minimal Supabase-compatible auth/storage bootstrap.
+- All database migrations and the synthetic RLS/security suite pass in a dedicated PostgreSQL 16 CI workflow using a minimal Supabase-compatible auth/storage bootstrap.
 - The connected account currently has only unrelated Wanger Couples projects. No dedicated MedTrack Supabase project has been provisioned.
 - Google OAuth credentials and redirect allowlists have not been configured.
 - The SQL migrations have not yet been applied to a live MedTrack project.
