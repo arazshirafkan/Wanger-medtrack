@@ -19,6 +19,8 @@ Set these through Supabase Function Secrets, never in Git:
 - `VAPID_PUBLIC_KEY`
 - `VAPID_PRIVATE_KEY`
 - `VAPID_SUBJECT` (a mailto: contact or HTTPS origin)
+- `APP_BASE_URL` (the exact deployed app URL, including its repository subpath)
+- `REMINDER_WORKER_SECRET` (a separate high-entropy cron secret)
 
 Generate a VAPID key pair with a trusted Web Push tooling installation. The public key may be used by the browser; the private key must remain server-side.
 
