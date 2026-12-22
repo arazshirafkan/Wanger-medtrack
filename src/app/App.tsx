@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseOccurrence, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
+import DocumentsPanel from './DocumentsPanel';
 import { archiveMedication, loadWorkspace, recordDoseEvent, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
 import { disablePushNotifications, enablePushNotifications } from '../data/notifications';
 
@@ -275,7 +276,7 @@ export default function App() {
           {measurements.length === 0 ? <EmptyState title="اندازه‌گیری‌ای ثبت نشده" text="نسخه نهایی روند تغییرات را بدون نتیجه‌گیری تشخیصی نمایش می‌دهد." /> : measurements.map((item) => <div className="list-row" key={item.id}><span className="list-icon">⌁</span><div><strong>{item.kind}: {item.value} {item.unit}</strong><small>{formatDate(item.measuredAt)}</small></div></div>)}
         </section>}
 
-        {section === 'documents' && <Placeholder title="مدارک پزشکی" text="آپلود امن فایل، فضای ذخیره‌سازی خصوصی، لینک دانلود موقت و کنترل دسترسی در فاز مدارک پزشکی پیاده‌سازی می‌شود." />}
+        {section === 'documents' && <DocumentsPanel userId={user?.id} configured={configured} />}
         {section === 'reports' && <Placeholder title="گزارش‌ها و روندها" text="گزارش‌های توصیفی بر پایه رویدادهای ثبت‌شده ساخته می‌شوند. هیچ شاخصی به‌عنوان توصیه درمانی یا ارزیابی پزشکی نمایش داده نخواهد شد." />}
         {section === 'assistant' && <Placeholder title="دستیار هوشمند" text="دستیار تا زمان تکمیل درگاه امن، رضایت آگاهانه، محدودیت‌های ایمنی و آزمون‌های ارزیابی غیرفعال است. این بخش تشخیص یا توصیه دوز ارائه نخواهد کرد." />}
         {section === 'settings' && <section className="panel full-panel"><span className="eyebrow">حساب و ترجیحات</span><h3>تنظیمات و حریم خصوصی</h3><div className="settings-group"><div><strong>اعلان‌های مرورگر</strong><p>برای یادآوری‌های عمومی برنامه. متن اعلان شامل نام دارو یا اطلاعات حساس نیست.</p></div><div className="form-actions"><button className="primary-button" disabled={pushBusy || !configured || !user} onClick={() => void updatePushNotifications(true)}>فعال‌سازی اعلان‌ها</button><button className="secondary-button" disabled={pushBusy || !configured || !user} onClick={() => void updatePushNotifications(false)}>غیرفعال‌سازی</button></div>{pushMessage && <p className="settings-feedback" role="status">{pushMessage}</p>}</div><div className="settings-group"><strong>حساب کاربری</strong><p>{user?.email ?? 'حساب هنوز متصل نشده است.'}</p>{user && <button className="secondary-button" onClick={() => void signOut()}>خروج امن</button>}</div><div className="settings-group"><strong>حریم خصوصی</strong><p>اطلاعات سلامت فقط برای حساب مالک در نظر گرفته شده است. اشتراک‌گذاری با مراقب و پردازش هوش مصنوعی تا تکمیل کنترل‌های رضایت و دسترسی غیرفعال می‌ماند.</p></div></section>}
