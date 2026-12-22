@@ -27,3 +27,9 @@ AI use with sensitive health context is opt-in. Explain what data is sent, to wh
 
 ## Evaluation
 Maintain safety test sets, prompt-injection tests for uploaded documents, citation checks, privacy leakage tests, and regression tests across provider/model changes. AI features remain disabled in production until evaluations pass.
+
+
+## Implemented gateway boundary
+The current Edge Function gateway accepts only four informational task categories, requires an explicit `ai_enabled` preference, limits request size and hourly volume, and sends only the prompt/context the user explicitly submits. It uses a server-configured OpenAI-compatible endpoint so the browser never sees provider credentials. It does not retrieve the user's records automatically.
+
+Requests for diagnosis, treatment decisions, missed/duplicated dose guidance, dose changes, and emergency triage are blocked. Generated text is checked for a small set of unsafe instructions before returning. This is a defense-in-depth filter, not a clinical safety guarantee. AI must remain disabled until a provider is configured, privacy/subprocessor review is complete, and a broader safety evaluation has been approved.
