@@ -10,7 +10,7 @@ describe('Wanger MedTrack application shell', () => {
     expect(markup).toContain('داروها');
     expect(markup).toContain('سوابق مصرف');
     expect(markup).toContain('حالت پیش‌نمایش');
-    expect(markup).toContain('اطلاعات واقعی سلامت وارد نکن');
+    expect(markup).toContain('ثبت سوابق مصرف تا تکمیل فاز بعدی همچنان پیش‌نمایش است');
   });
 
   it('keeps AI assistance visibly disabled until safety work is complete', () => {
