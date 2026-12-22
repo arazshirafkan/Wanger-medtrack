@@ -1,3 +1,5 @@
+import { isAllowedPushEndpoint } from "./policy.ts";
+
 Deno.test("accepts known browser push providers", () => {
   const valid = [
     "https://fcm.googleapis.com/fcm/send/abc",
