@@ -65,7 +65,7 @@ create or replace function public.record_dose_event(
   p_note text default null,
   p_correction_of uuid default null
 )
-returns table(id uuid, occurrence_id uuid, event_type text, reported_at timestamptz, correction_of uuid)
+returns table(event_id uuid, occurrence_id uuid, event_type text, reported_at timestamptz, correction_of uuid)
 language plpgsql
 security definer
 set search_path = public
@@ -82,7 +82,7 @@ begin
   if p_idempotency_key is null then raise exception 'Idempotency key is required'; end if;
   if p_note is not null and length(p_note) > 1000 then raise exception 'Note is too long'; end if;
 
-  perform 1 from public.dose_occurrences o
+  perform o.id from public.dose_occurrences as o
   where o.id = p_occurrence_id and o.user_id = caller_id;
   if not found then raise exception 'Dose occurrence not found'; end if;
 
@@ -95,9 +95,9 @@ begin
   returning dose_events.id into saved_id;
 
   if saved_id is null then
-    select * into existing
-    from public.dose_events
-    where idempotency_key = p_idempotency_key and user_id = caller_id;
+    select e.* into existing
+    from public.dose_events as e
+    where e.idempotency_key = p_idempotency_key and e.user_id = caller_id;
 
     if not found then
       raise exception 'Idempotency key already belongs to another user';
