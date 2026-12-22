@@ -115,7 +115,7 @@ export async function saveMedication(userId: string, input: MedicationInput): Pr
       source: 'user_entered',
     });
     if (scheduleError) {
-      await db.from('medications').delete().eq('id', data.id).eq('user_id', userId);
+      await db.from('medications').update({ status: 'archived', archived_at: new Date().toISOString() }).eq('id', data.id).eq('user_id', userId);
       throw scheduleError;
     }
   }
