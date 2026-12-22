@@ -76,6 +76,7 @@ declare
   occurrence_count integer;
   created_medication_id uuid;
   rejected boolean := false;
+  error_message text;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then
@@ -129,6 +130,10 @@ begin
       'UTC'
     );
   exception when others then
+    get stacked diagnostics error_message = message_text;
+    if error_message <> 'Schedule contains an invalid local time or weekday' then
+      raise;
+    end if;
     rejected := true;
   end;
   if not rejected then
