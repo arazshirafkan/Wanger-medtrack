@@ -53,7 +53,7 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 10 — Sharing and Care
 - Explicit scoped access grants, caregiver view, expiry, revocation, access audit.
-- Status: read-only scope grants, expiry, RLS checks, revocation, and synthetic tests implemented.
+- Status: read-only scope grants, incoming caregiver view, expiry, RLS checks, revocation, and synthetic tests implemented.
 - Limitation: recipient must already have an account; invitation/acceptance is not implemented.
 
 ## Phase 11 — Production Readiness
