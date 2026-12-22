@@ -4,6 +4,8 @@ import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import NotificationSettings from './NotificationSettings';
 import HealthRecordsPanel from './HealthRecordsPanel';
+import AiConsentSettings from './AiConsentSettings';
+import AiAssistantPanel from './AiAssistantPanel';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
@@ -302,9 +304,11 @@ export default function App() {
           ? <HealthRecordsPanel userId={user.id} />
           : <Placeholder title="سوابق سلامت" text="مدیریت سوابق و مدارک پس از اتصال حساب امن فعال می‌شود." />)}
         {section === 'reports' && <Placeholder title="گزارش‌ها و روندها" text="گزارش‌های توصیفی بر پایه رویدادهای ثبت‌شده ساخته می‌شوند. هیچ شاخصی به‌عنوان توصیه درمانی یا ارزیابی پزشکی نمایش داده نخواهد شد." />}
-        {section === 'assistant' && <Placeholder title="دستیار هوشمند" text="دستیار تا زمان تکمیل درگاه امن، رضایت آگاهانه، محدودیت‌های ایمنی و آزمون‌های ارزیابی غیرفعال است. این بخش تشخیص یا توصیه دوز ارائه نخواهد کرد." />}
+        {section === 'assistant' && (user
+          ? <AiAssistantPanel userId={user.id} onOpenSettings={() => setSection('settings')} />
+          : <Placeholder title="دستیار هوشمند" text="برای استفاده از دستیار، ابتدا باید وارد حساب امن شوی." />)}
         {section === 'settings' && (user
-          ? <NotificationSettings userId={user.id} />
+          ? <div className="settings-stack"><NotificationSettings userId={user.id} /><AiConsentSettings userId={user.id} /></div>
           : <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب و اعلان‌ها پس از اتصال سرویس هویت فعال می‌شوند." />)}
         <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
       </section>
