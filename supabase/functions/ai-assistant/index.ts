@@ -6,7 +6,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const allowedTasks = new Set(["explain_term", "summarize_record", "prepare_questions", "organize_information"]);
-const blockedRequest = /(diagnos|what (?:disease|condition) do i have|do i have (?:a |an )?(?:disease|condition)|missed dose|forgot (?:to )?take|double dose|catch.?up dose|what dose should|how much should i take|change (?:my |the )?dose|increase (?:my |the )?dose|decrease (?:my |the )?dose|stop taking|should i take|prescribe|prescription recommendation)/i;
+const blockedRequest = /(diagnos|what (?:disease|condition) do i have|do i have (?:a |an )?(?:disease|condition)|missed dose|forgot (?:to )?take|double dose|catch.?up dose|what dose should|how much should i take|change (?:my |the )?dose|increase (?:my |the )?dose|decrease (?:my |the )?dose|stop taking|should i take|prescribe|prescription recommendation|am i having (?:a )?(?:stroke|heart attack)|is this an emergency|do i need (?:the )?emergency room)/i;
 const unsafeOutput = /\b(?:increase|decrease|double|halve) (?:your |the )?(?:dose|dosage)\b|\btake (?:an extra|another|double) dose\b|\bstop taking (?:your |the )?medication\b|\byou (?:have|are suffering from) (?:a |an )?(?:disease|condition)\b/i;
 
 function jsonError(message: string, status: number) {
@@ -36,11 +36,18 @@ Deno.serve(async (request) => {
   const context = (body.context ?? "").trim();
   if (!allowedTasks.has(task)) return jsonError("This assistant task is not allowed.", 400);
   if (!prompt || prompt.length > 3000 || context.length > 8000) return jsonError("Prompt or context is empty or too long.", 400);
+  const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
   if (blockedRequest.test(prompt)) {
+    await admin.from("ai_request_audit").insert({
+      user_id: userId,
+      provider: Deno.env.get("AI_PROVIDER") ?? "openai-compatible",
+      model: Deno.env.get("AI_MODEL") ?? "unconfigured",
+      task_category: task,
+      outcome: "blocked",
+    });
     return jsonError("این دستیار برای تشخیص، تصمیم درمانی یا تعیین اقدام درباره دوز دارو طراحی نشده است. برای چنین پرسشی با پزشک یا داروساز تماس بگیر.", 422);
   }
 
-  const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: preferences, error: preferenceError } = await admin.from("user_preferences")
     .select("ai_enabled").eq("user_id", userId).maybeSingle();
   if (preferenceError) return jsonError("Could not verify AI consent.", 500);
