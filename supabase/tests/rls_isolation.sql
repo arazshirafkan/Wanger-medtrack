@@ -27,6 +27,8 @@ select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001
 
 do $$
 declare visible_count integer;
+  v_original_event_id uuid;
+  v_conflict_rejected boolean := false;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count; end if;
@@ -81,6 +83,29 @@ begin
   if (select count(*) from public.dose_events where idempotency_key = '50000000-0000-4000-8000-000000000001') <> 1 then
     raise exception 'Idempotency failure: duplicate event was created';
   end if;
+
+  begin
+    perform public.record_dose_event(
+      '40000000-0000-4000-8000-000000000001',
+      'skipped',
+      '50000000-0000-4000-8000-000000000001'
+    );
+  exception when raise_exception then
+    v_conflict_rejected := true;
+  end;
+  if not v_conflict_rejected then
+    raise exception 'Idempotency failure: conflicting payload reused an existing key';
+  end if;
+
+  select id into v_original_event_id from public.dose_events
+   where idempotency_key = '50000000-0000-4000-8000-000000000001';
+  perform public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'uncertain',
+    '50000000-0000-4000-8000-000000000002',
+    null,
+    v_original_event_id
+  );
 
   perform public.revise_medication_schedule(
     '20000000-0000-4000-8000-000000000001',
