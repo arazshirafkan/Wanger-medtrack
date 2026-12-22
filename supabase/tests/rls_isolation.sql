@@ -94,4 +94,18 @@ begin
 end $;
 
 reset role;
+
+-- Account deletion must cascade through schedules, occurrences, events, and grants.
+delete from auth.users where id = '10000000-0000-4000-8000-000000000001';
+do $
+begin
+  if exists (select 1 from public.medications where user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.medication_schedule_versions where user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.dose_occurrences where user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.access_grants where owner_user_id = '10000000-0000-4000-8000-000000000001') then
+    raise exception 'Deletion failure: user-owned health data or grants remain';
+  end if;
+end $;
+
 rollback;
