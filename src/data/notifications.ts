@@ -49,6 +49,8 @@ export async function updateQuietHours(
   if ((start && !timePattern.test(start)) || (end && !timePattern.test(end)) || Boolean(start) !== Boolean(end)) {
     throw new Error('برای ساعات سکوت باید هر دو زمان معتبر و با قالب ۲۴ ساعته وارد شوند.');
   }
+  const { data: authData, error: authError } = await client().auth.getUser();
+  if (authError || authData.user?.id !== userId) throw new Error('حساب کاربری برای تغییر تنظیمات اعلان معتبر نیست.');
   const { error } = await client().rpc('set_reminder_preferences', {
     p_enabled: enabled,
     p_quiet_hours_start: start || null,
