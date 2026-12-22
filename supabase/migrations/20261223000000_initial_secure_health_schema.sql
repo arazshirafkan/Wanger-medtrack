@@ -223,8 +223,10 @@ create policy "profiles_update_own" on public.profiles for update to authenticat
 create policy "preferences_owner_all" on public.user_preferences for all to authenticated
 using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
-create policy "medications_owner_all" on public.medications for all to authenticated
-using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "medications_owner_select" on public.medications for select to authenticated using (user_id = (select auth.uid()));
+create policy "medications_owner_insert" on public.medications for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "medications_owner_update" on public.medications for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+-- Medication records are archived, not hard-deleted, so their schedule and dose history remain auditable.
 
 create policy "schedule_versions_owner_select" on public.medication_schedule_versions for select to authenticated using (user_id = (select auth.uid()));
 create policy "schedule_versions_owner_insert" on public.medication_schedule_versions for insert to authenticated with check (user_id = (select auth.uid()));
