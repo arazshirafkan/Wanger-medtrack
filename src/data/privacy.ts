@@ -42,14 +42,16 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
     ['medical_conditions', 'medical_conditions', 'user_id'],
     ['prescriptions', 'prescriptions', 'user_id'],
     ['owned_access_grants', 'access_grants', 'owner_user_id'],
-    ['push_subscriptions', 'push_subscriptions', 'user_id'],
     ['ai_request_audit', 'ai_request_audit', 'user_id'],
     ['security_audit_events', 'security_audit_events', 'user_id'],
   ];
 
   const results = await Promise.all(resources.map(async ([key, table, column]) => {
     try {
-      const data = await fetchAllRows(db.from(table).select('*').eq(column, userId));
+      const selection = table === 'medical_documents'
+        ? 'id,file_name,media_type,byte_size,document_date,category,created_at'
+        : '*';
+      const data = await fetchAllRows(db.from(table).select(selection).eq(column, userId));
       return [key, data] as const;
     } catch (error) {
       throw new Error(`Export failed for ${key}: ${error instanceof Error ? error.message : 'unknown error'}`);
@@ -65,7 +67,7 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
     exportVersion: 1,
     exportedAt: new Date().toISOString(),
     userId,
-    notice: 'This JSON contains database records and document metadata. Original file bytes are not included.',
+    notice: 'This JSON contains database records and document metadata. Original file bytes and active push-subscription credentials are not included.',
     records: Object.fromEntries(results),
     incomingAccessGrants: incomingGrants,
   };
