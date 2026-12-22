@@ -61,6 +61,20 @@ begin
     null;
   end;
 
+  insert into public.medical_conditions (user_id, display_name, notes)
+  values ('10000000-0000-4000-8000-000000000001', 'Synthetic condition A', 'Synthetic test record');
+  if (select count(*) from public.medical_conditions) <> 1 then
+    raise exception 'Health record RLS failure: user A should see only their own condition';
+  end if;
+
+  insert into storage.objects (bucket_id, name, owner)
+  values ('medical-documents', '10000000-0000-4000-8000-000000000001/test.pdf', '10000000-0000-4000-8000-000000000001');
+  insert into public.medical_documents (user_id, storage_path, file_name, media_type, byte_size)
+  values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001/test.pdf', 'test.pdf', 'application/pdf', 100);
+  if (select count(*) from public.medical_documents) <> 1 then
+    raise exception 'Document RLS failure: user A should see only their own document metadata';
+  end if;
+
   insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret)
   values ('10000000-0000-4000-8000-000000000001', 'https://push.example.invalid/subscription-a', 'synthetic-p256dh', 'synthetic-auth');
   if (select count(*) from public.push_subscriptions) <> 1 then
@@ -147,6 +161,15 @@ begin
   if visible_count <> 1 then raise exception 'RLS failure: user B should see only their own medication, got %', visible_count; end if;
   if (select count(*) from public.push_subscriptions) <> 0 then
     raise exception 'Push subscription RLS failure: user B must not see user A subscriptions';
+  end if;
+  if (select count(*) from public.medical_conditions) <> 0 then
+    raise exception 'Health record RLS failure: user B must not see user A conditions';
+  end if;
+  if (select count(*) from public.medical_documents) <> 0 then
+    raise exception 'Document RLS failure: user B must not see user A metadata';
+  end if;
+  if (select count(*) from storage.objects) <> 0 then
+    raise exception 'Storage RLS failure: user B must not see user A document objects';
   end if;
 end $$;
 
