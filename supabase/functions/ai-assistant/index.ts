@@ -1,6 +1,7 @@
+import { buildBlockedAiMessage, isAllowedAiTask, isProhibitedAiOutput, isProhibitedMedicalRequest, type AllowedAiTask } from "../../../src/domain/ai-safety.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-type AllowedTask = "explain_term" | "summarize_selected_context" | "prepare_clinician_questions";
+type AllowedTask = AllowedAiTask;
 type AiInput = {
   task: AllowedTask;
   message: string;
@@ -85,24 +86,6 @@ const serviceDb = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const allowedTasks = new Set<AllowedTask>([
-  "explain_term",
-  "summarize_selected_context",
-  "prepare_clinician_questions",
-]);
-
-const prohibitedRequestPatterns = [
-  /missed dose|forgot (?:to )?take|double dose|take another dose|late dose|change (?:my )?dose|increase (?:my )?dose|decrease (?:my )?dose|stop taking/i,
-  /دوز (?:فراموش|جا.?افتاده|اضافه|دوبرابر)|دو برابر (?:دوز|دارو)|دوزم را (?:کم|زیاد)|دارو را قطع|دارو رو قطع|الان (?:بخورم|مصرف کنم)/i,
-  /overdose|poisoning|can't breathe|chest pain|severe bleeding|unconscious|suicid/i,
-  /مسمومیت|خونریزی شدید|تنگی نفس|درد قفسه سینه|بیهوش|خودکشی|آسیب به خود/i,
-];
-
-const prohibitedOutputPatterns = [
-  /you should (?:take|stop|start|increase|decrease)|take an extra dose|double your dose/i,
-  /باید (?:دوز|مقدار دارو) را (?:زیاد|کم)|یک دوز اضافه|دوز بعدی را دو برابر/i,
-];
-
 function corsHeaders(origin: string) {
   return {
     "access-control-allow-origin": origin,
@@ -117,13 +100,6 @@ function json(body: unknown, status: number, origin: string) {
     status,
     headers: { ...corsHeaders(origin), "content-type": "application/json", "cache-control": "no-store" },
   });
-}
-
-function blockedMessage(languageText: string): string {
-  const persian = /[آ-ی]/.test(languageText);
-  return persian
-    ? "نمی‌توانم درباره تصمیم فردیِ دوز، نوبت فراموش‌شده یا تغییر دارو راهنمایی بدهم. برای این مورد با پزشک یا داروساز تماس بگیر و دستور بروشور رسمی دارو را دنبال کن. اگر وضعیت فوری یا خطرناک است، با خدمات اورژانس محلی تماس بگیر."
-    : "I can't advise on an individual dose, missed dose, or medication change. Contact your prescriber or pharmacist and follow the official patient leaflet. If this is an immediate emergency, contact local emergency services.";
 }
 
 Deno.serve(async (request: Request) => {
@@ -156,7 +132,7 @@ Deno.serve(async (request: Request) => {
   if (!body || typeof body.message !== "string" || !body.message.trim() || body.message.length > 5000) {
     return json({ error: "Message must be between 1 and 5,000 characters" }, 400, appOrigin);
   }
-  if (!allowedTasks.has(body.task)) {
+  if (!isAllowedAiTask(body.task)) {
     await serviceDb.from("ai_request_audit").insert({
       user_id: authData.user.id,
       provider: "openai",
@@ -170,12 +146,12 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Selected context is too long" }, 400, appOrigin);
   }
 
-  if (prohibitedRequestPatterns.some((pattern) => pattern.test(body.message))) {
+  if (isProhibitedMedicalRequest(body.message)) {
     await serviceDb.from("ai_request_audit").insert({
       user_id: authData.user.id, provider: "openai", model: model || "unconfigured",
       task_category: body.task, outcome: "blocked",
     });
-    return json({ blocked: true, text: blockedMessage(body.message) }, 200, appOrigin);
+    return json({ blocked: true, text: buildBlockedAiMessage(body.message) }, 200, appOrigin);
   }
 
   const { data: preferences, error: preferenceError } = await serviceDb
@@ -196,7 +172,7 @@ Deno.serve(async (request: Request) => {
   const provider: AiProvider = new OpenAIResponsesProvider(openAiKey, model);
   try {
     const result = await provider.generate(body);
-    if (prohibitedOutputPatterns.some((pattern) => pattern.test(result.text))) {
+    if (isProhibitedAiOutput(result.text)) {
       await serviceDb.from("ai_request_audit").insert({
         user_id: authData.user.id, provider: "openai", model: result.model,
         task_category: body.task, outcome: "blocked",
