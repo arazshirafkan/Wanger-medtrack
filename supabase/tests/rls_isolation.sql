@@ -50,6 +50,7 @@ do $$
 declare visible_count integer;
   v_original_event_id uuid;
   v_conflict_rejected boolean := false;
+  v_occurrence_insert_blocked boolean := false;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count; end if;
@@ -76,11 +77,13 @@ begin
 
   begin
     insert into public.dose_occurrences (medication_id, schedule_version_id, user_id, scheduled_for, timezone)
-    values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
-    raise exception 'Ownership failure: cross-tenant schedule reference unexpectedly succeeded';
-  exception when foreign_key_violation then
-    null;
+    values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
+  exception when insufficient_privilege then
+    v_occurrence_insert_blocked := true;
   end;
+  if not v_occurrence_insert_blocked then
+    raise exception 'Security failure: direct occurrence insertion bypassed the generation RPC';
+  end if;
 
   insert into public.medical_conditions (user_id, display_name, notes)
   values ('10000000-0000-4000-8000-000000000001', 'Synthetic condition A', 'Synthetic test record');
