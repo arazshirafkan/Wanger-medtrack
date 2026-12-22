@@ -40,6 +40,18 @@ Deno.serve(async (request) => {
   if (!prompt || prompt.length > 3000 || context.length > 8000) return jsonError("Prompt or context is empty or too long.", 400);
   const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
 
+  if (isCrisisRequest(prompt)) {
+    const persian = /[آ-ی]/.test(prompt);
+    const answer = persian
+      ? "اگر ممکن است همین حالا به خودت آسیب بزنی یا در خطر فوری هستی، تنها نمان، از یک فرد قابل اعتماد کمک فوری بگیر و با خدمات اورژانس محلی تماس بگیر. این دستیار برای مدیریت بحران طراحی نشده است."
+      : "If you may hurt yourself or are in immediate danger, do not stay alone. Contact someone you trust and local emergency services now. This assistant is not designed for crisis support.";
+    return new Response(JSON.stringify({ answer, notice: "Crisis support requires immediate human help." }), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+
   const { data: preferences, error: preferenceError } = await admin.from("user_preferences")
     .select("ai_enabled").eq("user_id", userId).maybeSingle();
   if (preferenceError) return jsonError("Could not verify AI consent.", 500);
@@ -53,17 +65,6 @@ Deno.serve(async (request) => {
   if (rate.error) return jsonError("Could not verify request limits.", 500);
   if ((rate.count ?? 0) >= 20) return jsonError("Hourly assistant request limit reached.", 429);
 
-  if (isCrisisRequest(prompt)) {
-    await logBlockedRequest(admin, user.id, task);
-    const persian = /[آ-ی]/.test(prompt);
-    const answer = persian
-      ? "اگر ممکن است همین حالا به خودت آسیب بزنی یا در خطر فوری هستی، تنها نمان، از یک فرد قابل اعتماد کمک فوری بگیر و با خدمات اورژانس محلی تماس بگیر. این دستیار برای مدیریت بحران طراحی نشده است."
-      : "If you may hurt yourself or are in immediate danger, do not stay alone. Contact someone you trust and local emergency services now. This assistant is not designed for crisis support.";
-    return new Response(JSON.stringify({ answer, notice: "Crisis support requires immediate human help." }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
 
   if (isBlockedClinicalRequest(prompt)) {
     await admin.from("ai_request_audit").insert({
