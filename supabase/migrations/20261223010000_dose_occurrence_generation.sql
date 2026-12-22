@@ -9,6 +9,7 @@ set search_path = public
 as $$
 declare
   created_count integer := 0;
+  generation_time timestamptz := clock_timestamp();
 begin
   if auth.uid() is null then
     raise exception 'Authentication required';
@@ -30,15 +31,15 @@ begin
   join public.medication_schedule_versions sv
     on sv.medication_id = m.id and sv.user_id = m.user_id
   cross join generate_series(
-    (now() at time zone sv.schedule_timezone)::date,
-    (now() at time zone sv.schedule_timezone)::date + (p_days - 1),
+    (generation_time at time zone sv.schedule_timezone)::date,
+    (generation_time at time zone sv.schedule_timezone)::date + (p_days - 1),
     interval '1 day'
   ) as local_day(day_value)
   cross join lateral jsonb_array_elements(sv.schedule) as rule(value)
   where m.user_id = auth.uid()
     and m.status = 'active'
-    and sv.effective_from <= now()
-    and (sv.effective_until is null or sv.effective_until > now())
+    and sv.effective_from <= generation_time
+    and (sv.effective_until is null or sv.effective_until > generation_time)
     and rule.value ? 'local_time'
     and (rule.value ->> 'local_time') ~ '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$'
     and (
