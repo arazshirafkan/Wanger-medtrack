@@ -69,6 +69,7 @@ create table if not exists public.dose_occurrences (
   state text not null default 'not_recorded' check (state in ('not_recorded', 'taken', 'skipped', 'uncertain')),
   created_at timestamptz not null default now(),
   foreign key (medication_id, user_id) references public.medications(id, user_id) on delete cascade,
+  foreign key (schedule_version_id, user_id) references public.medication_schedule_versions(id, user_id) on delete restrict,
   unique (user_id, medication_id, scheduled_for),
   unique (id, user_id)
 );
@@ -79,7 +80,7 @@ create table if not exists public.dose_events (
   id uuid primary key default gen_random_uuid(),
   occurrence_id uuid not null,
   user_id uuid not null references auth.users(id) on delete cascade,
-  event_type text not null check (event_type in ('taken', 'skipped', 'uncertain', 'corrected')),
+  event_type text not null check (event_type in ('taken', 'skipped', 'uncertain')),
   reported_at timestamptz not null default now(),
   note text check (note is null or length(note) <= 1000),
   correction_of uuid references public.dose_events(id) on delete restrict,
@@ -229,7 +230,6 @@ create policy "schedule_versions_owner_insert" on public.medication_schedule_ver
 
 create policy "occurrences_owner_select" on public.dose_occurrences for select to authenticated using (user_id = (select auth.uid()));
 create policy "occurrences_owner_insert" on public.dose_occurrences for insert to authenticated with check (user_id = (select auth.uid()));
-create policy "occurrences_owner_update" on public.dose_occurrences for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 create policy "dose_events_owner_select" on public.dose_events for select to authenticated using (user_id = (select auth.uid()));
 create policy "dose_events_owner_insert" on public.dose_events for insert to authenticated with check (user_id = (select auth.uid()));
@@ -256,6 +256,6 @@ create policy "grants_owner_update" on public.access_grants for update to authen
 create policy "ai_audit_owner_select" on public.ai_request_audit for select to authenticated using (user_id = (select auth.uid()));
 create policy "security_audit_owner_select" on public.security_audit_events for select to authenticated using (user_id = (select auth.uid()));
 
--- Dose event history is append-only for clients: no UPDATE or DELETE policies are defined.
+-- Dose event history is append-only for clients: no UPDATE or DELETE policies are defined. The occurrence state is a cache only; the event ledger is authoritative.
 -- Notification queue writes are server-owned: clients receive read-only access.
 -- No service-role key or privileged credential belongs in the browser.
