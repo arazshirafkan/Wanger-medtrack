@@ -58,6 +58,14 @@ values (
   array['medications']
 );
 
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret)
+values (
+  '10000000-0000-4000-8000-000000000001',
+  'https://push.example.invalid/subscription-a',
+  'synthetic-p256dh',
+  'synthetic-auth'
+);
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
@@ -115,6 +123,24 @@ begin
   where user_id = '10000000-0000-4000-8000-000000000001';
   if occurrence_count < 2 then
     raise exception 'Schedule failure: expected generated occurrences, found %', occurrence_count;
+  end if;
+
+  perform public.set_reminder_preferences(false, null, null, 'UTC');
+  select count(*) into visible_count
+  from public.notification_jobs
+  where user_id = '10000000-0000-4000-8000-000000000001'
+    and status in ('pending', 'processing');
+  if visible_count <> 0 then
+    raise exception 'Notification failure: disabling reminders left active jobs';
+  end if;
+
+  perform public.set_reminder_preferences(true, null, null, 'UTC');
+  select count(*) into visible_count
+  from public.notification_jobs
+  where user_id = '10000000-0000-4000-8000-000000000001'
+    and status = 'pending';
+  if visible_count = 0 then
+    raise exception 'Notification failure: re-enabling reminders did not reactivate future jobs';
   end if;
 
   begin
