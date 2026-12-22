@@ -55,12 +55,15 @@ begin
   if v_user_id is null then
     raise exception 'Authentication required';
   end if;
+  if p_effective_from is null then
+    raise exception 'A schedule effective timestamp is required';
+  end if;
   if p_timezone is null or length(trim(p_timezone)) = 0 or not exists (
     select 1 from pg_timezone_names where name = p_timezone
   ) then
     raise exception 'A valid IANA timezone is required';
   end if;
-  if jsonb_typeof(p_schedule) <> 'array' then
+  if p_schedule is null or jsonb_typeof(p_schedule) <> 'array' then
     raise exception 'Schedule must be a JSON array';
   end if;
 
