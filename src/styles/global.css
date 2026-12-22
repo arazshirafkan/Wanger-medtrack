@@ -218,3 +218,10 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
 .account-delete-area input{border:1px solid #eadbd8;background:#fff;border-radius:9px;padding:10px 11px;font-size:11px}
 .danger-button{justify-self:start;border:0;border-radius:9px;background:#a94e46;color:#fff;padding:10px 14px;font-size:10px;font-weight:700}
 .danger-button:disabled{opacity:.45;cursor:not-allowed}
+
+.shared-access-stack{display:grid;gap:15px}
+.shared-owner-panel h3{margin:8px 0;font-size:18px}
+.shared-owner-panel>.muted{line-height:1.8}
+.shared-section{margin-top:20px;padding-top:14px;border-top:1px solid #edf2ee}
+.shared-section>strong{font-size:11px;color:#527161}
+.badge-neutral{display:inline-flex;padding:6px 9px;border-radius:20px;background:#edf3ef;color:#527161;font-size:9px}
