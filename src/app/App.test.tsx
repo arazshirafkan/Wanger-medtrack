@@ -14,13 +14,13 @@ describe('Wanger MedTrack application shell', () => {
   });
 
   it('keeps AI assistance visibly disabled until safety work is complete', () => {
-    const markup = renderToStaticMarkup(<App />);
+    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
     expect(markup).toContain('دستیار هوشمند');
     expect(markup).toContain('دستیار تا زمان تکمیل');
   });
 
   it('renders an explicit medical boundary', () => {
-    const markup = renderToStaticMarkup(<App />);
+    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
     expect(markup).toContain('نه جایگزین مراقبت پزشکی');
   });
 });
