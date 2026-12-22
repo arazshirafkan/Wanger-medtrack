@@ -13,7 +13,7 @@ Personal Health Management Platform for medication routines, personal health rec
 - Phases 0–10: core code, SQL migrations, and synthetic tests implemented in the current development branch.
 - Phase 11: production readiness is not complete.
 - CI currently validates npm install/audit/lint/typecheck/tests/build, Edge Function typechecking, PostgreSQL migrations, RLS isolation, dose-event immutability/idempotency, timezone behavior, private document isolation, and caregiver scope/revocation tests.
-- A dedicated MedTrack Supabase project has not been provisioned. Google OAuth, GitHub Pages settings, VAPID secrets/scheduler, and AI provider secrets are not configured.
+- A dedicated MedTrack Supabase project has not been provisioned. Google OAuth, GitHub Pages site settings, VAPID secrets/scheduler, and AI provider secrets are not configured. The Pages workflow is intentionally gated until `PAGES_ENABLED=true`.
 - The app runs in preview-only in-memory mode without Supabase environment variables. Do not enter real health information in preview mode.
 
 ## Implemented capabilities
