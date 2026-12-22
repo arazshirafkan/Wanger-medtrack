@@ -1,13 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
+import { allowedTasks, isBlockedClinicalRequest, isUnsafeAssistantOutput } from "./policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "https://arazshirafkan.github.io",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const allowedTasks = new Set(["explain_term", "summarize_record", "prepare_questions", "organize_information"]);
-const blockedRequest = /(diagnos|what (?:disease|condition) do i have|do i have (?:a |an )?(?:disease|condition)|missed dose|forgot (?:to )?take|double dose|catch.?up dose|what dose should|how much should i take|change (?:my |the )?dose|increase (?:my |the )?dose|decrease (?:my |the )?dose|stop taking|should i take|prescribe|prescription recommendation|am i having (?:a )?(?:stroke|heart attack)|is this an emergency|do i need (?:the )?emergency room)/i;
-const unsafeOutput = /\b(?:increase|decrease|double|halve) (?:your |the )?(?:dose|dosage)\b|\btake (?:an extra|another|double) dose\b|\bstop taking (?:your |the )?medication\b|\byou (?:have|are suffering from) (?:a |an )?(?:disease|condition)\b/i;
 
 function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status, headers: corsHeaders });
@@ -37,7 +35,7 @@ Deno.serve(async (request) => {
   if (!allowedTasks.has(task)) return jsonError("This assistant task is not allowed.", 400);
   if (!prompt || prompt.length > 3000 || context.length > 8000) return jsonError("Prompt or context is empty or too long.", 400);
   const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
-  if (blockedRequest.test(prompt)) {
+  if (isBlockedClinicalRequest(prompt)) {
     await admin.from("ai_request_audit").insert({
       user_id: userId,
       provider: Deno.env.get("AI_PROVIDER") ?? "openai-compatible",
@@ -105,7 +103,7 @@ Deno.serve(async (request) => {
     const result = await response.json();
     let answer = String(result.choices?.[0]?.message?.content ?? "").trim();
     if (!answer) return jsonError("The AI provider returned an empty response.", 502);
-    if (unsafeOutput.test(answer)) {
+    if (isUnsafeAssistantOutput(answer)) {
       answer = "نمی‌توانم توصیه تشخیصی یا تصمیم درباره دارو و دوز ارائه کنم. این موضوع را با پزشک یا داروساز در میان بگذار.";
       outcome = "blocked";
     } else {
