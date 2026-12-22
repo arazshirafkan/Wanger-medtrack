@@ -6,7 +6,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: payload.body || 'زمان یک رویداد ثبت‌شده در برنامه سلامت توست.',
     data: { url: payload.url || './' },
-    tag: 'wanger-medtrack-reminder',
+    tag: payload.tag || 'wanger-medtrack-reminder',
     renotify: false,
   };
   event.waitUntil(self.registration.showNotification(title, options));
