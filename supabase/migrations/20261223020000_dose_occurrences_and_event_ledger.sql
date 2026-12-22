@@ -120,6 +120,7 @@ as $$
 declare
   v_user_id uuid := auth.uid();
   v_event_id uuid;
+  v_existing public.dose_events%rowtype;
 begin
   if v_user_id is null then raise exception 'Authentication required'; end if;
   if p_event_type not in ('taken', 'skipped', 'uncertain') then
@@ -137,14 +138,26 @@ begin
   ) values (
     p_occurrence_id, v_user_id, p_event_type, p_idempotency_key, p_note, p_correction_of, now()
   )
-  on conflict (idempotency_key) do update
-    set idempotency_key = excluded.idempotency_key
-    where dose_events.user_id = v_user_id
+  on conflict (idempotency_key) do nothing
   returning id into v_event_id;
 
   if v_event_id is null then
-    raise exception 'Idempotency key already belongs to another user';
+    select * into v_existing
+      from public.dose_events
+     where idempotency_key = p_idempotency_key
+       and user_id = v_user_id;
+    if not found then
+      raise exception 'Idempotency key already belongs to another user';
+    end if;
+    if v_existing.occurrence_id <> p_occurrence_id
+       or v_existing.event_type <> p_event_type
+       or v_existing.note is distinct from p_note
+       or v_existing.correction_of is distinct from p_correction_of then
+      raise exception 'Idempotency key was already used for a different dose event';
+    end if;
+    return v_existing.id;
   end if;
+
   return v_event_id;
 end;
 $$;
