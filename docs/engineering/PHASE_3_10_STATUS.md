@@ -88,12 +88,14 @@ This record distinguishes repository implementation from live-service activation
 **Implemented**
 - Explicit email-based sharing to an existing account.
 - Granular read-only scopes for medication, dose history, appointments, measurements, conditions, documents, and prescriptions.
-- Expiry limited to 365 days and immediate revocation.
+- A separate read-only “shared with me” view for incoming grants.
+- Expiry limited to 365 days and immediate revocation for subsequent database/storage authorization checks.
 - RLS checks active grants on every shared record read; caregiver write access is not granted.
-- Synthetic PostgreSQL tests verify scope isolation, read-only access, and revocation.
+- Synthetic PostgreSQL tests verify scope isolation, document storage access, read-only access, and revocation.
 
 **Limitations**
 - The recipient must already have a MedTrack account; email invitation and acceptance workflow is not implemented.
+- Previously issued signed document URLs remain usable until their short 60-second expiry, even after grant revocation.
 - No caregiver can access AI conversations or reminder settings.
 
 ## Phase 11 — Production Readiness
