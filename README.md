@@ -1,6 +1,6 @@
 # Wanger MedTrack
 
-A personal health organization platform for medication schedules, user-reported dose history, appointments, measurements, private medical documents, descriptive reports, optional AI information support, and scoped caregiver access.
+A personal health organization platform for medication schedules, user-reported dose history, appointments, measurements, user-entered health history, private medical documents, descriptive reports, optional AI information support, and scoped caregiver access.
 
 ## Product principles
 - User-owned health data with strict tenant isolation.
