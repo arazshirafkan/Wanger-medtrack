@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
+  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "https://arazshirafkan.github.io",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -33,20 +33,23 @@ Deno.serve(async (request) => {
   const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
   const userId = userResult.user.id;
 
-  const listed = await admin.storage.from("medical-documents").list(userId, { limit: 1000 });
-  if (listed.error) {
-    return Response.json({ error: "Could not enumerate private documents; account was not deleted." }, { status: 500, headers: corsHeaders });
-  }
-
-  const paths = (listed.data ?? [])
-    .filter((entry) => entry.id)
-    .map((entry) => `${userId}/${entry.name}`);
-
-  if (paths.length > 0) {
-    const removed = await admin.storage.from("medical-documents").remove(paths);
-    if (removed.error) {
-      return Response.json({ error: "Could not remove private documents; account was not deleted." }, { status: 500, headers: corsHeaders });
+  let offset = 0;
+  while (true) {
+    const listed = await admin.storage.from("medical-documents").list(userId, { limit: 500, offset });
+    if (listed.error) {
+      return Response.json({ error: "Could not enumerate private documents; account was not deleted." }, { status: 500, headers: corsHeaders });
     }
+    const paths = (listed.data ?? [])
+      .filter((entry) => entry.id)
+      .map((entry) => `${userId}/${entry.name}`);
+    if (paths.length > 0) {
+      const removed = await admin.storage.from("medical-documents").remove(paths);
+      if (removed.error) {
+        return Response.json({ error: "Could not remove private documents; account was not deleted." }, { status: 500, headers: corsHeaders });
+      }
+    }
+    if ((listed.data ?? []).length < 500) break;
+    offset += 500;
   }
 
   const deleted = await admin.auth.admin.deleteUser(userId);
