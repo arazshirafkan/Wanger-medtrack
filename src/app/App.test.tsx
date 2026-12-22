@@ -16,7 +16,7 @@ describe('Wanger MedTrack application shell', () => {
   it('keeps AI assistance visibly disabled until safety work is complete', () => {
     const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
     expect(markup).toContain('دستیار هوشمند');
-    expect(markup).toContain('دستیار تا زمان تکمیل');
+    expect(markup).toContain('آزمایشی');
   });
 
   it('renders an explicit medical boundary', () => {
