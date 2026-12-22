@@ -1,0 +1,10 @@
+name = "wanger-medtrack-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-23"
+
+[vars]
+APP_ORIGIN = "https://YOUR-PAGES-SITE.pages.dev"
+
+# Configure DATABASE_URL and NEON_AUTH_JWKS_URL as secrets/bindings.
+# Bind a private R2 bucket named MEDICAL_DOCUMENTS after creating it.
+# Do not enable paid features or usage-based overages.
