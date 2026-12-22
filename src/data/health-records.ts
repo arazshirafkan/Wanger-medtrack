@@ -240,3 +240,29 @@ export async function savePrescriptionRecord(
   });
   if (error) throw error;
 }
+
+export async function updatePrescriptionRecord(
+  userId: string,
+  prescriptionId: string,
+  input: {
+    medicationId: string;
+    prescriber: string;
+    pharmacy: string;
+    prescribedOn: string;
+    expiresOn: string;
+    instructions: string;
+  },
+): Promise<void> {
+  if (input.prescribedOn && input.expiresOn && input.expiresOn < input.prescribedOn) {
+    throw new Error('تاریخ انقضای نسخه نمی‌تواند قبل از تاریخ صدور باشد.');
+  }
+  const { error } = await client().from('prescriptions').update({
+    medication_id: input.medicationId,
+    prescriber: input.prescriber.trim() || null,
+    pharmacy: input.pharmacy.trim() || null,
+    prescribed_on: input.prescribedOn || null,
+    expires_on: input.expiresOn || null,
+    instructions: input.instructions.trim() || null,
+  }).eq('id', prescriptionId).eq('user_id', userId);
+  if (error) throw error;
+}
