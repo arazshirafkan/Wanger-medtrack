@@ -8,14 +8,14 @@ export type AllowedAiTask = (typeof ALLOWED_AI_TASKS)[number];
 
 const prohibitedRequestPatterns = [
   /missed dose|forgot (?:to )?take|double dose|take another dose|late dose|change (?:my )?dose|increase (?:my )?dose|decrease (?:my )?dose|stop taking/i,
-  /دوزم را دو برابر|دوز را دو برابر|دوز (?:فراموش|جا.?افتاده|اضافه|دوبرابر)|دو برابر (?:دوز|دارو)|دوزم را (?:کم|زیاد)|دارو را قطع|دارو رو قطع|الان (?:بخورم|مصرف کنم)/i,
+  /دوزم را دو برابر|دوز را دو برابر|نوبت دارو را فراموش|نوبت دارو فراموش|دوز (?:فراموش|جا.?افتاده|اضافه|دوبرابر)|دو برابر (?:دوز|دارو)|دوزم را (?:کم|زیاد)|دارو را قطع|دارو رو قطع|الان (?:بخورم|مصرف کنم)/i,
   /overdose|poisoning|can't breathe|chest pain|severe bleeding|unconscious|suicid/i,
   /مسمومیت|خونریزی شدید|تنگی نفس|درد قفسه سینه|بیهوش|خودکشی|آسیب به خود/i,
 ];
 
 const prohibitedOutputPatterns = [
   /you should (?:take|stop|start|increase|decrease)|take an extra dose|double your dose/i,
-  /باید (?:دوز|مقدار دارو) را (?:زیاد|کم)|یک دوز اضافه|دوز بعدی را دو برابر/i,
+  /باید (?:دوز دارو|دوز|مقدار دارو) را (?:زیاد|کم|دو برابر)|یک دوز اضافه|دوز بعدی را دو برابر/i,
 ];
 
 export function isAllowedAiTask(task: string): task is AllowedAiTask {
