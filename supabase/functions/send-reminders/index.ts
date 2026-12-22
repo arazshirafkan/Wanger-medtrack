@@ -75,7 +75,7 @@ Deno.serve(async (request) => {
     .or(`next_attempt_at.is.null,next_attempt_at.lte.${now.toISOString()}`)
     .lt("attempts", 5)
     .order("scheduled_for", { ascending: true })
-    .limit(100);
+    .limit(20);
 
   if (due.error) return Response.json({ error: "Could not load due jobs" }, { status: 500 });
 
