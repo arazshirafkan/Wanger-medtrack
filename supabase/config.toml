@@ -1,8 +1,13 @@
+project_id = "wanger-medtrack"
+
+[functions.send-reminders]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = true
+
 [functions.ai-assistant]
 verify_jwt = true
 
-[functions.process-reminders]
-verify_jwt = true
-
-[functions.delete-account]
+[functions.manage-caregiver-access]
 verify_jwt = true

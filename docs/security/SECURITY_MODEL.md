@@ -28,3 +28,18 @@ Public launch is blocked by unresolved critical/high security issues, failed RLS
 
 ## Incident response
 Document detection, containment, credential rotation, user notification assessment, recovery, and post-incident review before production launch.
+
+
+## Implemented write boundaries
+- Browser clients can read owner medication records but cannot directly insert, update, or hard-delete them. Medication create/edit/archive goes through validated owner-scoped RPCs.
+- Browser clients cannot directly create schedule versions or dose occurrences. Schedule versions use an atomic RPC; occurrence generation uses authenticated or service-role functions.
+- Dose events are append-only for browser clients. Corrections are new events validated against the same owner and occurrence.
+- Caregiver grants are read-only to browser clients. Only the verified-email Edge Function can create or revoke grants; caregiver RLS policies are SELECT-only and scope-limited.
+- AI provider credentials and the Supabase service-role key remain server-side.
+- Account deletion requires a recent sign-in, explicit UI confirmation, private Storage cleanup, and database cascade behavior.
+
+## Implemented caregiver scope model
+Supported scopes are medications, dose history, appointments, and measurements. Shared access is read-only, optionally expires, and is revoked by setting revoked_at. Document binaries and AI context are not shared. The Edge Function only resolves a registered account with a verified email.
+
+## Remaining production security work
+Live two-user RLS tests, Storage policy tests, OAuth callback validation, Edge Function secret review, penetration testing, backup/restore, and incident-response exercises remain mandatory before launch.

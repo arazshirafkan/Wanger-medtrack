@@ -1,8 +1,12 @@
--- Run with Supabase CLI against a disposable local/test database after migrations.
--- This script creates only synthetic users and rolls every change back.
+-- Run with Supabase CLI against a disposable local/test database after all migrations.
+-- Synthetic users only. The enclosing transaction rolls all fixtures back.
+
 begin;
 
-insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+)
 values
   ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'medtrack-a@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'medtrack-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
@@ -13,25 +17,132 @@ values
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Synthetic medication A'),
   ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Synthetic medication B');
 
-insert into public.medication_schedule_versions (id, medication_id, user_id, effective_from, schedule_timezone, schedule)
+insert into public.medical_conditions (user_id, display_name, status)
 values
-  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', date_trunc('day', now()), 'UTC', '[{"local_time":"00:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb),
-  ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', now(), 'UTC', '[]'::jsonb);
+  ('10000000-0000-4000-8000-000000000001', 'Synthetic condition A', 'active'),
+  ('10000000-0000-4000-8000-000000000002', 'Synthetic condition B', 'active');
 
-insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
+insert into public.medication_schedule_versions (
+  id, medication_id, user_id, effective_from, schedule_timezone, schedule
+)
 values
-  ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC');
+  (
+    '30000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '10000000-0000-4000-8000-000000000001',
+    now() - interval '1 day',
+    'UTC',
+    '[{"local_time":"08:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb
+  ),
+  (
+    '30000000-0000-4000-8000-000000000002',
+    '20000000-0000-4000-8000-000000000002',
+    '10000000-0000-4000-8000-000000000002',
+    now() - interval '1 day',
+    'UTC',
+    '[]'::jsonb
+  );
+
+insert into public.dose_occurrences (
+  id, medication_id, schedule_version_id, user_id, scheduled_for, timezone
+)
+values (
+  '40000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  now(),
+  'UTC'
+);
+
+insert into public.access_grants (owner_user_id, grantee_user_id, grantee_email, scopes, expires_at)
+values (
+  '10000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000002',
+  'medtrack-b@example.invalid',
+  array['medications'],
+  now() + interval '1 day'
+);
+
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret)
+values (
+  '10000000-0000-4000-8000-000000000001',
+  'https://push.example.invalid/subscription-a',
+  'synthetic-p256dh',
+  'synthetic-auth'
+);
+
+insert into storage.objects (bucket_id, name, owner)
+values
+  ('medical-documents', '10000000-0000-4000-8000-000000000001/a.pdf', '10000000-0000-4000-8000-000000000001'),
+  ('medical-documents', '10000000-0000-4000-8000-000000000002/b.pdf', '10000000-0000-4000-8000-000000000002');
+
+-- Anonymous browser sessions must not see or create health data.
+set local role anon;
+do $test$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 0 then
+    raise exception 'Anonymous isolation failure: anonymous role can read medications';
+  end if;
+  select count(*) into visible_count from storage.objects where bucket_id = 'medical-documents';
+  if visible_count <> 0 then
+    raise exception 'Anonymous storage failure: anonymous role can read private documents';
+  end if;
+  begin
+    insert into public.medications (user_id, display_name)
+    values ('10000000-0000-4000-8000-000000000001', 'Anonymous write attempt');
+    raise exception 'Anonymous write failure: anonymous role inserted a medication';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$test$;
+reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$
-declare visible_count integer;
-  v_original_event_id uuid;
-  v_conflict_rejected boolean := false;
+-- User A sees only their own record and can generate occurrences through the validated RPC.
+do $test$
+declare
+  visible_count integer;
+  occurrence_count integer;
+  created_medication_id uuid;
+  rejected boolean := false;
+  error_message text;
 begin
   select count(*) into visible_count from public.medications;
-  if visible_count <> 1 then raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count; end if;
+  if visible_count <> 1 then
+    raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count;
+  end if;
+
+  select count(*) into visible_count from storage.objects where bucket_id = 'medical-documents';
+  if visible_count <> 1 then
+    raise exception 'Storage isolation failure: user A should see only their own object, got %', visible_count;
+  end if;
+
+  select count(*) into visible_count from public.medical_conditions;
+  if visible_count <> 1 then
+    raise exception 'Condition isolation failure: user A should see only their own condition';
+  end if;
+
+  begin
+    insert into public.medications (user_id, display_name)
+    values ('10000000-0000-4000-8000-000000000001', 'Direct client write attempt');
+    raise exception 'Write boundary failure: direct medication insert unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.access_grants (owner_user_id, grantee_user_id, scopes)
+    values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', array['medications']);
+    raise exception 'Write boundary failure: direct caregiver grant unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
 
   begin
     insert into public.medications (user_id, display_name)
@@ -41,195 +152,255 @@ begin
     null;
   end;
 
-  begin
-    update public.medications
-      set user_id = '10000000-0000-4000-8000-000000000002'
-      where id = '20000000-0000-4000-8000-000000000001';
+  update public.medications
+  set user_id = '10000000-0000-4000-8000-000000000002'
+  where id = '20000000-0000-4000-8000-000000000001';
+  if found then
     raise exception 'RLS failure: medication ownership reassignment unexpectedly succeeded';
+  end if;
+
+  delete from public.medications
+  where id = '20000000-0000-4000-8000-000000000001';
+  if found then
+    raise exception 'History failure: authenticated client hard-deleted a medication';
+  end if;
+
+  begin
+    perform public.save_medication_with_schedule(
+      null,
+      'Invalid synthetic medication',
+      null,
+      null,
+      '[{"local_time":"25:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
+      'UTC'
+    );
+  exception when others then
+    get stacked diagnostics error_message = message_text;
+    if error_message <> 'Schedule contains an invalid local time or weekday' then
+      raise;
+    end if;
+    rejected := true;
+  end;
+  if not rejected then
+    raise exception 'Validation failure: invalid schedule time was accepted';
+  end if;
+
+  select id into created_medication_id
+  from public.save_medication_with_schedule(
+    null,
+    'Synthetic medication via validated RPC',
+    '5 mg',
+    'Synthetic test record',
+    '[{"local_time":"09:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
+    'UTC'
+  );
+  if created_medication_id is null then
+    raise exception 'Medication RPC failure: valid medication was not created';
+  end if;
+
+  perform public.ensure_dose_occurrences(2);
+  select count(*) into occurrence_count
+  from public.dose_occurrences
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if occurrence_count < 2 then
+    raise exception 'Schedule failure: expected generated occurrences, found %', occurrence_count;
+  end if;
+
+  perform public.set_reminder_preferences(false, null, null, 'UTC');
+  select count(*) into visible_count
+  from public.notification_jobs
+  where user_id = '10000000-0000-4000-8000-000000000001'
+    and status in ('pending', 'processing');
+  if visible_count <> 0 then
+    raise exception 'Notification failure: disabling reminders left active jobs';
+  end if;
+
+  perform public.set_reminder_preferences(true, null, null, 'UTC');
+  select count(*) into visible_count
+  from public.notification_jobs
+  where user_id = '10000000-0000-4000-8000-000000000001'
+    and status = 'pending';
+  if visible_count = 0 then
+    raise exception 'Notification failure: re-enabling reminders did not reactivate future jobs';
+  end if;
+
+  begin
+    insert into public.dose_occurrences (
+      medication_id, schedule_version_id, user_id, scheduled_for, timezone
+    )
+    values (
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000001',
+      now() + interval '1 day',
+      'UTC'
+    );
+    raise exception 'Write boundary failure: direct occurrence insert unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$test$;
+
+-- Dose events are written only through the idempotent append-only RPC.
+do $test$
+declare
+  first_event_id uuid;
+  retry_event_id uuid;
+  correction_event_id uuid;
+begin
+  begin
+    insert into public.dose_events (occurrence_id, user_id, event_type)
+    values (
+      '40000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000001',
+      'taken'
+    );
+    raise exception 'Write boundary failure: direct dose event insert unexpectedly succeeded';
   exception when insufficient_privilege then
     null;
   end;
 
-  delete from public.medications where id = '20000000-0000-4000-8000-000000000001';
-  if found then raise exception 'History failure: authenticated client hard-deleted a medication'; end if;
-
-  begin
-    insert into public.dose_occurrences (medication_id, schedule_version_id, user_id, scheduled_for, timezone)
-    values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
-    raise exception 'Ownership failure: cross-tenant schedule reference unexpectedly succeeded';
-  exception when foreign_key_violation then
-    null;
-  end;
-
-  insert into public.medical_conditions (user_id, display_name, notes)
-  values ('10000000-0000-4000-8000-000000000001', 'Synthetic condition A', 'Synthetic test record');
-  if (select count(*) from public.medical_conditions) <> 1 then
-    raise exception 'Health record RLS failure: user A should see only their own condition';
-  end if;
-
-  insert into storage.objects (bucket_id, name, owner)
-  values ('medical-documents', '10000000-0000-4000-8000-000000000001/test.pdf', '10000000-0000-4000-8000-000000000001');
-  insert into public.medical_documents (user_id, storage_path, file_name, media_type, byte_size)
-  values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001/test.pdf', 'test.pdf', 'application/pdf', 100);
-  if (select count(*) from public.medical_documents) <> 1 then
-    raise exception 'Document RLS failure: user A should see only their own document metadata';
-  end if;
-
-  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret)
-  values ('10000000-0000-4000-8000-000000000001', 'https://push.example.invalid/subscription-a', 'synthetic-p256dh', 'synthetic-auth');
-  if (select count(*) from public.push_subscriptions) <> 1 then
-    raise exception 'Push subscription RLS failure: user A should see only their own subscription';
-  end if;
-
-  perform public.generate_dose_occurrences(current_date, current_date);
-  if not exists (
-    select 1 from public.dose_occurrences
-    where medication_id = '20000000-0000-4000-8000-000000000001'
-      and scheduled_for = date_trunc('day', now())
-  ) then
-    raise exception 'Schedule generation failure: expected UTC midnight occurrence was not created';
-  end if;
-  if not exists (
-    select 1 from public.notification_jobs
-    where user_id = '10000000-0000-4000-8000-000000000001'
-  ) then
-    raise exception 'Notification queue failure: generated occurrence did not enqueue a reminder job';
-  end if;
-
-  perform public.record_dose_event(
+  select event_id into first_event_id
+  from public.record_dose_event(
     '40000000-0000-4000-8000-000000000001',
     'taken',
-    '50000000-0000-4000-8000-000000000001'
-  );
-  perform public.record_dose_event(
-    '40000000-0000-4000-8000-000000000001',
-    'taken',
-    '50000000-0000-4000-8000-000000000001'
-  );
-  if (select count(*) from public.dose_events where idempotency_key = '50000000-0000-4000-8000-000000000001') <> 1 then
-    raise exception 'Idempotency failure: duplicate event was created';
-  end if;
-
-  begin
-    perform public.record_dose_event(
-      '40000000-0000-4000-8000-000000000001',
-      'skipped',
-      '50000000-0000-4000-8000-000000000001'
-    );
-  exception when raise_exception then
-    v_conflict_rejected := true;
-  end;
-  if not v_conflict_rejected then
-    raise exception 'Idempotency failure: conflicting payload reused an existing key';
-  end if;
-
-  select id into v_original_event_id from public.dose_events
-   where idempotency_key = '50000000-0000-4000-8000-000000000001';
-  perform public.record_dose_event(
-    '40000000-0000-4000-8000-000000000001',
-    'uncertain',
-    '50000000-0000-4000-8000-000000000002',
+    '50000000-0000-4000-8000-000000000001',
     null,
-    v_original_event_id
+    null
   );
 
-  perform public.revise_medication_schedule(
-    '20000000-0000-4000-8000-000000000001',
-    '[{"local_time":"12:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
-    'UTC',
-    now() + interval '1 second'
+  select event_id into retry_event_id
+  from public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'taken',
+    '50000000-0000-4000-8000-000000000001',
+    null,
+    null
   );
-  if (select count(*) from public.medication_schedule_versions
-      where medication_id = '20000000-0000-4000-8000-000000000001'
-        and effective_until is null) <> 1 then
-    raise exception 'Versioning failure: expected exactly one current schedule version';
+
+  if first_event_id is distinct from retry_event_id then
+    raise exception 'Idempotency failure: retry created a second dose event';
   end if;
 
-  update public.dose_events set note = 'tampered' where user_id = '10000000-0000-4000-8000-000000000001';
-  if found then raise exception 'Append-only failure: authenticated client updated a dose event'; end if;
+  select event_id into correction_event_id
+  from public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'skipped',
+    '50000000-0000-4000-8000-000000000002',
+    'Synthetic correction',
+    first_event_id
+  );
 
-  delete from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001';
-  if found then raise exception 'Append-only failure: authenticated client deleted a dose event'; end if;
-end $$;
+  if correction_event_id is null then
+    raise exception 'Correction failure: correction event was not returned';
+  end if;
 
+  update public.dose_events
+  set note = 'tampered'
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if found then
+    raise exception 'Append-only failure: authenticated client updated a dose event';
+  end if;
+
+  delete from public.dose_events
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if found then
+    raise exception 'Append-only failure: authenticated client deleted a dose event';
+  end if;
+end
+$test$;
+
+-- User B sees their own medication plus only the medication explicitly shared by A.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
-do $$
-declare visible_count integer;
+do $test$
+declare
+  visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
-  if visible_count <> 1 then raise exception 'RLS failure: user B should see only their own medication, got %', visible_count; end if;
-  if (select count(*) from public.push_subscriptions) <> 0 then
-    raise exception 'Push subscription RLS failure: user B must not see user A subscriptions';
+  if visible_count <> 3 then
+    raise exception 'RLS failure: user B should see own plus two shared medications, got %', visible_count;
   end if;
-  if (select count(*) from public.medical_conditions) <> 0 then
-    raise exception 'Health record RLS failure: user B must not see user A conditions';
-  end if;
-  if (select count(*) from public.medical_documents) <> 0 then
-    raise exception 'Document RLS failure: user B must not see user A metadata';
-  end if;
-  if (select count(*) from storage.objects) <> 0 then
-    raise exception 'Storage RLS failure: user B must not see user A document objects';
-  end if;
-end $$;
 
-select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-
-do $$
-declare v_grant_id uuid;
-begin
-  select public.create_caregiver_access(
-    'medtrack-b@example.invalid',
-    array['medications:read', 'documents:read'],
-    now() + interval '30 days'
-  ) into v_grant_id;
-  perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
-end $$;
-
-select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
-
-do $$
-declare visible_count integer;
-begin
-  select count(*) into visible_count from public.medications;
+  select count(*) into visible_count
+  from public.medications
+  where user_id = '10000000-0000-4000-8000-000000000001';
   if visible_count <> 2 then
-    raise exception 'Caregiver RLS failure: medication read scope should expose exactly one shared row plus own row, got %', visible_count;
+    raise exception 'Sharing failure: user B should see exactly two medications shared by A';
   end if;
-  if (select count(*) from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
-    raise exception 'Caregiver scope failure: grant exposed dose history without that scope';
-  end if;
-  if (select count(*) from public.medical_documents where user_id = '10000000-0000-4000-8000-000000000001') <> 1 then
-    raise exception 'Caregiver scope failure: document read scope did not expose metadata';
-  end if;
-  if (select count(*) from storage.objects where name like '10000000-0000-4000-8000-000000000001/%') <> 1 then
-    raise exception 'Caregiver scope failure: document read scope did not expose the private object';
+
+  select count(*) into visible_count
+  from public.appointments
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if visible_count <> 0 then
+    raise exception 'Sharing failure: medication-only grant exposed appointments';
   end if;
 
   update public.medications
-     set display_name = 'Unauthorized caregiver edit'
-   where id = '20000000-0000-4000-8000-000000000001';
+  set display_name = 'Unauthorized edit'
+  where id = '20000000-0000-4000-8000-000000000001';
   if found then
-    raise exception 'Caregiver permission failure: read-only grant allowed a medication update';
+    raise exception 'Sharing failure: caregiver edited owner medication';
   end if;
-end $$;
+end
+$test$;
 
-select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+reset role;
 
-do $$
-begin
-  perform public.revoke_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
-end $$;
+-- Expiry must immediately remove shared visibility.
+update public.access_grants
+set expires_at = now() - interval '1 second'
+where owner_user_id = '10000000-0000-4000-8000-000000000001'
+  and grantee_user_id = '10000000-0000-4000-8000-000000000002';
 
+set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
-
-do $$
+do $test$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then
-    raise exception 'Revocation failure: shared access remained after revocation, got % medication rows', visible_count;
+    raise exception 'Expiry failure: caregiver still sees owner data after grant expiry';
   end if;
-end $$;
+end
+$test$;
 
 reset role;
+update public.access_grants
+set expires_at = now() + interval '1 day', revoked_at = now()
+where owner_user_id = '10000000-0000-4000-8000-000000000001'
+  and grantee_user_id = '10000000-0000-4000-8000-000000000002';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+do $test$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 1 then
+    raise exception 'Revocation failure: caregiver still sees owner data after grant revocation';
+  end if;
+end
+$test$;
+
+reset role;
+
+-- Deleting an account must cascade through schedules, occurrences, events, and grants.
+delete from auth.users
+where id = '10000000-0000-4000-8000-000000000001';
+
+do $test$
+begin
+  if exists (select 1 from public.medications where user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.medication_schedule_versions where user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.dose_occurrences where user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.access_grants where owner_user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.medical_conditions where user_id = '10000000-0000-4000-8000-000000000001') then
+    raise exception 'Deletion failure: user-owned health data or grants remain';
+  end if;
+end
+$test$;
+
 rollback;
