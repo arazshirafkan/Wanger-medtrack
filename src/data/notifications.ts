@@ -45,7 +45,7 @@ export async function updateQuietHours(
   start: string,
   end: string,
 ): Promise<void> {
-  const timePattern = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+  const timePattern = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
   if ((start && !timePattern.test(start)) || (end && !timePattern.test(end)) || Boolean(start) !== Boolean(end)) {
     throw new Error('برای ساعات سکوت باید هر دو زمان معتبر و با قالب ۲۴ ساعته وارد شوند.');
   }
