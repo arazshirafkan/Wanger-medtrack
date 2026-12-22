@@ -109,14 +109,14 @@ Deno.serve(async (request) => {
         status: job.attempts + 1 >= 5 ? "failed" : "pending",
         next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** job.attempts) * 60_000).toISOString(),
         processing_started_at: null,
-      }).eq("id", job.id);
+      }).eq("id", job.id).eq("status", "processing");
       failed++;
       continue;
     }
 
     const prefs = prefsResult.data;
     if (prefs?.enabled === false) {
-      await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null, processing_started_at: null }).eq("id", job.id);
+      await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null, processing_started_at: null }).eq("id", job.id).eq("status", "processing");
       cancelled++;
       continue;
     }
@@ -127,14 +127,14 @@ Deno.serve(async (request) => {
         status: "pending",
         next_attempt_at: new Date(Date.now() + 15 * 60_000).toISOString(),
         processing_started_at: null,
-      }).eq("id", job.id);
+      }).eq("id", job.id).eq("status", "processing");
       deferred++;
       continue;
     }
 
     const subscriptions = (subsResult.data ?? []) as SubscriptionRow[];
     if (subscriptions.length === 0) {
-      await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null, processing_started_at: null }).eq("id", job.id);
+      await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null, processing_started_at: null }).eq("id", job.id).eq("status", "processing");
       cancelled++;
       continue;
     }
@@ -175,17 +175,17 @@ Deno.serve(async (request) => {
     }
 
     if (accepted > 0) {
-      await db.from("notification_jobs").update({ status: "sent", next_attempt_at: null, processing_started_at: null }).eq("id", job.id);
+      await db.from("notification_jobs").update({ status: "sent", next_attempt_at: null, processing_started_at: null }).eq("id", job.id).eq("status", "processing");
       sent++;
     } else if (transientFailure && job.attempts + 1 < 5) {
       await db.from("notification_jobs").update({
         status: "pending",
         next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** job.attempts) * 60_000).toISOString(),
         processing_started_at: null,
-      }).eq("id", job.id);
+      }).eq("id", job.id).eq("status", "processing");
       deferred++;
     } else {
-      await db.from("notification_jobs").update({ status: "failed", next_attempt_at: null, processing_started_at: null }).eq("id", job.id);
+      await db.from("notification_jobs").update({ status: "failed", next_attempt_at: null, processing_started_at: null }).eq("id", job.id).eq("status", "processing");
       failed++;
     }
   }
