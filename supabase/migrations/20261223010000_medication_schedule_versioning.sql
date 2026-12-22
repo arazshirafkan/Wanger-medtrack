@@ -120,4 +120,4 @@ end;
 $$;
 
 revoke all on function public.revise_medication_schedule(uuid, jsonb, text) from public;
-grant execute on function public.revise_medication_schedule(uuid, jsonb, text, timestamptz) to authenticated;
+grant execute on function public.revise_medication_schedule(uuid, jsonb, text) to authenticated;
