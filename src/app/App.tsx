@@ -1,15 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
-import NotificationSettings from './NotificationSettings';
-import HealthRecordsPanel from './HealthRecordsPanel';
-import AiConsentSettings from './AiConsentSettings';
-import AiAssistantPanel from './AiAssistantPanel';
-import ReportsPanel from './ReportsPanel';
-import CaregiverSharingPanel from './CaregiverSharingPanel';
-import PrivacyControlsPanel from './PrivacyControlsPanel';
-import SharedWithMePanel from './SharedWithMePanel';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
@@ -48,6 +40,15 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'reports', label: 'گزارش‌ها', icon: '▥' },
   { id: 'assistant', label: 'دستیار هوشمند', icon: '✳' },
 ];
+
+const NotificationSettings = lazy(() => import('./NotificationSettings'));
+const HealthRecordsPanel = lazy(() => import('./HealthRecordsPanel'));
+const AiConsentSettings = lazy(() => import('./AiConsentSettings'));
+const AiAssistantPanel = lazy(() => import('./AiAssistantPanel'));
+const ReportsPanel = lazy(() => import('./ReportsPanel'));
+const CaregiverSharingPanel = lazy(() => import('./CaregiverSharingPanel'));
+const PrivacyControlsPanel = lazy(() => import('./PrivacyControlsPanel'));
+const SharedWithMePanel = lazy(() => import('./SharedWithMePanel'));
 
 function createId() {
   return globalThis.crypto?.randomUUID?.() ?? `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -306,19 +307,19 @@ export default function App() {
         </section>}
 
         {section === 'documents' && (user
-          ? <HealthRecordsPanel userId={user.id} />
+          ? <Suspense fallback={<div className="loading-note" role="status">در حال بارگذاری…</div>}><HealthRecordsPanel userId={user.id} /></Suspense>
           : <Placeholder title="سوابق سلامت" text="مدیریت سوابق و مدارک پس از اتصال حساب امن فعال می‌شود." />)}
         {section === 'shared' && (user
-          ? <SharedWithMePanel userId={user.id} />
+          ? <Suspense fallback={<div className="loading-note" role="status">در حال بارگذاری…</div>}><SharedWithMePanel userId={user.id} /></Suspense>
           : <Placeholder title="اطلاعات اشتراکی" text="برای دیدن دسترسی‌های دریافتی ابتدا وارد حساب امن شو." />)}
         {section === 'reports' && (user
-          ? <ReportsPanel userId={user.id} />
+          ? <Suspense fallback={<div className="loading-note" role="status">در حال بارگذاری…</div>}><ReportsPanel userId={user.id} /></Suspense>
           : <Placeholder title="گزارش‌ها و روندها" text="گزارش‌ها پس از اتصال حساب امن فعال می‌شوند." />)}
         {section === 'assistant' && (user
-          ? <AiAssistantPanel userId={user.id} onOpenSettings={() => setSection('settings')} />
+          ? <Suspense fallback={<div className="loading-note" role="status">در حال بارگذاری…</div>}><AiAssistantPanel userId={user.id} onOpenSettings={() => setSection('settings')} /></Suspense>
           : <Placeholder title="دستیار هوشمند" text="برای استفاده از دستیار، ابتدا باید وارد حساب امن شوی." />)}
         {section === 'settings' && (user
-          ? <div className="settings-stack"><NotificationSettings userId={user.id} /><AiConsentSettings userId={user.id} /><CaregiverSharingPanel userId={user.id} /><PrivacyControlsPanel userId={user.id} /></div>
+          ? <Suspense fallback={<div className="loading-note" role="status">در حال بارگذاری تنظیمات…</div>}><div className="settings-stack"><NotificationSettings userId={user.id} /><AiConsentSettings userId={user.id} /><CaregiverSharingPanel userId={user.id} /><PrivacyControlsPanel userId={user.id} /></div></Suspense>
           : <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب و اعلان‌ها پس از اتصال سرویس هویت فعال می‌شوند." />)}
         <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
       </section>
