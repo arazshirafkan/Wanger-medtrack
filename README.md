@@ -55,3 +55,7 @@ Wanger MedTrack is an organizational and informational tool, not a medical devic
 
 ## License
 No license has been selected yet. All rights reserved by default until a license is explicitly added.
+
+
+## Production hardening status
+Reminder delivery is opt-in and uses a separate scheduler secret, endpoint allowlisting, atomic queue claims, bounded retries, and immutable scheduled times. AI safety checks cover English and Persian prohibited dose-decision requests. CI runs database isolation, DST, AI safety, and push endpoint regression tests. Live service provisioning remains a separate release gate.
