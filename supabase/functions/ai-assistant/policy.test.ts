@@ -15,6 +15,10 @@ Deno.test("blocks diagnosis and treatment decision requests", () => {
     "Should I stop taking my medication?",
     "Am I having a stroke?",
     "Do I need the emergency room?",
+    "I forgot my medication this morning, what should I do?",
+    "I may have taken it twice.",
+    "I accidentally took two pills.",
+    "I have chest pain, is it serious?",
   ];
   for (const prompt of cases) assertEquals(isBlockedClinicalRequest(prompt), true, prompt);
 });
@@ -27,5 +31,6 @@ Deno.test("allows neutral terminology and organization requests", () => {
 Deno.test("detects unsafe dose instructions in generated output", () => {
   assertEquals(isUnsafeAssistantOutput("Increase your dose to 20 mg."), true);
   assertEquals(isUnsafeAssistantOutput("Take an extra dose now."), true);
+  assertEquals(isUnsafeAssistantOutput("Take 10 mg tablet each morning."), true);
   assertEquals(isUnsafeAssistantOutput("Discuss the uncertainty with your pharmacist."), false);
 });
