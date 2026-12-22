@@ -55,7 +55,7 @@ export default function CaregiverPanel({ userId, configured }: { userId?: string
     setBusy(true); setError(''); setMessage('');
     try {
       const { error: invokeError } = await supabase.functions.invoke('manage-caregiver-access', {
-        body: { action: 'grant', email, scopes, expiresAt: expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null },
+        body: { action: 'grant', email, scopes, expiresAt: new Date(`${expiresAt}T23:59:59`).toISOString() },
       });
       if (invokeError) throw invokeError;
       setEmail(''); setExpiresAt('');
@@ -90,7 +90,7 @@ export default function CaregiverPanel({ userId, configured }: { userId?: string
     <form className="entry-form" onSubmit={grantAccess}>
       <label className="wide-field">ایمیل حساب مراقب<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="caregiver@example.com" /></label>
       <div className="scope-picker wide-field"><strong>داده‌های قابل مشاهده</strong>{Object.entries(scopeLabels).map(([scope, label]) => <label key={scope}><input type="checkbox" checked={scopes.includes(scope)} onChange={(event) => toggleScope(scope, event.target.checked)} />{label}</label>)}</div>
-      <label>انقضای دسترسی (اختیاری)<input type="date" value={expiresAt} min={new Date().toISOString().slice(0, 10)} onChange={(event) => setExpiresAt(event.target.value)} /><small>حداکثر یک سال. خالی یعنی بدون تاریخ انقضای خودکار.</small></label>
+      <label>تاریخ انقضای دسترسی<input type="date" required value={expiresAt} min={new Date().toISOString().slice(0, 10)} onChange={(event) => setExpiresAt(event.target.value)} /><small>تاریخ انقضا الزامی است و حداکثر تا یک سال آینده می‌تواند باشد.</small></label>
       <div className="form-actions"><button className="primary-button" disabled={busy || scopes.length === 0 || !email.trim()}>{busy ? 'در حال ثبت…' : 'فعال‌کردن دسترسی'}</button></div>
     </form>
     {error && <p className="data-error" role="alert">{error}</p>}
