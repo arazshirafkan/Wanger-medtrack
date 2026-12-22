@@ -22,6 +22,7 @@ export async function exportUserHealthData(userId: string): Promise<void> {
     ['medical_documents', db.from('medical_documents').select('id,file_name,media_type,byte_size,document_date,category,created_at').eq('user_id', userId)],
     ['access_grants', db.from('access_grants').select('*').eq('owner_user_id', userId)],
     ['ai_request_audit', db.from('ai_request_audit').select('*').eq('user_id', userId)],
+    ['security_audit_events', db.from('security_audit_events').select('*').eq('user_id', userId)],
   ] as const;
 
   const results = await Promise.all(tables.map(async ([name, query]) => {
