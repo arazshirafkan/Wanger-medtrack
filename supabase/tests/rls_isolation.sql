@@ -180,7 +180,7 @@ declare v_grant_id uuid;
 begin
   select public.create_caregiver_access(
     'medtrack-b@example.invalid',
-    array['medications:read'],
+    array['medications:read', 'documents:read'],
     now() + interval '30 days'
   ) into v_grant_id;
   perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
@@ -196,7 +196,13 @@ begin
     raise exception 'Caregiver RLS failure: medication read scope should expose exactly one shared row plus own row, got %', visible_count;
   end if;
   if (select count(*) from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
-    raise exception 'Caregiver scope failure: medication-only grant exposed dose history';
+    raise exception 'Caregiver scope failure: grant exposed dose history without that scope';
+  end if;
+  if (select count(*) from public.medical_documents where user_id = '10000000-0000-4000-8000-000000000001') <> 1 then
+    raise exception 'Caregiver scope failure: document read scope did not expose metadata';
+  end if;
+  if (select count(*) from storage.objects where name like '10000000-0000-4000-8000-000000000001/%') <> 1 then
+    raise exception 'Caregiver scope failure: document read scope did not expose the private object';
   end if;
 
   update public.medications
