@@ -48,3 +48,6 @@ footer { display: flex; justify-content: space-between; padding: 44px 0 30px; co
 .auth-card small{font-size:10px;color:#99a6a0}
 .auth-button{width:100%;padding:13px}
 .auth-error{color:#a63e38!important;background:#fff0ee;border-radius:8px;padding:9px 12px;width:100%}
+
+.data-error{background:#fff0ee;border:1px solid #f0d2ce;color:#963e37;border-radius:10px;padding:11px 14px;font-size:11px;margin-bottom:12px}
+.loading-note{background:#edf5f0;color:#3e725f;border-radius:10px;padding:10px 14px;font-size:11px;margin-bottom:12px}
