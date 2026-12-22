@@ -36,6 +36,8 @@ Personal Health Management Platform for medication routines, personal health rec
 - [AI architecture](docs/ai/AI_ARCHITECTURE.md)
 - [AI safety and privacy](docs/ai/AI_SAFETY_AND_PRIVACY.md)
 - [Web Push setup](docs/notifications/WEB_PUSH_SETUP.md)
+- [Data export and account deletion](docs/privacy/EXPORT_AND_DELETION.md)
+- [Production runbook](docs/engineering/PRODUCTION_RUNBOOK.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
 - [Phase 1 validation](docs/engineering/PHASE_1_VALIDATION.md)
