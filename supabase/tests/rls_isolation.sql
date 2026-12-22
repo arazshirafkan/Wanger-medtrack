@@ -109,7 +109,7 @@ begin
     raise exception 'History failure: authenticated client hard-deleted a medication';
   end if;
 
-  select public.ensure_dose_occurrences(2);
+  perform public.ensure_dose_occurrences(2);
   select count(*) into occurrence_count
   from public.dose_occurrences
   where user_id = '10000000-0000-4000-8000-000000000001';
