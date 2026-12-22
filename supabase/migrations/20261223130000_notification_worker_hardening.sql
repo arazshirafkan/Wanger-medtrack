@@ -235,3 +235,67 @@ alter function public.reserve_ai_request(uuid, text, text, text, integer) securi
 alter function public.reserve_ai_request(uuid, text, text, text, integer) set row_security = off;
 revoke all on function public.reserve_ai_request(uuid, text, text, text, integer) from public, anon, authenticated;
 grant execute on function public.reserve_ai_request(uuid, text, text, text, integer) to service_role;
+
+-- Harden all SECURITY DEFINER routines: fixed search_path, explicit owner, and narrow EXECUTE grants.
+alter function public.generate_dose_occurrences(date, date) owner to postgres;
+alter function public.generate_dose_occurrences(date, date) set search_path = public, pg_temp;
+alter function public.generate_dose_occurrences(date, date) set row_security = off;
+revoke all on function public.generate_dose_occurrences(date, date) from public, anon;
+grant execute on function public.generate_dose_occurrences(date, date) to authenticated;
+
+alter function public.record_dose_event(uuid, text, uuid, text, uuid) owner to postgres;
+alter function public.record_dose_event(uuid, text, uuid, text, uuid) set search_path = public, pg_temp;
+alter function public.record_dose_event(uuid, text, uuid, text, uuid) set row_security = off;
+revoke all on function public.record_dose_event(uuid, text, uuid, text, uuid) from public, anon;
+grant execute on function public.record_dose_event(uuid, text, uuid, text, uuid) to authenticated;
+
+alter function public.revise_medication_schedule(uuid, jsonb, text) owner to postgres;
+alter function public.revise_medication_schedule(uuid, jsonb, text) set search_path = public, pg_temp;
+alter function public.revise_medication_schedule(uuid, jsonb, text) set row_security = off;
+revoke all on function public.revise_medication_schedule(uuid, jsonb, text) from public, anon;
+grant execute on function public.revise_medication_schedule(uuid, jsonb, text) to authenticated;
+
+alter function public.has_active_access(uuid, text) owner to postgres;
+alter function public.has_active_access(uuid, text) set search_path = public, pg_temp;
+alter function public.has_active_access(uuid, text) set row_security = off;
+revoke all on function public.has_active_access(uuid, text) from public, anon;
+grant execute on function public.has_active_access(uuid, text) to authenticated;
+
+alter function public.create_caregiver_access(text, text[], timestamptz) owner to postgres;
+alter function public.create_caregiver_access(text, text[], timestamptz) set search_path = public, pg_temp;
+alter function public.create_caregiver_access(text, text[], timestamptz) set row_security = off;
+revoke all on function public.create_caregiver_access(text, text[], timestamptz) from public, anon;
+grant execute on function public.create_caregiver_access(text, text[], timestamptz) to authenticated;
+
+alter function public.revoke_caregiver_access(uuid) owner to postgres;
+alter function public.revoke_caregiver_access(uuid) set search_path = public, pg_temp;
+alter function public.revoke_caregiver_access(uuid) set row_security = off;
+revoke all on function public.revoke_caregiver_access(uuid) from public, anon;
+grant execute on function public.revoke_caregiver_access(uuid) to authenticated;
+
+alter function public.enqueue_reminder_for_occurrence() owner to postgres;
+alter function public.enqueue_reminder_for_occurrence() set search_path = public, pg_temp;
+alter function public.enqueue_reminder_for_occurrence() set row_security = off;
+revoke all on function public.enqueue_reminder_for_occurrence() from public, anon, authenticated;
+
+alter function public.enqueue_future_reminders_for_subscription() owner to postgres;
+alter function public.enqueue_future_reminders_for_subscription() set search_path = public, pg_temp;
+alter function public.enqueue_future_reminders_for_subscription() set row_security = off;
+revoke all on function public.enqueue_future_reminders_for_subscription() from public, anon, authenticated;
+
+alter function public.cancel_reminder_after_dose_event() owner to postgres;
+alter function public.cancel_reminder_after_dose_event() set search_path = public, pg_temp;
+alter function public.cancel_reminder_after_dose_event() set row_security = off;
+revoke all on function public.cancel_reminder_after_dose_event() from public, anon, authenticated;
+
+alter function public.set_reminder_preferences(boolean, time, time, text) owner to postgres;
+alter function public.set_reminder_preferences(boolean, time, time, text) set search_path = public, pg_temp;
+alter function public.set_reminder_preferences(boolean, time, time, text) set row_security = off;
+revoke all on function public.set_reminder_preferences(boolean, time, time, text) from public, anon;
+grant execute on function public.set_reminder_preferences(boolean, time, time, text) to authenticated;
+
+alter function public.reserve_ai_request(uuid, text, text, text, integer) owner to postgres;
+alter function public.reserve_ai_request(uuid, text, text, text, integer) set search_path = public, pg_temp;
+alter function public.reserve_ai_request(uuid, text, text, text, integer) set row_security = off;
+revoke all on function public.reserve_ai_request(uuid, text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.reserve_ai_request(uuid, text, text, text, integer) to service_role;
