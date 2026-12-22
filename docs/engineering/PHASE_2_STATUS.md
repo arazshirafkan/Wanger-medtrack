@@ -1,21 +1,25 @@
 # Phase 2 — Identity and Security Foundation
 
 ## Implemented in this branch
-- Initial PostgreSQL data model for profiles, preferences, medications, schedule versions, dose occurrences/events, reminders, notifications, appointments, measurements, document metadata, access grants, and audit records.
-- Row Level Security enabled for every exposed application table.
-- Owner-isolation policies use `auth.uid()`; caregiver sharing is deliberately not enabled in the baseline.
-- Dose events are append-only for client roles. A dose status is user-reported; absence of an event remains `not_recorded`.
-- Composite foreign keys prevent a user from attaching another user's medication or schedule version to their own occurrence.
-- Pure TypeScript dose-domain rules and tests cover missing status, latest event, deterministic ordering, validation, stable occurrence keys, and correction ownership.
+- Initial PostgreSQL health-data model for profiles, preferences, medications, schedule versions, dose occurrences/events, reminders, notifications, appointments, measurements, document metadata, access grants, and audit records.
+- RLS enabled for every exposed application table with owner-scoped policies based on `auth.uid()`.
+- Composite foreign keys prevent cross-owner medication and schedule references.
+- Dose event history is append-only for browser clients.
+- Private medical-document Storage bucket with per-user folder policies and a 20 MB file limit.
+- Supabase JavaScript SDK pinned to 2.121.0; committed npm lockfile.
+- Google OAuth sign-in using Supabase Auth PKCE, with sessionStorage-backed browser session and a signed-out gate.
+- Signed-in persistence adapters for medication, appointment, and measurement records.
+- Eight pure dose-domain tests, plus application-shell and auth-gate rendering checks.
 
 ## Not yet implemented or verified
 - A dedicated Supabase project has not been selected or provisioned for MedTrack.
 - The migration has not been applied to a live database.
 - Google OAuth provider credentials and redirect allowlists have not been configured.
-- Supabase client SDK integration and real session lifecycle are not yet wired into the React app.
-- RLS integration tests against two authenticated users have not run.
-- Private Storage bucket and document upload policy are not yet provisioned.
-- Production secrets and deployment environment variables are not configured.
+- GitHub Pages environment variables are not configured.
+- Cross-user RLS integration tests against two authenticated users have not run.
+- Dose event persistence is intentionally not wired until Phase 5 creates schedule occurrences and enforces the append-only event workflow.
+- Private Storage upload/download flows and deletion/export flows are not yet wired into the UI.
+- Caregiver sharing remains disabled.
 
 ## Required acceptance tests
 1. Anonymous users cannot read or write any application table.
