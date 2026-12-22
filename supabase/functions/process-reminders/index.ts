@@ -112,6 +112,20 @@ Deno.serve(async (request: Request) => {
       continue;
     }
 
+    if (job.occurrence_id) {
+      const { data: existingEvent } = await db.from("dose_events")
+        .select("id")
+        .eq("user_id", job.user_id)
+        .eq("occurrence_id", job.occurrence_id)
+        .limit(1)
+        .maybeSingle();
+      if (existingEvent) {
+        await db.from("notification_jobs").update({ status: "cancelled" }).eq("id", job.id);
+        cancelled += 1;
+        continue;
+      }
+    }
+
     if (isQuietNow(settings, now)) {
       const nextCheck = new Date(now.getTime() + 15 * 60 * 1000);
       await db.from("notification_jobs").update({ scheduled_for: nextCheck.toISOString() }).eq("id", job.id);
