@@ -55,7 +55,8 @@ values (
   '10000000-0000-4000-8000-000000000001',
   '10000000-0000-4000-8000-000000000002',
   'medtrack-b@example.invalid',
-  array['medications']
+  array['medications'],
+  now() + interval '1 day'
 );
 
 insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret)
@@ -297,6 +298,44 @@ begin
   where id = '20000000-0000-4000-8000-000000000001';
   if found then
     raise exception 'Sharing failure: caregiver edited owner medication';
+  end if;
+end
+$test$;
+
+reset role;
+
+-- Expiry must immediately remove shared visibility.
+update public.access_grants
+set expires_at = now() - interval '1 second'
+where owner_user_id = '10000000-0000-4000-8000-000000000001'
+  and grantee_user_id = '10000000-0000-4000-8000-000000000002';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+do $test$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 1 then
+    raise exception 'Expiry failure: caregiver still sees owner data after grant expiry';
+  end if;
+end
+$test$;
+
+reset role;
+update public.access_grants
+set expires_at = now() + interval '1 day', revoked_at = now()
+where owner_user_id = '10000000-0000-4000-8000-000000000001'
+  and grantee_user_id = '10000000-0000-4000-8000-000000000002';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+do $test$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 1 then
+    raise exception 'Revocation failure: caregiver still sees owner data after grant revocation';
   end if;
 end
 $test$;
