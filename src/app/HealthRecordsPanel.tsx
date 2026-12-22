@@ -4,11 +4,16 @@ import {
   getMedicalDocumentUrl,
   loadMedicalConditions,
   loadMedicalDocuments,
+  loadMedicationChoices,
+  loadPrescriptionRecords,
   resolveMedicalCondition,
   saveMedicalCondition,
+  savePrescriptionRecord,
   uploadMedicalDocument,
   type MedicalConditionRecord,
   type MedicalDocumentRecord,
+  type MedicationChoice,
+  type PrescriptionRecord,
 } from '../data/health-records';
 
 function formatBytes(bytes: number): string {
@@ -19,6 +24,10 @@ function formatBytes(bytes: number): string {
 export default function HealthRecordsPanel({ userId }: { userId: string }) {
   const [documents, setDocuments] = useState<MedicalDocumentRecord[]>([]);
   const [conditions, setConditions] = useState<MedicalConditionRecord[]>([]);
+  const [medicationChoices, setMedicationChoices] = useState<MedicationChoice[]>([]);
+  const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
+  const [showPrescriptionForm, setShowPrescriptionForm] = useState(false);
+  const [prescriptionDraft, setPrescriptionDraft] = useState({ medicationId: '', prescriber: '', pharmacy: '', prescribedOn: '', expiresOn: '', instructions: '' });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,10 +36,12 @@ export default function HealthRecordsPanel({ userId }: { userId: string }) {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([loadMedicalDocuments(userId), loadMedicalConditions(userId)]).then(([nextDocuments, nextConditions]) => {
+    void Promise.all([loadMedicalDocuments(userId), loadMedicalConditions(userId), loadMedicationChoices(userId), loadPrescriptionRecords(userId)]).then(([nextDocuments, nextConditions, nextMedicationChoices, nextPrescriptions]) => {
       if (!active) return;
       setDocuments(nextDocuments);
       setConditions(nextConditions);
+      setMedicationChoices(nextMedicationChoices);
+      setPrescriptions(nextPrescriptions);
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : 'بارگذاری سوابق سلامت انجام نشد.');
     }).finally(() => {
@@ -51,6 +62,24 @@ export default function HealthRecordsPanel({ userId }: { userId: string }) {
       setShowConditionForm(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ثبت وضعیت سلامت انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addPrescription(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!prescriptionDraft.medicationId) return;
+    setBusy(true);
+    setError('');
+    try {
+      await savePrescriptionRecord(userId, prescriptionDraft);
+      const next = await loadPrescriptionRecords(userId);
+      setPrescriptions(next);
+      setPrescriptionDraft({ medicationId: '', prescriber: '', pharmacy: '', prescribedOn: '', expiresOn: '', instructions: '' });
+      setShowPrescriptionForm(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ثبت نسخه انجام نشد.');
     } finally {
       setBusy(false);
     }
@@ -130,6 +159,23 @@ export default function HealthRecordsPanel({ userId }: { userId: string }) {
         ))}
       </section>
 
+      <section className="panel full-panel">
+        <div className="panel-heading">
+          <div><span className="eyebrow">اطلاعات نسخه</span><h3>نسخه‌های ثبت‌شده</h3></div>
+          <button className="primary-button" disabled={medicationChoices.length === 0} onClick={() => setShowPrescriptionForm((value) => !value)}>＋ ثبت نسخه</button>
+        </div>
+        <p className="muted">این بخش فقط اطلاعات نسخه‌ای را که خودت وارد می‌کنی نگهداری می‌کند و دستور مصرف را تفسیر یا تغییر نمی‌دهد.</p>
+        {showPrescriptionForm && <form className="entry-form" onSubmit={addPrescription}>
+          <label>داروی مرتبط<select required value={prescriptionDraft.medicationId} onChange={(event) => setPrescriptionDraft({ ...prescriptionDraft, medicationId: event.target.value })}><option value="">انتخاب دارو</option>{medicationChoices.map((medication) => <option key={medication.id} value={medication.id}>{medication.name}</option>)}</select></label>
+          <label>پزشک تجویزکننده<input value={prescriptionDraft.prescriber} onChange={(event) => setPrescriptionDraft({ ...prescriptionDraft, prescriber: event.target.value })} /></label>
+          <label>داروخانه<input value={prescriptionDraft.pharmacy} onChange={(event) => setPrescriptionDraft({ ...prescriptionDraft, pharmacy: event.target.value })} /></label>
+          <label>تاریخ صدور<input type="date" value={prescriptionDraft.prescribedOn} onChange={(event) => setPrescriptionDraft({ ...prescriptionDraft, prescribedOn: event.target.value })} /></label>
+          <label>تاریخ انقضا<input type="date" value={prescriptionDraft.expiresOn} onChange={(event) => setPrescriptionDraft({ ...prescriptionDraft, expiresOn: event.target.value })} /></label>
+          <label className="form-wide">دستور ثبت‌شده<input value={prescriptionDraft.instructions} onChange={(event) => setPrescriptionDraft({ ...prescriptionDraft, instructions: event.target.value })} /></label>
+          <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowPrescriptionForm(false)}>انصراف</button><button className="primary-button" disabled={busy}>ذخیره نسخه</button></div>
+        </form>}
+        {prescriptions.length === 0 && !loading ? <div className="empty-state"><strong>نسخه‌ای ثبت نشده</strong><p>برای ثبت نسخه ابتدا یک دارو در فهرست داروها ایجاد کن.</p></div> : prescriptions.map((prescription) => <div className="list-row" key={prescription.id}><span className="list-icon">▤</span><div><strong>{prescription.medicationName}</strong><small>{prescription.prescriber || 'پزشک ثبت نشده'} · {prescription.pharmacy || 'داروخانه ثبت نشده'}</small><small>{prescription.prescribedOn || 'تاریخ صدور نامشخص'}{prescription.expiresOn ? ` · انقضا: ${prescription.expiresOn}` : ''}</small></div></div>)}
+      </section>
       <section className="panel full-panel">
         <div className="panel-heading">
           <div><span className="eyebrow">فضای ذخیره‌سازی خصوصی</span><h3>مدارک پزشکی</h3></div>
