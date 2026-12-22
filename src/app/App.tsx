@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseOccurrence, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
@@ -63,6 +63,8 @@ export default function App() {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [events, setEvents] = useState<DoseEvent[]>([]);
   const [occurrences, setOccurrences] = useState<DoseOccurrence[]>([]);
+  const pendingDoseKeys = useRef(new Map<string, string>());
+  const pendingDoseOccurrences = useRef(new Set<string>());
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
@@ -208,14 +210,22 @@ export default function App() {
   }
 
   async function recordDose(occurrenceId: string, status: DoseEventStatus) {
+    if (pendingDoseOccurrences.current.has(occurrenceId)) return;
+    pendingDoseOccurrences.current.add(occurrenceId);
     setDataError('');
+    const keyName = `${occurrenceId}:${status}`;
+    const idempotencyKey = pendingDoseKeys.current.get(keyName) ?? crypto.randomUUID();
+    pendingDoseKeys.current.set(keyName, idempotencyKey);
     try {
       const event = configured && user
-        ? await recordDoseEvent(user.id, occurrenceId, status)
+        ? await recordDoseEvent(user.id, occurrenceId, status, '', undefined, idempotencyKey)
         : { id: createId(), occurrenceId, status, reportedAt: new Date().toISOString() };
-      setEvents((current) => [...current, event]);
+      pendingDoseKeys.current.delete(keyName);
+      setEvents((current) => current.some((item) => item.id === event.id) ? current : [...current, event]);
     } catch (error) {
-      setDataError(error instanceof Error ? error.message : 'ثبت رویداد انجام نشد.');
+      setDataError(error instanceof Error ? error.message : 'ثبت رویداد انجام نشد. تلاش دوباره همین درخواست را با همان کلید امن تکرار می‌کند.');
+    } finally {
+      pendingDoseOccurrences.current.delete(occurrenceId);
     }
   }
 
