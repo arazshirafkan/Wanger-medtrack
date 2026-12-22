@@ -102,7 +102,7 @@ Deno.serve(async (request) => {
     }
 
     const prefs = prefsResult.data;
-    if (prefs?.enabled === false) {
+    if (prefs?.enabled !== true) {
       await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null }).eq("id", job.id);
       cancelled++;
       continue;
