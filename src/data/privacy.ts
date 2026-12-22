@@ -11,6 +11,7 @@ export async function exportUserHealthData(userId: string): Promise<void> {
     ['profile', db.from('profiles').select('*').eq('id', userId)],
     ['preferences', db.from('user_preferences').select('*').eq('user_id', userId)],
     ['medications', db.from('medications').select('*').eq('user_id', userId)],
+    ['medical_conditions', db.from('medical_conditions').select('*').eq('user_id', userId)],
     ['schedule_versions', db.from('medication_schedule_versions').select('*').eq('user_id', userId)],
     ['dose_occurrences', db.from('dose_occurrences').select('*').eq('user_id', userId)],
     ['dose_events', db.from('dose_events').select('*').eq('user_id', userId)],
