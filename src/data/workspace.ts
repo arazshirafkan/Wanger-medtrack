@@ -211,7 +211,6 @@ export async function updateMedication(
 }
 
 export async function reviseMedicationSchedule(
-  userId: string,
   medicationId: string,
   schedule: string,
 ): Promise<void> {
