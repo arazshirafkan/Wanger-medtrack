@@ -25,6 +25,10 @@ Configure these in Supabase Dashboard → Edge Functions → Secrets:
 - `VAPID_SUBJECT`: a mailto or HTTPS contact URI.
 - `APP_BASE_URL`: exact deployed app URL, including `/wanger-medtrack/`.
 - `APP_ORIGIN`: exact browser origin, without a path.
+- `AI_BASE_URL`: trusted OpenAI-compatible provider base URL.
+- `AI_API_KEY`: provider key, server-side only.
+- `AI_MODEL`: model identifier configured by the operator.
+- `AI_PROVIDER`: non-secret provider label for audit metadata.
 
 The service-role key and VAPID private key must remain server-side.
 
