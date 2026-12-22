@@ -1,0 +1,8 @@
+[functions.ai-assistant]
+verify_jwt = true
+
+[functions.process-reminders]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
