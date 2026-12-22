@@ -54,7 +54,7 @@ Still required:
 
 ## Phase 7 — Health Records
 Implemented:
-- Appointments and measurements create/read/delete flows.
+- User-entered medical conditions with active/resolved/inactive status, appointments, and measurements create/read/update/delete flows.
 - Private medical-document upload with MIME/size validation.
 - 60-second signed URLs; no public document URLs.
 - User-controlled JSON data export.
