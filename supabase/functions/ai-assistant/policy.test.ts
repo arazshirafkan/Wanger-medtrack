@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals } from "@std/assert";
 import { allowedTasks, isBlockedClinicalRequest, isUnsafeAssistantOutput } from "./policy.ts";
 
 Deno.test("allows bounded informational task categories", () => {
