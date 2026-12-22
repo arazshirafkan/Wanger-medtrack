@@ -38,5 +38,7 @@ jobs:
           done
       - name: Grant API-role table privileges for RLS simulation
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "grant usage on schema public to authenticated; grant all on all tables in schema public to authenticated; grant all on all sequences in schema public to authenticated; grant usage on schema storage to authenticated; grant all on storage.objects to authenticated;"
-      - name: Run cross-tenant and append-only tests
+      - name: Run cross-tenant, append-only, and account deletion tests
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
+      - name: Run PostgreSQL DST behavior tests
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/schedule_dst.sql
