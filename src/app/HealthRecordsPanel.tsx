@@ -169,7 +169,7 @@ export default function HealthRecordsPanel({ userId }: { userId: string }) {
       <section className="panel full-panel">
         <div className="panel-heading">
           <div><span className="eyebrow">اطلاعات نسخه</span><h3>نسخه‌های ثبت‌شده</h3></div>
-          <button className="primary-button" disabled={medicationChoices.length === 0} onClick={() => setShowPrescriptionForm((value) => !value)}>＋ ثبت نسخه</button>
+          <button className="primary-button" disabled={medicationChoices.length === 0} onClick={() => { setShowPrescriptionForm((value) => !value); setEditingPrescriptionId(null); setPrescriptionDraft({ medicationId: '', prescriber: '', pharmacy: '', prescribedOn: '', expiresOn: '', instructions: '' }); }}>＋ ثبت نسخه</button>
         </div>
         <p className="muted">این بخش فقط اطلاعات نسخه‌ای را که خودت وارد می‌کنی نگهداری می‌کند و دستور مصرف را تفسیر یا تغییر نمی‌دهد.</p>
         {showPrescriptionForm && <form className="entry-form" onSubmit={savePrescription}>
