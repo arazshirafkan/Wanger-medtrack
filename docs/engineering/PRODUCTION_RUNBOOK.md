@@ -7,8 +7,8 @@
 - Configure Google OAuth client ID/secret in Google Cloud and Supabase Auth; exact redirect allowlist only.
 - The Pages workflow uses `configure-pages` with enablement enabled. Run it once with `workflow_dispatch` and verify the HTTPS URL.
 - Set repository variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY`.
-- Set Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `REMINDER_WORKER_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_ORIGIN`.
-- Deploy Edge Functions with JWT verification enabled.
+- Set Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `REMINDER_WORKER_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_ORIGIN`, `APP_BASE_URL`.
+- Deploy `ai-assistant` and `delete-account` with JWT verification enabled. Deploy `process-reminders` with gateway JWT verification disabled because it validates a separate `REMINDER_WORKER_SECRET` itself.
 - Configure a trusted scheduler to invoke `process-reminders` every minute with `Authorization: Bearer <REMINDER_WORKER_SECRET>`. Do not reuse the Supabase service-role key as the scheduler credential.
 
 ## Pre-launch validation
