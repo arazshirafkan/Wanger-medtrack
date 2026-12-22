@@ -5,7 +5,7 @@
 - Confirm current recurring project cost before provisioning.
 - Apply all migrations in order and run the live RLS acceptance suite with two independent users.
 - Configure Google OAuth client ID/secret in Google Cloud and Supabase Auth; exact redirect allowlist only.
-- The Pages workflow uses `configure-pages` with enablement enabled. Run it once with `workflow_dispatch` and verify the HTTPS URL.
+- The Pages workflow requests enablement through `configure-pages`. GitHub may deny site creation to the workflow token with `Resource not accessible by integration`. If that happens, an owner must open [Repository Settings → Pages](https://github.com/arazshirafkan/wanger-medtrack/settings/pages), set **Build and deployment → Source** to **GitHub Actions**, and save. Then rerun the failed **Deploy GitHub Pages** workflow and verify the HTTPS URL.
 - Set repository variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY`.
 - Set Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `REMINDER_WORKER_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_ORIGIN`, `APP_BASE_URL`.
 - Deploy `ai-assistant` and `delete-account` with JWT verification enabled. Deploy `process-reminders` with gateway JWT verification disabled because it validates a separate `REMINDER_WORKER_SECRET` itself.
