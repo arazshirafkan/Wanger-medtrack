@@ -15,6 +15,7 @@ Add these as GitHub repository variables for the Pages build. They are public br
 Set these through Supabase Function Secrets, never in Git:
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
+- `REMINDER_WORKER_SECRET` (a separate high-entropy secret, not the service-role key)
 - `VAPID_PUBLIC_KEY`
 - `VAPID_PRIVATE_KEY`
 - `VAPID_SUBJECT` (a mailto: contact or HTTPS origin)
@@ -24,10 +25,10 @@ Generate a VAPID key pair with a trusted Web Push tooling installation. The publ
 ## Deploy and schedule
 
 1. Apply all SQL migrations to the dedicated MedTrack project.
-2. Deploy `supabase/functions/process-reminders/index.ts` as an Edge Function named `process-reminders` with JWT verification enabled.
+2. Deploy `supabase/functions/process-reminders/index.ts` as an Edge Function named `process-reminders` with JWT verification disabled and the separate worker-secret check enabled.
 3. Set the five Edge Function secrets listed above.
 4. Configure a trusted scheduler (Supabase Cron/pg_cron or an external scheduler) to POST to the function every minute.
-5. The scheduler must send `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`. Do not put that value in GitHub variables or browser code.
+5. The scheduler must send `Authorization: Bearer <REMINDER_WORKER_SECRET>`. Do not reuse the Supabase service-role key as the scheduler credential, and never put either secret in GitHub Pages variables or browser code.
 6. Confirm the function returns counts for processed, sent, deferred, failed, and cancelled jobs.
 
 ## Delivery semantics and privacy
@@ -38,7 +39,7 @@ Generate a VAPID key pair with a trusted Web Push tooling installation. The publ
 - Quiet hours are checked in the user's IANA timezone. While quiet, jobs are deferred in 15-minute increments; the scheduler should run at least every minute.
 - Expired endpoints (HTTP 404/410) are removed. Transient errors use bounded retries and then become failed jobs.
 - Disabling reminders removes the browser subscription and sets reminder preferences off.
-- The worker uses a server-only service-role key and VAPID private key. Neither may enter a Vite `VITE_*` variable.
+- The worker uses a server-only service-role key, a separate scheduler secret, and the VAPID private key. Neither may enter a Vite `VITE_*` variable.
 
 ## Not yet live-verified
 
