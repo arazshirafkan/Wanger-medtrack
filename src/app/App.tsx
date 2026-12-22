@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
+import NotificationSettings from './NotificationSettings';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
@@ -299,7 +300,9 @@ export default function App() {
         {section === 'documents' && <Placeholder title="مدارک پزشکی" text="آپلود امن فایل، فضای ذخیره‌سازی خصوصی، لینک دانلود موقت و کنترل دسترسی در فاز مدارک پزشکی پیاده‌سازی می‌شود." />}
         {section === 'reports' && <Placeholder title="گزارش‌ها و روندها" text="گزارش‌های توصیفی بر پایه رویدادهای ثبت‌شده ساخته می‌شوند. هیچ شاخصی به‌عنوان توصیه درمانی یا ارزیابی پزشکی نمایش داده نخواهد شد." />}
         {section === 'assistant' && <Placeholder title="دستیار هوشمند" text="دستیار تا زمان تکمیل درگاه امن، رضایت آگاهانه، محدودیت‌های ایمنی و آزمون‌های ارزیابی غیرفعال است. این بخش تشخیص یا توصیه دوز ارائه نخواهد کرد." />}
-        {section === 'settings' && <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب، زبان، منطقه زمانی، اعلان‌ها، خروجی داده و حذف حساب پس از اتصال سرویس هویت فعال می‌شوند." />}
+        {section === 'settings' && (user
+          ? <NotificationSettings userId={user.id} />
+          : <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب و اعلان‌ها پس از اتصال سرویس هویت فعال می‌شوند." />)}
         <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
       </section>
     </main>
