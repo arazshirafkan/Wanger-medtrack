@@ -11,6 +11,3 @@ verify_jwt = true
 
 [functions.manage-caregiver-access]
 verify_jwt = true
-
-[functions.manage-caregiver-access]
-verify_jwt = true
