@@ -25,7 +25,7 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$$
+do $$
 declare visible_count integer;
   v_original_event_id uuid;
   v_conflict_rejected boolean := false;
@@ -154,7 +154,7 @@ end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
-do $$$
+do $$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
