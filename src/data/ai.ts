@@ -1,44 +1,33 @@
 import { supabase } from '../lib/supabase';
 
 function client() {
-  if (!supabase) throw new Error('اتصال امن حساب هنوز پیکربندی نشده است.');
+  if (!supabase) throw new Error('اتصال امن حساب فعال نیست.');
   return supabase;
 }
 
-export async function getAiEnabled(userId: string): Promise<boolean> {
+export async function getAiConsent(userId: string): Promise<boolean> {
   const { data, error } = await client().from('user_preferences')
-    .select('ai_enabled')
-    .eq('user_id', userId)
-    .maybeSingle();
+    .select('ai_enabled').eq('user_id', userId).maybeSingle();
   if (error) throw error;
-  return Boolean(data?.ai_enabled);
+  return data?.ai_enabled === true;
 }
 
-export async function setAiEnabled(userId: string, enabled: boolean): Promise<void> {
+export async function setAiConsent(userId: string, enabled: boolean): Promise<void> {
   const { error } = await client().from('user_preferences').upsert({
     user_id: userId,
     ai_enabled: enabled,
-    updated_at: new Date().toISOString(),
+    ai_consent_at: enabled ? new Date().toISOString() : undefined,
+    ai_disabled_at: enabled ? null : new Date().toISOString(),
+    ai_consent_version: enabled ? '2026-12-23-v1' : undefined,
   }, { onConflict: 'user_id' });
   if (error) throw error;
 }
 
-export interface AiRequest {
-  task: 'explain_term' | 'summarize_selected_context' | 'prepare_clinician_questions';
-  message: string;
-  selectedContext?: string;
-}
-
-export interface AiReply {
-  text: string;
-  blocked?: boolean;
-  provider?: string;
-  model?: string;
-}
-
-export async function askAiAssistant(request: AiRequest): Promise<AiReply> {
-  const { data, error } = await client().functions.invoke('ai-assistant', { body: request });
+export async function askAssistant(task: string, prompt: string, context: string): Promise<{ answer: string; notice: string }> {
+  const { data, error } = await client().functions.invoke('ai-assistant', {
+    body: { task, prompt, context },
+  });
   if (error) throw error;
-  if (!data || typeof data.text !== 'string') throw new Error(data?.error ?? 'پاسخ دستیار دریافت نشد.');
-  return data as AiReply;
+  if (!data?.answer) throw new Error(data?.error ?? 'پاسخی از دستیار دریافت نشد.');
+  return data as { answer: string; notice: string };
 }
