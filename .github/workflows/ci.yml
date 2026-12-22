@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['**']
 
 permissions:
   contents: read
@@ -25,5 +25,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Type-check Supabase Edge Functions
-        run: deno check supabase/functions/ai-assistant/index.ts supabase/functions/process-reminders/index.ts supabase/functions/delete-account/index.ts
+        run: |
+          deno check supabase/functions/send-reminders/index.ts
+          deno check supabase/functions/delete-account/index.ts
+          deno check supabase/functions/ai-assistant/index.ts
+          deno check supabase/functions/manage-caregiver-access/index.ts
+          deno test supabase/functions/ai-assistant/policy.test.ts
+          deno test supabase/functions/send-reminders/policy.test.ts
