@@ -54,6 +54,7 @@ create table if not exists public.medication_schedule_versions (
   source text not null default 'user_entered' check (source in ('user_entered', 'clinician_instruction', 'imported')),
   created_at timestamptz not null default now(),
   foreign key (medication_id, user_id) references public.medications(id, user_id) on delete cascade,
+  unique (id, user_id),
   check (effective_until is null or effective_until > effective_from)
 );
 
