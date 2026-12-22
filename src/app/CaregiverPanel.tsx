@@ -55,7 +55,7 @@ export default function CaregiverPanel({ userId, configured }: { userId?: string
     setBusy(true); setError(''); setMessage('');
     try {
       const { error: invokeError } = await supabase.functions.invoke('manage-caregiver-access', {
-        body: { action: 'grant', email, scopes, expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null },
+        body: { action: 'grant', email, scopes, expiresAt: expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null },
       });
       if (invokeError) throw invokeError;
       setEmail(''); setExpiresAt('');
