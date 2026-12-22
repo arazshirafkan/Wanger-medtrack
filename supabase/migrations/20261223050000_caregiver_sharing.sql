@@ -2,6 +2,10 @@
 alter table public.access_grants
   add column if not exists grantee_label text;
 
+-- All grant creation and revocation must pass through audited RPCs.
+drop policy if exists "grants_owner_insert" on public.access_grants;
+drop policy if exists "grants_owner_update" on public.access_grants;
+
 alter table public.access_grants
   add constraint access_grants_allowed_scopes
   check (scopes <@ array[
