@@ -177,3 +177,14 @@ button{cursor:pointer}
 .report-track{height:6px;border-radius:8px;background:#edf2ee;overflow:hidden}
 .report-track i{display:block;height:100%;border-radius:8px;background:#4b9b73}
 @media(max-width:480px){.report-stats{grid-template-columns:1fr}}
+
+.scope-picker{display:grid;gap:8px;padding:12px;border:1px solid #e4ede6;border-radius:9px;background:#fff}
+.scope-picker>strong{font-size:10px;color:#4b6a57}
+.scope-picker label{display:flex;align-items:center;gap:8px;font-size:10px;color:#718479}
+.scope-picker input{width:auto;accent-color:#1b7658}
+.grant-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf2ee}
+.grant-row>div{display:grid;gap:5px}
+.grant-row strong{font-size:11px;color:#476450}
+.grant-row small{font-size:9px;color:#8b9b91}
+.grant-active,.grant-revoked{font-size:9px;font-weight:700}
+.grant-active{color:#2e8057}.grant-revoked{color:#a46b55}
