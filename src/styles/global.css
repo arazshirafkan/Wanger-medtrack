@@ -164,3 +164,20 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
 .form-wide{grid-column:1/-1}
 .danger-text{color:#a64e46}
 @media(max-width:700px){.health-records-grid .list-row{flex-wrap:wrap}.health-records-grid .list-row>div{min-width:calc(100% - 50px)}}
+
+.settings-stack{display:grid;gap:15px}
+.ai-consent-panel h3,.ai-panel h3{margin:8px 0;font-size:19px}
+.ai-consent-panel>.muted,.ai-panel>.muted{line-height:1.9;max-width:760px}
+.ai-task-select label,.ai-context-label,.ai-compose label{display:grid;gap:7px;font-size:10px;color:#526c60}
+.ai-task-select select,.ai-context-label textarea,.ai-compose input{width:100%;border:1px solid #dfe8e1;background:#fff;border-radius:9px;padding:10px 11px;font:inherit;font-size:11px;color:#254437}
+.ai-context-label{margin:14px 0}
+.ai-context-label textarea{resize:vertical;line-height:1.8}
+.ai-messages{display:grid;gap:10px;max-height:420px;overflow:auto;padding:10px 0}
+.ai-message{padding:12px 14px;border-radius:12px;max-width:92%}
+.ai-message strong{font-size:10px}
+.ai-message p{white-space:pre-wrap;font-size:11px;line-height:1.9;margin:6px 0 0}
+.user-message{justify-self:end;background:#eaf4ef;color:#285a45}
+.assistant-message{justify-self:start;background:#f6f8f6;border:1px solid #e8eee9;color:#334d40}
+.ai-compose{display:flex;align-items:flex-end;gap:10px;padding-top:12px;border-top:1px solid #edf2ee}
+.ai-compose label{flex:1}
+@media(max-width:600px){.ai-compose{align-items:stretch;flex-direction:column}.ai-compose button{align-self:flex-start}}
