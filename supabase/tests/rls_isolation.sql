@@ -61,6 +61,12 @@ begin
     null;
   end;
 
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret)
+  values ('10000000-0000-4000-8000-000000000001', 'https://push.example.invalid/subscription-a', 'synthetic-p256dh', 'synthetic-auth');
+  if (select count(*) from public.push_subscriptions) <> 1 then
+    raise exception 'Push subscription RLS failure: user A should see only their own subscription';
+  end if;
+
   perform public.generate_dose_occurrences(current_date, current_date);
   if not exists (
     select 1 from public.dose_occurrences
@@ -68,6 +74,12 @@ begin
       and scheduled_for = date_trunc('day', now())
   ) then
     raise exception 'Schedule generation failure: expected UTC midnight occurrence was not created';
+  end if;
+  if not exists (
+    select 1 from public.notification_jobs
+    where user_id = '10000000-0000-4000-8000-000000000001'
+  ) then
+    raise exception 'Notification queue failure: generated occurrence did not enqueue a reminder job';
   end if;
 
   perform public.record_dose_event(
@@ -133,6 +145,9 @@ declare visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then raise exception 'RLS failure: user B should see only their own medication, got %', visible_count; end if;
+  if (select count(*) from public.push_subscriptions) <> 0 then
+    raise exception 'Push subscription RLS failure: user B must not see user A subscriptions';
+  end if;
 end $$;
 
 reset role;
