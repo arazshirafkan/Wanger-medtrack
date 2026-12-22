@@ -179,3 +179,59 @@ alter function public.revise_medication_schedule(uuid, jsonb, text) set row_secu
 alter function public.set_reminder_preferences(boolean, time, time, text) owner to postgres;
 alter function public.set_reminder_preferences(boolean, time, time, text) security definer;
 alter function public.set_reminder_preferences(boolean, time, time, text) set row_security = off;
+
+-- Reserve AI capacity before calling the external provider so concurrent requests cannot bypass limits.
+alter table public.ai_request_audit
+  drop constraint if exists ai_request_audit_outcome_check;
+alter table public.ai_request_audit
+  add constraint ai_request_audit_outcome_check
+  check (outcome in ('started', 'allowed', 'blocked', 'error'));
+
+create or replace function public.reserve_ai_request(
+  p_user_id uuid,
+  p_task_category text,
+  p_provider text,
+  p_model text,
+  p_hourly_limit integer default 15
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+set row_security = off
+as $$
+declare
+  v_count integer;
+  v_audit_id uuid;
+begin
+  if p_user_id is null or p_task_category is null or length(trim(p_task_category)) = 0 then
+    raise exception 'User and task category are required';
+  end if;
+  if p_hourly_limit < 1 or p_hourly_limit > 100 then
+    raise exception 'Invalid hourly request limit';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0));
+
+  select count(*) into v_count
+  from public.ai_request_audit
+  where user_id = p_user_id
+    and created_at >= now() - interval '1 hour';
+
+  if v_count >= p_hourly_limit then
+    return null;
+  end if;
+
+  insert into public.ai_request_audit(user_id, provider, model, task_category, outcome)
+  values (p_user_id, p_provider, p_model, p_task_category, 'started')
+  returning id into v_audit_id;
+
+  return v_audit_id;
+end;
+$$;
+
+alter function public.reserve_ai_request(uuid, text, text, text, integer) owner to postgres;
+alter function public.reserve_ai_request(uuid, text, text, text, integer) security definer;
+alter function public.reserve_ai_request(uuid, text, text, text, integer) set row_security = off;
+revoke all on function public.reserve_ai_request(uuid, text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.reserve_ai_request(uuid, text, text, text, integer) to service_role;
