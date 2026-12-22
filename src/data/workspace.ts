@@ -57,14 +57,16 @@ function localDateValue(date: Date): string {
 export async function loadWorkspace(userId: string) {
   const db = client();
   const now = new Date();
+  const generationStart = new Date(now);
+  generationStart.setDate(generationStart.getDate() - 1);
   const end = new Date(now);
-  end.setDate(end.getDate() + 13);
+  end.setDate(end.getDate() + 14);
 
   const profile = await db.from('profiles').upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
   if (profile.error) throw profile.error;
 
   const generation = await db.rpc('generate_dose_occurrences', {
-    p_start_date: localDateValue(now),
+    p_start_date: localDateValue(generationStart),
     p_end_date: localDateValue(end),
   });
   if (generation.error) throw generation.error;
