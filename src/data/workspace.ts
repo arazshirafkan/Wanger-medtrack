@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { parseDailyTimes, toDailyScheduleRules } from '../domain/schedule';
+import type { DoseEvent, DoseEventStatus, DoseOccurrence } from '../domain/dose';
 
 export interface MedicationInput {
   name: string;
@@ -44,11 +45,15 @@ function client() {
 
 export async function loadWorkspace(userId: string) {
   const db = client();
-
   const profile = await db.from('profiles').upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
   if (profile.error) throw profile.error;
 
-  const [medications, appointments, measurements] = await Promise.all([
+  const generated = await db.rpc('ensure_dose_occurrences', { p_days: 14 });
+  if (generated.error) throw generated.error;
+
+  const now = new Date();
+  const end = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const [medications, appointments, measurements, occurrences] = await Promise.all([
     db.from('medications')
       .select('id, display_name, strength, instructions')
       .eq('user_id', userId)
@@ -62,11 +67,36 @@ export async function loadWorkspace(userId: string) {
       .select('id, measurement_type, value, unit, measured_at')
       .eq('user_id', userId)
       .order('measured_at', { ascending: false }),
+    db.from('dose_occurrences')
+      .select('id, medication_id, scheduled_for, timezone')
+      .eq('user_id', userId)
+      .gte('scheduled_for', now.toISOString())
+      .lte('scheduled_for', end.toISOString())
+      .order('scheduled_for', { ascending: true }),
   ]);
 
   if (medications.error) throw medications.error;
   if (appointments.error) throw appointments.error;
   if (measurements.error) throw measurements.error;
+  if (occurrences.error) throw occurrences.error;
+
+  const occurrenceIds = (occurrences.data ?? []).map((row) => row.id);
+  let events: DoseEvent[] = [];
+  if (occurrenceIds.length > 0) {
+    const result = await db.from('dose_events')
+      .select('id, occurrence_id, event_type, reported_at, correction_of')
+      .eq('user_id', userId)
+      .in('occurrence_id', occurrenceIds)
+      .order('reported_at', { ascending: true });
+    if (result.error) throw result.error;
+    events = (result.data ?? []).map((row) => ({
+      id: row.id,
+      occurrenceId: row.occurrence_id,
+      status: row.event_type as DoseEventStatus,
+      reportedAt: row.reported_at,
+      correctionOf: row.correction_of,
+    }));
+  }
 
   return {
     medications: (medications.data ?? []).map((row) => ({
@@ -89,6 +119,13 @@ export async function loadWorkspace(userId: string) {
       unit: row.unit,
       measuredAt: row.measured_at,
     })),
+    occurrences: (occurrences.data ?? []).map((row) => ({
+      id: row.id,
+      medicationId: row.medication_id,
+      scheduledFor: row.scheduled_for,
+      timezone: row.timezone,
+    } satisfies DoseOccurrence)),
+    events,
   };
 }
 
@@ -126,6 +163,31 @@ export async function saveMedication(userId: string, input: MedicationInput): Pr
     strength: data.strength ?? '',
     instructions: data.instructions ?? '',
     schedule: input.schedule,
+  };
+}
+
+export async function recordDoseEvent(
+  userId: string,
+  occurrenceId: string,
+  status: DoseEventStatus,
+  note = '',
+  correctionOf?: string,
+): Promise<DoseEvent> {
+  const { data, error } = await client().from('dose_events').insert({
+    user_id: userId,
+    occurrence_id: occurrenceId,
+    event_type: status,
+    note: note.trim() || null,
+    correction_of: correctionOf ?? null,
+  }).select('id, occurrence_id, event_type, reported_at, correction_of').single();
+
+  if (error) throw error;
+  return {
+    id: data.id,
+    occurrenceId: data.occurrence_id,
+    status: data.event_type as DoseEventStatus,
+    reportedAt: data.reported_at,
+    correctionOf: data.correction_of,
   };
 }
 
