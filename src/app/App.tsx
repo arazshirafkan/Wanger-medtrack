@@ -70,12 +70,14 @@ export default function App() {
   const [appointmentDraft, setAppointmentDraft] = useState({ title: '', clinician: '', startsAt: '' });
   const [measurementDraft, setMeasurementDraft] = useState({ kind: '', value: '', unit: '' });
 
+  const userId = user?.id;
+
   useEffect(() => {
-    if (!configured || !user) return;
+    if (!configured || !userId) return;
     let active = true;
     setWorkspaceLoading(true);
     setDataError('');
-    void loadWorkspace(user.id).then((workspace) => {
+    void loadWorkspace(userId).then((workspace) => {
       if (!active) return;
       setMedications(workspace.medications);
       setAppointments(workspace.appointments);
@@ -88,7 +90,7 @@ export default function App() {
       if (active) setWorkspaceLoading(false);
     });
     return () => { active = false; };
-  }, [configured, user?.id]);
+  }, [configured, userId]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
