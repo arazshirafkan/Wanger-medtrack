@@ -58,5 +58,3 @@ after insert on public.dose_occurrences
 for each row execute function public.enqueue_reminder_for_occurrence();
 
 -- The browser can manage its own subscription, but cannot create or mutate jobs or delivery attempts.
-create policy "push_subscriptions_no_cross_user" on public.push_subscriptions
-for select to authenticated using (user_id = (select auth.uid()));
