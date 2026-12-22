@@ -25,7 +25,7 @@ A personal health organization platform for medication schedules, user-reported 
 - Phase 0 product and architecture documents created.
 - Phase 1 and 2 foundation is merged into main.
 - Phases 3–10 implementation is under review in [PR #14](https://github.com/arazshirafkan/wanger-medtrack/pull/14).
-- The current implementation is not production-ready. A dedicated Supabase project has not been provisioned and live database, storage, OAuth, push, AI, and caregiver tests have not run.
+- The current implementation is not production-ready. The migration, RLS isolation, caregiver scope, account deletion cascade, schedule validation, notification preference, and DST SQL tests pass in a disposable PostgreSQL CI harness. A dedicated Supabase project has not been provisioned, so live OAuth, Storage, Push, AI provider, and caregiver integration tests remain outstanding.
 - Without Supabase browser configuration, the app runs in preview-only in-memory mode. Do not enter real health information in preview mode.
 
 ## Documentation
@@ -40,7 +40,16 @@ A personal health organization platform for medication schedules, user-reported 
 - [Phase 2 status](docs/engineering/PHASE_2_STATUS.md)
 - [Phases 3–10 progress](docs/engineering/PHASE_3_TO_10_STATUS.md)
 - [Supabase provisioning](docs/operations/SUPABASE_PROVISIONING.md)
+- [Accessibility audit checklist](docs/engineering/ACCESSIBILITY_AUDIT.md)
+- [Test strategy](docs/engineering/TEST_STRATEGY.md)
+- [Privacy notice template](docs/legal/PRIVACY_NOTICE_TEMPLATE.md)
+- [Data retention decisions](docs/legal/DATA_RETENTION_POLICY.md)
+- [Backup and restore runbook](docs/operations/BACKUP_RESTORE.md)
+- [Incident response](docs/operations/INCIDENT_RESPONSE.md)
+- [Release checklist](docs/operations/RELEASE_CHECKLIST.md)
+- [Security policy](SECURITY.md)
 - [RLS integration test](supabase/tests/rls_isolation.sql)
+- [DST behavior test](supabase/tests/schedule_dst.sql)
 
 ## Local configuration
 Copy `.env.example` to `.env.local` and supply only the public Supabase URL, publishable key, and public VAPID key after a dedicated project is provisioned. Never place Google OAuth client secrets, Supabase secret keys, service-role keys, or VAPID private keys in browser environment variables.
