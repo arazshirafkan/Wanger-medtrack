@@ -20,7 +20,7 @@ Deno.serve(async (request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const userClient = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } } });
-  const { data: userResult, error: userError } = await userClient.auth.getUser();
+  const { data: userResult, error: userError } = await userClient.auth.getUser(token);
   if (userError || !userResult.user) {
     return Response.json({ error: "Invalid session" }, { status: 401, headers: corsHeaders });
   }
@@ -34,22 +34,24 @@ Deno.serve(async (request) => {
   const userId = userResult.user.id;
 
   let offset = 0;
+  const paths: string[] = [];
   while (true) {
     const listed = await admin.storage.from("medical-documents").list(userId, { limit: 500, offset });
     if (listed.error) {
       return Response.json({ error: "Could not enumerate private documents; account was not deleted." }, { status: 500, headers: corsHeaders });
     }
-    const paths = (listed.data ?? [])
+    paths.push(...(listed.data ?? [])
       .filter((entry) => entry.id)
-      .map((entry) => `${userId}/${entry.name}`);
-    if (paths.length > 0) {
-      const removed = await admin.storage.from("medical-documents").remove(paths);
-      if (removed.error) {
-        return Response.json({ error: "Could not remove private documents; account was not deleted." }, { status: 500, headers: corsHeaders });
-      }
-    }
+      .map((entry) => `${userId}/${entry.name}`));
     if ((listed.data ?? []).length < 500) break;
     offset += 500;
+  }
+
+  for (let index = 0; index < paths.length; index += 100) {
+    const removed = await admin.storage.from("medical-documents").remove(paths.slice(index, index + 100));
+    if (removed.error) {
+      return Response.json({ error: "Could not remove private documents; account was not deleted." }, { status: 500, headers: corsHeaders });
+    }
   }
 
   const deleted = await admin.auth.admin.deleteUser(userId);
