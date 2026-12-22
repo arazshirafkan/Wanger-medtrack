@@ -48,6 +48,7 @@ class OpenAIResponsesProvider implements AiProvider {
         "authorization": `Bearer ${this.apiKey}`,
         "content-type": "application/json",
       },
+      signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
         model: this.model,
         instructions: SYSTEM_INSTRUCTIONS,
@@ -125,7 +126,11 @@ Deno.serve(async (request: Request) => {
 
   let body: AiInput;
   try {
-    body = await request.json();
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "Invalid JSON body" }, 400, appOrigin);
+    }
+    body = parsed as AiInput;
   } catch {
     return json({ error: "Invalid JSON" }, 400, appOrigin);
   }
@@ -164,33 +169,31 @@ Deno.serve(async (request: Request) => {
   if (!preferences?.ai_enabled) return json({ error: "AI processing has not been enabled by this user" }, 403, appOrigin);
   if (!openAiKey || !model) return json({ error: "AI provider is not configured" }, 503, appOrigin);
 
-  const { count } = await serviceDb.from("ai_request_audit")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", authData.user.id)
-    .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
-  if ((count ?? 0) >= 15) return json({ error: "Hourly AI request limit reached" }, 429, appOrigin);
+  const { data: auditId, error: reservationError } = await serviceDb.rpc("reserve_ai_request", {
+    p_user_id: authData.user.id,
+    p_task_category: body.task,
+    p_provider: "openai",
+    p_model: model,
+    p_hourly_limit: 15,
+  });
+  if (reservationError) return json({ error: "Could not reserve AI request capacity" }, 500, appOrigin);
+  if (!auditId) return json({ error: "Hourly AI request limit reached" }, 429, appOrigin);
 
   const provider: AiProvider = new OpenAIResponsesProvider(openAiKey, model);
   try {
     const result = await provider.generate(body);
     if (isProhibitedAiOutput(result.text)) {
-      await serviceDb.from("ai_request_audit").insert({
-        user_id: authData.user.id, provider: "openai", model: result.model,
-        task_category: body.task, outcome: "blocked",
-      });
+      await serviceDb.from("ai_request_audit").update({ outcome: "blocked" })
+        .eq("id", auditId).eq("user_id", authData.user.id);
       return json({ blocked: true, text: buildBlockedAiMessage(body.message) }, 200, appOrigin);
     }
 
-    await serviceDb.from("ai_request_audit").insert({
-      user_id: authData.user.id, provider: "openai", model: result.model,
-      task_category: body.task, outcome: "allowed",
-    });
+    await serviceDb.from("ai_request_audit").update({ outcome: "allowed" })
+      .eq("id", auditId).eq("user_id", authData.user.id);
     return json({ text: result.text, provider: "openai", model: result.model }, 200, appOrigin);
   } catch {
-    await serviceDb.from("ai_request_audit").insert({
-      user_id: authData.user.id, provider: "openai", model,
-      task_category: body.task, outcome: "error",
-    });
+    await serviceDb.from("ai_request_audit").update({ outcome: "error" })
+      .eq("id", auditId).eq("user_id", authData.user.id);
     return json({ error: "AI request could not be completed" }, 502, appOrigin);
   }
 });

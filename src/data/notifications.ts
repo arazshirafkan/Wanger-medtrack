@@ -49,14 +49,14 @@ export async function updateQuietHours(
   if ((start && !timePattern.test(start)) || (end && !timePattern.test(end)) || Boolean(start) !== Boolean(end)) {
     throw new Error('برای ساعات سکوت باید هر دو زمان معتبر و با قالب ۲۴ ساعته وارد شوند.');
   }
-  const { error } = await client().from('reminder_preferences').upsert({
-    user_id: userId,
-    enabled,
-    quiet_hours_start: start || null,
-    quiet_hours_end: end || null,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id' });
+  const { data: authData, error: authError } = await client().auth.getUser();
+  if (authError || authData.user?.id !== userId) throw new Error('حساب کاربری برای تغییر تنظیمات اعلان معتبر نیست.');
+  const { error } = await client().rpc('set_reminder_preferences', {
+    p_enabled: enabled,
+    p_quiet_hours_start: start || null,
+    p_quiet_hours_end: end || null,
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
   if (error) throw error;
 }
 
@@ -64,6 +64,7 @@ export async function enablePushNotifications(userId: string): Promise<void> {
   if (!isPushSupported()) throw new Error('این مرورگر از اعلان‌های وب پشتیبانی نمی‌کند.');
   if (!window.isSecureContext) throw new Error('اعلان‌ها فقط در اتصال امن HTTPS فعال می‌شوند.');
 
+  const previous = await getReminderPreferences(userId);
   const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
   if (!publicKey) throw new Error('کلید عمومی اعلان هنوز در تنظیمات انتشار قرار نگرفته است.');
 
@@ -94,23 +95,25 @@ export async function enablePushNotifications(userId: string): Promise<void> {
   }, { onConflict: 'endpoint' });
   if (subscriptionError) throw subscriptionError;
 
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const { error: preferenceError } = await db.from('reminder_preferences').upsert({
-    user_id: userId,
-    enabled: true,
-    timezone,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id' });
+  const { error: preferenceError } = await db.rpc('set_reminder_preferences', {
+    p_enabled: true,
+    p_quiet_hours_start: previous.quietHoursStart || null,
+    p_quiet_hours_end: previous.quietHoursEnd || null,
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
   if (preferenceError) throw preferenceError;
-
-  const { error: userPreferenceError } = await db.from('user_preferences').upsert({
-    user_id: userId,
-    reminder_enabled: true,
-  }, { onConflict: 'user_id' });
-  if (userPreferenceError) throw userPreferenceError;
 }
 
 export async function disablePushNotifications(userId: string): Promise<void> {
+  const previous = await getReminderPreferences(userId);
+  const { error: preferenceError } = await client().rpc('set_reminder_preferences', {
+    p_enabled: false,
+    p_quiet_hours_start: previous.quietHoursStart || null,
+    p_quiet_hours_end: previous.quietHoursEnd || null,
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
+  if (preferenceError) throw preferenceError;
+
   if (isPushSupported()) {
     const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
     const subscription = await registration?.pushManager.getSubscription();
@@ -125,17 +128,5 @@ export async function disablePushNotifications(userId: string): Promise<void> {
     }
   }
 
-  const db = client();
-  const { error } = await db.from('reminder_preferences').upsert({
-    user_id: userId,
-    enabled: false,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id' });
-  if (error) throw error;
-
-  const { error: userPreferenceError } = await db.from('user_preferences').upsert({
-    user_id: userId,
-    reminder_enabled: false,
-  }, { onConflict: 'user_id' });
-  if (userPreferenceError) throw userPreferenceError;
+  // The RPC has already disabled delivery and cancelled pending jobs atomically.
 }
