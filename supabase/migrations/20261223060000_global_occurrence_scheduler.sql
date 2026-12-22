@@ -49,10 +49,20 @@ $$;
 revoke all on function public.generate_all_dose_occurrences(integer) from public, anon, authenticated;
 grant execute on function public.generate_all_dose_occurrences(integer) to service_role;
 
--- Supabase projects support pg_cron. Repeated invocation is safe because occurrence identity is unique.
-create extension if not exists pg_cron with schema pg_catalog;
-select cron.schedule(
-  'wanger-medtrack-generate-dose-occurrences',
-  '*/15 * * * *',
-  $$select public.generate_all_dose_occurrences(14);$$
-);
+-- Supabase projects support pg_cron. Keep local PostgreSQL test environments portable.
+do $cron$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    execute 'create extension if not exists pg_cron with schema pg_catalog';
+    execute $schedule$
+      select cron.schedule(
+        'wanger-medtrack-generate-dose-occurrences',
+        '*/15 * * * *',
+        'select public.generate_all_dose_occurrences(14);'
+      )
+    $schedule$;
+  else
+    raise notice 'pg_cron is unavailable in this database; configure an external occurrence scheduler.';
+  end if;
+end
+$cron$;
