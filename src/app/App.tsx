@@ -3,7 +3,7 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseOccurrenc
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import DocumentsPanel from './DocumentsPanel';
-import { archiveMedication, loadWorkspace, recordDoseEvent, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
+import { archiveMedication, deleteAppointment, deleteMeasurement, loadWorkspace, recordDoseEvent, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
 import { disablePushNotifications, enablePushNotifications } from '../data/notifications';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
@@ -128,6 +128,22 @@ export default function App() {
     }
     setMedicationDraft({ name: '', strength: '', instructions: '', schedule: '' });
     setShowMedicationForm(false);
+  }
+
+  async function removeAppointment(appointmentId: string) {
+    if (configured && user) {
+      try { await deleteAppointment(user.id, appointmentId); }
+      catch (error) { setDataError(error instanceof Error ? error.message : 'حذف قرار انجام نشد.'); return; }
+    }
+    setAppointments((current) => current.filter((item) => item.id !== appointmentId));
+  }
+
+  async function removeMeasurement(measurementId: string) {
+    if (configured && user) {
+      try { await deleteMeasurement(user.id, measurementId); }
+      catch (error) { setDataError(error instanceof Error ? error.message : 'حذف اندازه‌گیری انجام نشد.'); return; }
+    }
+    setMeasurements((current) => current.filter((item) => item.id !== measurementId));
   }
 
   async function archiveMedicationEntry(medicationId: string) {
@@ -268,12 +284,12 @@ export default function App() {
 
         {section === 'appointments' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">مراجعه و پیگیری</span><h3>قرارهای پزشکی</h3></div><button className="primary-button" onClick={() => setShowAppointmentForm(true)}>＋ ثبت قرار</button></div>
           {showAppointmentForm && <form className="entry-form" onSubmit={addAppointment}><label>عنوان قرار<input required value={appointmentDraft.title} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, title: e.target.value })} /></label><label>پزشک / مرکز<input value={appointmentDraft.clinician} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, clinician: e.target.value })} /></label><label>تاریخ و زمان<input required type="datetime-local" value={appointmentDraft.startsAt} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, startsAt: e.target.value })} /></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowAppointmentForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
-          {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="در نسخه نهایی امکان یادآوری قرارها و ثبت نتیجه مراجعه اضافه می‌شود." /> : appointments.map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician} · {formatDate(item.startsAt)}</small></div></div>)}
+          {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="در نسخه نهایی امکان یادآوری قرارها و ثبت نتیجه مراجعه اضافه می‌شود." /> : appointments.map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician} · {formatDate(item.startsAt)}</small></div><button className="text-button danger-text" onClick={() => void removeAppointment(item.id)}>حذف</button></div>)}
         </section>}
 
         {section === 'measurements' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">روندهای شخصی</span><h3>اندازه‌گیری‌ها</h3></div><button className="primary-button" onClick={() => setShowMeasurementForm(true)}>＋ ثبت اندازه‌گیری</button></div>
           {showMeasurementForm && <form className="entry-form" onSubmit={addMeasurement}><label>نوع اندازه‌گیری<input required value={measurementDraft.kind} onChange={(e) => setMeasurementDraft({ ...measurementDraft, kind: e.target.value })} placeholder="مثلاً فشار خون" /></label><label>مقدار<input required value={measurementDraft.value} onChange={(e) => setMeasurementDraft({ ...measurementDraft, value: e.target.value })} /></label><label>واحد<input required value={measurementDraft.unit} onChange={(e) => setMeasurementDraft({ ...measurementDraft, unit: e.target.value })} /></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMeasurementForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
-          {measurements.length === 0 ? <EmptyState title="اندازه‌گیری‌ای ثبت نشده" text="نسخه نهایی روند تغییرات را بدون نتیجه‌گیری تشخیصی نمایش می‌دهد." /> : measurements.map((item) => <div className="list-row" key={item.id}><span className="list-icon">⌁</span><div><strong>{item.kind}: {item.value} {item.unit}</strong><small>{formatDate(item.measuredAt)}</small></div></div>)}
+          {measurements.length === 0 ? <EmptyState title="اندازه‌گیری‌ای ثبت نشده" text="نسخه نهایی روند تغییرات را بدون نتیجه‌گیری تشخیصی نمایش می‌دهد." /> : measurements.map((item) => <div className="list-row" key={item.id}><span className="list-icon">⌁</span><div><strong>{item.kind}: {item.value} {item.unit}</strong><small>{formatDate(item.measuredAt)}</small></div><button className="text-button danger-text" onClick={() => void removeMeasurement(item.id)}>حذف</button></div>)}
         </section>}
 
         {section === 'documents' && <DocumentsPanel userId={user?.id} configured={configured} />}
