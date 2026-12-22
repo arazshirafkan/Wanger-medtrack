@@ -5,7 +5,7 @@ import AuthScreen from '../auth/AuthScreen';
 import DocumentsPanel from './DocumentsPanel';
 import { archiveMedication, deleteAppointment, deleteMeasurement, loadWorkspace, recordDoseEvent, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
 import { disablePushNotifications, enablePushNotifications } from '../data/notifications';
-import { exportUserHealthData } from '../data/privacy';
+import { deleteMyAccount, exportUserHealthData } from '../data/privacy';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
 
@@ -63,6 +63,8 @@ export default function App() {
   const [dataError, setDataError] = useState('');
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState('');
+  const [deletePhrase, setDeletePhrase] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [editingMedicationId, setEditingMedicationId] = useState<string | null>(null);
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
@@ -98,6 +100,20 @@ export default function App() {
     const today = new Date();
     return eventDate.toDateString() === today.toDateString();
   }), [events]);
+
+  async function deleteAccount() {
+    if (!user || deletePhrase !== 'حذف حساب من') return;
+    setDeleteBusy(true);
+    setPushMessage('');
+    try {
+      await deleteMyAccount();
+      await signOut();
+    } catch (error) {
+      setPushMessage(error instanceof Error ? error.message : 'حذف حساب انجام نشد.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
 
   async function updatePushNotifications(enable: boolean) {
     if (!user || !configured) {
@@ -319,7 +335,7 @@ export default function App() {
         {section === 'documents' && <DocumentsPanel userId={user?.id} configured={configured} />}
         {section === 'reports' && <Placeholder title="گزارش‌ها و روندها" text="گزارش‌های توصیفی بر پایه رویدادهای ثبت‌شده ساخته می‌شوند. هیچ شاخصی به‌عنوان توصیه درمانی یا ارزیابی پزشکی نمایش داده نخواهد شد." />}
         {section === 'assistant' && <Placeholder title="دستیار هوشمند" text="دستیار تا زمان تکمیل درگاه امن، رضایت آگاهانه، محدودیت‌های ایمنی و آزمون‌های ارزیابی غیرفعال است. این بخش تشخیص یا توصیه دوز ارائه نخواهد کرد." />}
-        {section === 'settings' && <section className="panel full-panel"><span className="eyebrow">حساب و ترجیحات</span><h3>تنظیمات و حریم خصوصی</h3><div className="settings-group"><div><strong>اعلان‌های مرورگر</strong><p>برای یادآوری‌های عمومی برنامه. متن اعلان شامل نام دارو یا اطلاعات حساس نیست.</p></div><div className="form-actions"><button className="primary-button" disabled={pushBusy || !configured || !user} onClick={() => void updatePushNotifications(true)}>فعال‌سازی اعلان‌ها</button><button className="secondary-button" disabled={pushBusy || !configured || !user} onClick={() => void updatePushNotifications(false)}>غیرفعال‌سازی</button></div>{pushMessage && <p className="settings-feedback" role="status">{pushMessage}</p>}</div><div className="settings-group"><strong>حساب کاربری</strong><p>{user?.email ?? 'حساب هنوز متصل نشده است.'}</p>{user && <button className="secondary-button" onClick={() => void signOut()}>خروج امن</button>}</div><div className="settings-group"><strong>حریم خصوصی و قابلیت انتقال داده</strong><p>یک نسخه JSON از سوابق حساب خود دریافت کن. فایل خروجی شامل اطلاعات حساس سلامت است و باید در محل امن نگهداری شود.</p><button className="secondary-button" disabled={!configured || !user} onClick={() => user && void exportUserHealthData(user.id).catch((error: unknown) => setPushMessage(error instanceof Error ? error.message : 'خروجی اطلاعات انجام نشد.'))}>دریافت خروجی اطلاعات من</button></div><div className="settings-group"><strong>کنترل‌های محافظتی</strong><p>اشتراک‌گذاری با مراقب و پردازش هوش مصنوعی تا تکمیل رضایت آگاهانه، مجوزهای محدود و آزمون‌های امنیتی غیرفعال می‌ماند.</p></div></section>}
+        {section === 'settings' && <section className="panel full-panel"><span className="eyebrow">حساب و ترجیحات</span><h3>تنظیمات و حریم خصوصی</h3><div className="settings-group"><div><strong>اعلان‌های مرورگر</strong><p>برای یادآوری‌های عمومی برنامه. متن اعلان شامل نام دارو یا اطلاعات حساس نیست.</p></div><div className="form-actions"><button className="primary-button" disabled={pushBusy || !configured || !user} onClick={() => void updatePushNotifications(true)}>فعال‌سازی اعلان‌ها</button><button className="secondary-button" disabled={pushBusy || !configured || !user} onClick={() => void updatePushNotifications(false)}>غیرفعال‌سازی</button></div>{pushMessage && <p className="settings-feedback" role="status">{pushMessage}</p>}</div><div className="settings-group"><strong>حساب کاربری</strong><p>{user?.email ?? 'حساب هنوز متصل نشده است.'}</p>{user && <button className="secondary-button" onClick={() => void signOut()}>خروج امن</button>}</div><div className="settings-group"><strong>حریم خصوصی و قابلیت انتقال داده</strong><p>یک نسخه JSON از سوابق حساب خود دریافت کن. فایل خروجی شامل اطلاعات حساس سلامت است و باید در محل امن نگهداری شود.</p><button className="secondary-button" disabled={!configured || !user} onClick={() => user && void exportUserHealthData(user.id).catch((error: unknown) => setPushMessage(error instanceof Error ? error.message : 'خروجی اطلاعات انجام نشد.'))}>دریافت خروجی اطلاعات من</button></div><div className="settings-group"><strong>کنترل‌های محافظتی</strong><p>اشتراک‌گذاری با مراقب و پردازش هوش مصنوعی تا تکمیل رضایت آگاهانه، مجوزهای محدود و آزمون‌های امنیتی غیرفعال می‌ماند.</p></div><div className="settings-group danger-zone"><strong>حذف حساب و داده‌ها</strong><p>این کار دائمی است. فایل‌های خصوصی ابتدا حذف می‌شوند و سپس حساب و سوابق وابسته پاک می‌شوند. برای جلوگیری از حذف تصادفی، ورود مجدد در پنج دقیقه اخیر و تأیید عبارت زیر لازم است.</p><label>برای تأیید، بنویس: حذف حساب من<input value={deletePhrase} onChange={(event) => setDeletePhrase(event.target.value)} placeholder="حذف حساب من" /></label><button className="danger-button" disabled={!user || deleteBusy || deletePhrase !== 'حذف حساب من'} onClick={() => void deleteAccount()}>{deleteBusy ? 'در حال حذف…' : 'حذف دائمی حساب من'}</button></div></section>}
         <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
       </section>
     </main>
