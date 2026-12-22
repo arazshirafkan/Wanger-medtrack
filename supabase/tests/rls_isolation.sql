@@ -67,6 +67,11 @@ values (
   'synthetic-auth'
 );
 
+insert into storage.objects (bucket_id, name, owner)
+values
+  ('medical-documents', '10000000-0000-4000-8000-000000000001/a.pdf', '10000000-0000-4000-8000-000000000001'),
+  ('medical-documents', '10000000-0000-4000-8000-000000000002/b.pdf', '10000000-0000-4000-8000-000000000002');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
@@ -82,6 +87,11 @@ begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then
     raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count;
+  end if;
+
+  select count(*) into visible_count from storage.objects where bucket_id = 'medical-documents';
+  if visible_count <> 1 then
+    raise exception 'Storage isolation failure: user A should see only their own object, got %', visible_count;
   end if;
 
   begin
