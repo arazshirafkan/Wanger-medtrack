@@ -388,7 +388,7 @@ function MedicationRow({ medication, occurrences, events, onRecord, onArchive, o
     {nextOccurrences.length === 0 ? <span className="dose-state">برای این دارو نوبت زمان‌بندی‌شده‌ای ثبت نشده است.</span> : nextOccurrences.map((occurrence) => {
       const occurrenceEvents = events.filter((event) => event.occurrenceId === occurrence.id);
       const status = getDoseStatus(occurrenceEvents);
-      return <div className="dose-occurrence" key={occurrence.id}><span>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(occurrence.scheduledFor))} · {statusLabel(status)}</span>
+      return <div className="dose-occurrence" key={occurrence.id}><span>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short', timeZone: occurrence.timezone }).format(new Date(occurrence.scheduledFor))} · {statusLabel(status)}</span>
         <div className="dose-actions"><button onClick={() => onRecord(occurrence.id, 'taken')} aria-label={`گزارش مصرف برای ${medication.name}`}>مصرف شد</button><button onClick={() => onRecord(occurrence.id, 'skipped')} aria-label={`گزارش عدم مصرف برای ${medication.name}`}>مصرف نشد</button><button onClick={() => onRecord(occurrence.id, 'uncertain')} aria-label={`گزارش وضعیت نامشخص برای ${medication.name}`}>نامشخص</button></div>
       </div>;
     })}
