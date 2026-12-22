@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 
 interface Grant {
@@ -26,7 +26,7 @@ export default function CaregiverPanel({ userId, configured }: { userId?: string
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     if (!userId || !supabase) return;
     const { data, error: loadError } = await supabase.from('access_grants')
       .select('id,grantee_email,scopes,expires_at,revoked_at,created_at')
@@ -34,7 +34,7 @@ export default function CaregiverPanel({ userId, configured }: { userId?: string
       .order('created_at', { ascending: false });
     if (loadError) throw loadError;
     setGrants((data ?? []) as Grant[]);
-  }
+  }, [userId]);
 
   useEffect(() => {
     if (!userId || !configured) return;
@@ -43,7 +43,7 @@ export default function CaregiverPanel({ userId, configured }: { userId?: string
       if (active) setError(reason instanceof Error ? reason.message : 'بارگذاری دسترسی‌ها انجام نشد.');
     });
     return () => { active = false; };
-  }, [userId, configured]);
+  }, [userId, configured, refresh]);
 
   function toggleScope(scope: string, checked: boolean) {
     setScopes((current) => checked ? [...current, scope] : current.filter((item) => item !== scope));
