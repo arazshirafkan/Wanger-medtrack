@@ -34,11 +34,15 @@ begin
     raise exception 'AI rate-limit failure: request 16 exceeded the hourly limit';
   end if;
 
+end;
+$;
+
+reset role;
+do $
+begin
   if (select count(*) from public.ai_request_audit where user_id = '60000000-0000-4000-8000-000000000001') <> 15 then
     raise exception 'AI audit failure: every reserved request must create one metadata-only audit row';
   end if;
 end;
-$$;
-
-reset role;
+$;
 rollback;
