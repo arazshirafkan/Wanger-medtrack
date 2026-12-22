@@ -178,7 +178,7 @@ export async function recordDoseEvent(
   status: DoseEventStatus,
   note = '',
   correctionOf?: string,
-  idempotencyKey = crypto.randomUUID(),
+  idempotencyKey: string = crypto.randomUUID(),
 ): Promise<DoseEvent> {
   const { data, error } = await client().rpc('record_dose_event', {
     p_occurrence_id: occurrenceId,
