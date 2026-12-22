@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { askAssistant, getAiConsent, setAiConsent } from '../data/ai';
-import { buildBlockedAiMessage, isAllowedAiTask, isProhibitedAiOutput, isProhibitedMedicalRequest } from '../domain/ai-safety';
+import { buildBlockedAiMessage, buildCrisisMessage, isAllowedAiTask, isCrisisRequest, isProhibitedAiOutput, isProhibitedMedicalRequest } from '../domain/ai-safety';
 
 export default function AssistantPanel({ userId, configured }: { userId?: string; configured: boolean }) {
   const [consent, setConsent] = useState(false);
@@ -43,6 +43,10 @@ export default function AssistantPanel({ userId, configured }: { userId?: string
     if (!consent || !prompt.trim()) return;
     if (!isAllowedAiTask(task)) {
       setError('این نوع درخواست پشتیبانی نمی‌شود.');
+      return;
+    }
+    if (isCrisisRequest(prompt)) {
+      setError(buildCrisisMessage());
       return;
     }
     if (isProhibitedMedicalRequest(prompt)) {
