@@ -16,6 +16,9 @@ export async function setAiConsent(userId: string, enabled: boolean): Promise<vo
   const { error } = await client().from('user_preferences').upsert({
     user_id: userId,
     ai_enabled: enabled,
+    ai_consent_at: enabled ? new Date().toISOString() : undefined,
+    ai_disabled_at: enabled ? null : new Date().toISOString(),
+    ai_consent_version: enabled ? '2026-12-23-v1' : undefined,
   }, { onConflict: 'user_id' });
   if (error) throw error;
 }
