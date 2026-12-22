@@ -192,7 +192,7 @@ export async function recordDoseEvent(
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new Error('Dose event was not returned after recording.');
   return {
-    id: row.id,
+    id: row.event_id,
     occurrenceId: row.occurrence_id,
     status: row.event_type as DoseEventStatus,
     reportedAt: row.reported_at,
