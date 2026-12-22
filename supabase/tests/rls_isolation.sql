@@ -25,7 +25,7 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$
+do $$$
 declare visible_count integer;
   v_original_event_id uuid;
   v_conflict_rejected boolean := false;
@@ -154,7 +154,7 @@ end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
-do $$
+do $$$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
@@ -175,7 +175,7 @@ end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $
+do $$
 declare v_grant_id uuid;
 begin
   select public.create_caregiver_access(
@@ -184,11 +184,11 @@ begin
     now() + interval '30 days'
   ) into v_grant_id;
   perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
-end $;
+end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
-do $
+do $$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
@@ -205,25 +205,25 @@ begin
   if found then
     raise exception 'Caregiver permission failure: read-only grant allowed a medication update';
   end if;
-end $;
+end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $
+do $$
 begin
   perform public.revoke_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
-end $;
+end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
-do $
+do $$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then
     raise exception 'Revocation failure: shared access remained after revocation, got % medication rows', visible_count;
   end if;
-end $;
+end $$;
 
 reset role;
 rollback;
