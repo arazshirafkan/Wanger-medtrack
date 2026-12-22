@@ -34,3 +34,4 @@ jobs:
           deno check supabase/functions/ai-assistant/index.ts
           deno check supabase/functions/manage-caregiver-access/index.ts
           deno test supabase/functions/ai-assistant/policy.test.ts
+          deno test supabase/functions/send-reminders/policy.test.ts
