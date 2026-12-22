@@ -143,3 +143,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
 .dose-occurrence small{font-size:9px;color:#8a9b91}
 .dose-actions button:disabled{opacity:.5;cursor:wait}
 @media(max-width:700px){.dose-occurrence{margin-left:0;flex-wrap:wrap}.dose-occurrence .dose-actions{padding-right:0}}
+
+.notification-settings h3{margin:8px 0;font-size:19px}
+.notification-settings>.muted{max-width:680px;line-height:1.8}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 0;border-top:1px solid #edf2ee;border-bottom:1px solid #edf2ee;margin:18px 0}
+.settings-row>div{display:grid;gap:5px}
+.settings-row strong,.quiet-hours>strong{font-size:12px}
+.settings-row small,.settings-footnote{font-size:9px;color:#819389}
+.quiet-hours p{line-height:1.7}
+.quiet-inputs{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.quiet-inputs label{display:grid;gap:6px;font-size:10px;color:#526c60}
+.quiet-inputs input{border:1px solid #dfe8e1;background:#fff;border-radius:9px;padding:9px 10px;color:#254437}
+.settings-message,.settings-note{font-size:10px;color:#31765a;background:#edf5f0;padding:10px 12px;border-radius:9px;margin:14px 0}
+.settings-footnote{display:block;margin-top:16px;line-height:1.7}
+@media(max-width:600px){.settings-row{align-items:flex-start;flex-direction:column}.quiet-inputs{align-items:stretch;flex-direction:column}.quiet-inputs button{align-self:flex-start}}
