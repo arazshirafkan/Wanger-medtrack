@@ -9,9 +9,10 @@ import AiAssistantPanel from './AiAssistantPanel';
 import ReportsPanel from './ReportsPanel';
 import CaregiverSharingPanel from './CaregiverSharingPanel';
 import PrivacyControlsPanel from './PrivacyControlsPanel';
+import SharedWithMePanel from './SharedWithMePanel';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 
-type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
+type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
 interface Medication {
   id: string;
@@ -43,6 +44,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'appointments', label: 'قرارها', icon: '▦' },
   { id: 'measurements', label: 'اندازه‌گیری‌ها', icon: '⌁' },
   { id: 'documents', label: 'سوابق سلامت', icon: '▤' },
+  { id: 'shared', label: 'اشتراک با من', icon: '♧' },
   { id: 'reports', label: 'گزارش‌ها', icon: '▥' },
   { id: 'assistant', label: 'دستیار هوشمند', icon: '✳' },
 ];
@@ -306,6 +308,9 @@ export default function App() {
         {section === 'documents' && (user
           ? <HealthRecordsPanel userId={user.id} />
           : <Placeholder title="سوابق سلامت" text="مدیریت سوابق و مدارک پس از اتصال حساب امن فعال می‌شود." />)}
+        {section === 'shared' && (user
+          ? <SharedWithMePanel userId={user.id} />
+          : <Placeholder title="اطلاعات اشتراکی" text="برای دیدن دسترسی‌های دریافتی ابتدا وارد حساب امن شو." />)}
         {section === 'reports' && (user
           ? <ReportsPanel userId={user.id} />
           : <Placeholder title="گزارش‌ها و روندها" text="گزارش‌ها پس از اتصال حساب امن فعال می‌شوند." />)}
