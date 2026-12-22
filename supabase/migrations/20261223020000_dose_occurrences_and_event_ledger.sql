@@ -136,7 +136,7 @@ begin
   insert into public.dose_events (
     occurrence_id, user_id, event_type, idempotency_key, note, correction_of, reported_at
   ) values (
-    p_occurrence_id, v_user_id, p_event_type, p_idempotency_key, p_note, p_correction_of, now()
+    p_occurrence_id, v_user_id, p_event_type, p_idempotency_key, p_note, p_correction_of, clock_timestamp()
   )
   on conflict (idempotency_key) do nothing
   returning id into v_event_id;
