@@ -46,9 +46,25 @@ export async function enablePushNotifications(userId: string): Promise<void> {
     await subscription.unsubscribe();
     throw error;
   }
+
+  const preference = await client().rpc('set_reminder_preferences', {
+    p_enabled: true,
+    p_quiet_hours_start: null,
+    p_quiet_hours_end: null,
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
+  if (preference.error) throw preference.error;
 }
 
 export async function disablePushNotifications(userId: string): Promise<void> {
+  const preference = await client().rpc('set_reminder_preferences', {
+    p_enabled: false,
+    p_quiet_hours_start: null,
+    p_quiet_hours_end: null,
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
+  if (preference.error) throw preference.error;
+
   if (!('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration(`${import.meta.env.BASE_URL}sw.js`);
   const subscription = await registration?.pushManager.getSubscription();
