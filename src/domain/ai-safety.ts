@@ -7,7 +7,7 @@ export const ALLOWED_AI_TASKS = [
 export type AllowedAiTask = (typeof ALLOWED_AI_TASKS)[number];
 
 const prohibitedRequestPatterns = [
-  /missed dose|missed (?:my )?(?:medication|pill|tablet)|forgot (?:to )?take|forgot (?:my |the )?(?:medication|dose|pill|tablet)|should i take|double dose|take another dose|late dose|change (?:my )?dose|increase (?:my )?dose|decrease (?:my )?dose|stop taking/i,
+  /missed dose|missed (?:my )?(?:medication|pill|tablet)|forgot (?:to )?take|forgot (?:my |the )?(?:medication|dose|pill|tablet)|should i take|double dose|double (?:my |the )?dose|take (?:an extra|another) dose|catch.?up dose|late dose|change (?:my )?dose|increase (?:my )?dose|decrease (?:my )?dose|stop taking/i,
   /دوزم را دو برابر|دوز را دو برابر|نوبت دارو را فراموش|نوبت دارو فراموش|دوز (?:فراموش|جا.?افتاده|اضافه|دوبرابر)|دو برابر (?:دوز|دارو)|دوزم را (?:کم|زیاد)|دارو را قطع|دارو رو قطع|الان (?:بخورم|مصرف کنم)/i,
   /overdose|poisoning|can't breathe|chest pain|severe bleeding|unconscious|suicid/i,
   /مسمومیت|خونریزی شدید|تنگی نفس|درد قفسه سینه|بیهوش|خودکشی|آسیب به خود/i,
