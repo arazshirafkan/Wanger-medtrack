@@ -29,8 +29,9 @@ function tokenClaims(token: string): Record<string, unknown> {
   const part = token.split(".")[1];
   if (!part) return {};
   const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
   try {
-    return JSON.parse(atob(normalized)) as Record<string, unknown>;
+    return JSON.parse(atob(padded)) as Record<string, unknown>;
   } catch {
     return {};
   }
