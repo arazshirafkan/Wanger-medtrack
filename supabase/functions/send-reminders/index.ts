@@ -135,7 +135,7 @@ Deno.serve(async (request) => {
         }, JSON.stringify({
           title: "یادآور Wanger MedTrack",
           body: "برای بررسی برنامه ثبت‌شده‌ات، برنامه را باز کن.",
-          url: Deno.env.get("APP_BASE_URL") ?? selfBaseUrl(),
+          url: selfBaseUrl(),
           tag: `medtrack-${job.id}`,
         }));
         accepted++;
