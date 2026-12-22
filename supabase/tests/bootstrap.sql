@@ -1,5 +1,6 @@
 create role authenticated nologin;
 create role anon nologin;
+create role service_role nologin bypassrls;
 
 create extension if not exists pgcrypto;
 
