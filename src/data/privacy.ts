@@ -15,6 +15,8 @@ export async function exportUserHealthData(userId: string): Promise<void> {
     ['dose_occurrences', db.from('dose_occurrences').select('*').eq('user_id', userId)],
     ['dose_events', db.from('dose_events').select('*').eq('user_id', userId)],
     ['reminder_preferences', db.from('reminder_preferences').select('*').eq('user_id', userId)],
+    ['notification_jobs', db.from('notification_jobs').select('*').eq('user_id', userId)],
+    ['notification_attempts', db.from('notification_attempts').select('*').eq('user_id', userId)],
     ['appointments', db.from('appointments').select('*').eq('user_id', userId)],
     ['health_measurements', db.from('health_measurements').select('*').eq('user_id', userId)],
     ['medical_documents', db.from('medical_documents').select('id,file_name,media_type,byte_size,document_date,category,created_at').eq('user_id', userId)],
@@ -32,7 +34,7 @@ export async function exportUserHealthData(userId: string): Promise<void> {
     product: 'Wanger MedTrack',
     exportVersion: 1,
     exportedAt: new Date().toISOString(),
-    notice: 'This archive contains sensitive personal health information. Store and share it carefully.',
+    notice: 'This archive contains sensitive personal health information. Store and share it carefully. Document binaries and browser push credentials are not included; download documents individually from the private documents screen.',
     data: Object.fromEntries(results),
   };
 
