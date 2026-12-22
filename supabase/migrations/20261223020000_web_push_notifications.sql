@@ -1,3 +1,9 @@
+-- Reminder notifications are opt-in. No preference row means no reminders.
+alter table public.user_preferences
+  alter column reminder_enabled set default false;
+alter table public.reminder_preferences
+  alter column enabled set default false;
+
 -- Phase 6: Web Push subscriptions and server-owned notification queue.
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
