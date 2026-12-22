@@ -31,7 +31,7 @@ begin
     updated_at = now();
 
   if p_enabled then
-    insert into public.notification_jobs(user_id, occurrence_id, scheduled_for)
+    insert into public.notification_jobs as current_job(user_id, occurrence_id, scheduled_for)
     select o.user_id, o.id, o.scheduled_for
     from public.dose_occurrences o
     where o.user_id = auth.uid()
@@ -42,7 +42,7 @@ begin
       attempts = 0,
       next_attempt_at = null,
       processing_started_at = null
-    where public.notification_jobs.status = 'cancelled';
+    where current_job.status = 'cancelled';
   else
     update public.notification_jobs
     set status = 'cancelled',
