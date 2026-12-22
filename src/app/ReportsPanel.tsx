@@ -43,7 +43,7 @@ export default function ReportsPanel({ medications, occurrences, events, measure
         occurrence.scheduledFor,
         occurrence.timezone,
         status,
-        events.filter((event) => event.occurrenceId === occurrence.id).at(-1)?.reportedAt ?? '',
+        [...events].filter((event) => event.occurrenceId === occurrence.id).sort((a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt))[0]?.reportedAt ?? '',
       ]),
     ]);
   }
