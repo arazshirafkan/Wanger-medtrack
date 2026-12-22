@@ -20,7 +20,7 @@ The CI workflow now generates an npm lockfile and uploads it as a short-lived ar
 GitHub Pages workflow exists. The repository's Pages configuration and a successful deployment URL still need verification.
 
 ## Exit criteria still open
-- Commit generated `package-lock.json`.
+- Generate and commit `package-lock.json` through the same-repository CI bootstrap step.
 - Switch CI and deployment to `npm ci`.
 - Confirm the updated dependency audit has no critical/high findings.
 - Re-run lint, typecheck, tests, and production build against the final lockfile.
