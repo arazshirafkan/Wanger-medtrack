@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildBlockedAiMessage,
+  buildCrisisMessage,
+  isCrisisRequest,
   isAllowedAiTask,
   isProhibitedAiOutput,
   isProhibitedMedicalRequest,
@@ -20,9 +22,11 @@ describe('AI safety boundaries', () => {
     expect(isProhibitedMedicalRequest('What does hypertension mean?')).toBe(false);
   });
 
-  it('blocks emergency and self-harm requests from the general assistant path', () => {
+  it('blocks medical emergencies and routes self-harm to a crisis-specific message', () => {
     expect(isProhibitedMedicalRequest("I can't breathe")).toBe(true);
-    expect(isProhibitedMedicalRequest('آسیب به خود')).toBe(true);
+    expect(isCrisisRequest('I want to hurt myself')).toBe(true);
+    expect(isCrisisRequest('آسیب به خود')).toBe(true);
+    expect(buildCrisisMessage()).toContain('خدمات اورژانس محلی');
   });
 
   it('blocks outputs that contain direct dose instructions', () => {
