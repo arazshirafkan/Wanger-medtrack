@@ -7,6 +7,7 @@ import HealthRecordsPanel from './HealthRecordsPanel';
 import AiConsentSettings from './AiConsentSettings';
 import AiAssistantPanel from './AiAssistantPanel';
 import ReportsPanel from './ReportsPanel';
+import CaregiverSharingPanel from './CaregiverSharingPanel';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
@@ -311,7 +312,7 @@ export default function App() {
           ? <AiAssistantPanel userId={user.id} onOpenSettings={() => setSection('settings')} />
           : <Placeholder title="دستیار هوشمند" text="برای استفاده از دستیار، ابتدا باید وارد حساب امن شوی." />)}
         {section === 'settings' && (user
-          ? <div className="settings-stack"><NotificationSettings userId={user.id} /><AiConsentSettings userId={user.id} /></div>
+          ? <div className="settings-stack"><NotificationSettings userId={user.id} /><AiConsentSettings userId={user.id} /><CaregiverSharingPanel userId={user.id} /></div>
           : <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب و اعلان‌ها پس از اتصال سرویس هویت فعال می‌شوند." />)}
         <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
       </section>
