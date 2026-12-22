@@ -144,7 +144,7 @@ export async function loadWorkspace(userId: string) {
   };
 }
 
-export async function saveMedication(userId: string, input: MedicationInput, medicationId?: string): Promise<MedicationRecord> {
+export async function saveMedication(_userId: string, input: MedicationInput, medicationId?: string): Promise<MedicationRecord> {
   const scheduleTimes = parseDailyTimes(input.schedule);
   const { data, error } = await client().rpc('save_medication_with_schedule', {
     p_medication_id: medicationId ?? null,
