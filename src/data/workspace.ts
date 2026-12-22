@@ -53,7 +53,7 @@ export async function loadWorkspace(userId: string) {
 
   const now = new Date();
   const end = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-  const [medications, appointments, measurements, occurrences] = await Promise.all([
+  const [medications, appointments, measurements, occurrences, schedules] = await Promise.all([
     db.from('medications')
       .select('id, display_name, strength, instructions')
       .eq('user_id', userId)
@@ -70,15 +70,30 @@ export async function loadWorkspace(userId: string) {
     db.from('dose_occurrences')
       .select('id, medication_id, scheduled_for, timezone')
       .eq('user_id', userId)
-      .gte('scheduled_for', now.toISOString())
+       .gte('scheduled_for', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString())
       .lte('scheduled_for', end.toISOString())
       .order('scheduled_for', { ascending: true }),
+    db.from('medication_schedule_versions')
+      .select('medication_id, schedule')
+      .eq('user_id', userId)
+      .is('effective_until', null)
+      .order('effective_from', { ascending: false }),
   ]);
 
   if (medications.error) throw medications.error;
   if (appointments.error) throw appointments.error;
   if (measurements.error) throw measurements.error;
   if (occurrences.error) throw occurrences.error;
+  if (schedules.error) throw schedules.error;
+
+  const scheduleByMedication = new Map<string, string>();
+  for (const row of schedules.data ?? []) {
+    if (scheduleByMedication.has(row.medication_id)) continue;
+    const times = Array.isArray(row.schedule)
+      ? row.schedule.map((rule: { local_time?: string }) => rule.local_time).filter((time): time is string => typeof time === 'string')
+      : [];
+    scheduleByMedication.set(row.medication_id, times.join(', '));
+  }
 
   const occurrenceIds = (occurrences.data ?? []).map((row) => row.id);
   let events: DoseEvent[] = [];
@@ -104,7 +119,7 @@ export async function loadWorkspace(userId: string) {
       name: row.display_name,
       strength: row.strength ?? '',
       instructions: row.instructions ?? '',
-      schedule: '',
+      schedule: scheduleByMedication.get(row.id) ?? '',
     })),
     appointments: (appointments.data ?? []).map((row) => ({
       id: row.id,
