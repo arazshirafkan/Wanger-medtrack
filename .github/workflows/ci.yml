@@ -27,5 +27,9 @@ jobs:
       - uses: denoland/setup-deno@v2
       - name: Install Deno dependencies
         run: deno install
+      - name: Test AI and reminder security policies
+        run: |
+          deno test supabase/functions/ai-assistant/safety.test.ts
+          deno test supabase/functions/process-reminders/policy.test.ts
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/ai-assistant/index.ts supabase/functions/process-reminders/index.ts supabase/functions/delete-account/index.ts
