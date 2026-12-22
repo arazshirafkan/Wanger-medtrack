@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import App from './App';
+import { AuthProvider } from '../auth/AuthProvider';
 
 describe('Wanger MedTrack application shell', () => {
   it('renders the Persian product navigation and preview warning', () => {
-    const markup = renderToStaticMarkup(<App />);
+    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
     expect(markup).toContain('Wanger');
     expect(markup).toContain('داروها');
     expect(markup).toContain('سوابق مصرف');
