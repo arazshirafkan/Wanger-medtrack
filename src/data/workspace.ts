@@ -48,7 +48,7 @@ export async function loadWorkspace(userId: string) {
   const profile = await db.from('profiles').upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
   if (profile.error) throw profile.error;
 
-  const [medications, appointments, measurements] = await Promise.all([
+  const [medications, appointments, measurements, schedules] = await Promise.all([
     db.from('medications')
       .select('id, display_name, strength, instructions')
       .eq('user_id', userId)
@@ -62,11 +62,22 @@ export async function loadWorkspace(userId: string) {
       .select('id, measurement_type, value, unit, measured_at')
       .eq('user_id', userId)
       .order('measured_at', { ascending: false }),
+    db.from('medication_schedule_versions')
+      .select('medication_id, schedule')
+      .eq('user_id', userId)
+      .is('effective_until', null),
   ]);
 
   if (medications.error) throw medications.error;
   if (appointments.error) throw appointments.error;
   if (measurements.error) throw measurements.error;
+  if (schedules.error) throw schedules.error;
+  const scheduleByMedication = new Map((schedules.data ?? []).map((row) => [
+    row.medication_id,
+    Array.isArray(row.schedule)
+      ? row.schedule.map((rule: { local_time?: string }) => rule.local_time).filter(Boolean).join(', ')
+      : '',
+  ]));
 
   return {
     medications: (medications.data ?? []).map((row) => ({
@@ -74,7 +85,7 @@ export async function loadWorkspace(userId: string) {
       name: row.display_name,
       strength: row.strength ?? '',
       instructions: row.instructions ?? '',
-      schedule: '',
+      schedule: scheduleByMedication.get(row.id) ?? '',
     })),
     appointments: (appointments.data ?? []).map((row) => ({
       id: row.id,
@@ -106,13 +117,11 @@ export async function saveMedication(userId: string, input: MedicationInput): Pr
   if (error) throw error;
 
   if (scheduleTimes.length > 0) {
-    const { error: scheduleError } = await db.from('medication_schedule_versions').insert({
-      medication_id: data.id,
-      user_id: userId,
-      effective_from: new Date().toISOString(),
-      schedule_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-      schedule: toDailyScheduleRules(scheduleTimes),
-      source: 'user_entered',
+    const { error: scheduleError } = await db.rpc('revise_medication_schedule', {
+      p_medication_id: data.id,
+      p_schedule: toDailyScheduleRules(scheduleTimes),
+      p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      p_effective_from: new Date().toISOString(),
     });
     if (scheduleError) {
       await db.from('medications').update({ status: 'archived', archived_at: new Date().toISOString() }).eq('id', data.id).eq('user_id', userId);
@@ -163,6 +172,36 @@ export async function archiveMedication(userId: string, medicationId: string): P
     status: 'archived',
     archived_at: new Date().toISOString(),
   }).eq('id', medicationId).eq('user_id', userId);
+
+  if (error) throw error;
+}
+
+export async function updateMedication(
+  userId: string,
+  medicationId: string,
+  input: Omit<MedicationInput, 'schedule'>,
+): Promise<void> {
+  const { error } = await client().from('medications').update({
+    display_name: input.name.trim(),
+    strength: input.strength.trim() || null,
+    instructions: input.instructions.trim() || null,
+  }).eq('id', medicationId).eq('user_id', userId).eq('status', 'active');
+
+  if (error) throw error;
+}
+
+export async function reviseMedicationSchedule(
+  userId: string,
+  medicationId: string,
+  schedule: string,
+): Promise<void> {
+  const times = parseDailyTimes(schedule);
+  const { error } = await client().rpc('revise_medication_schedule', {
+    p_medication_id: medicationId,
+    p_schedule: toDailyScheduleRules(times),
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    p_effective_from: new Date().toISOString(),
+  });
 
   if (error) throw error;
 }
