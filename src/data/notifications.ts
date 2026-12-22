@@ -12,7 +12,7 @@ function client() {
   return supabase;
 }
 
-export async function enablePushNotifications(userId: string): Promise<void> {
+export async function enablePushNotifications(userId: string, quietStart: string | null = null, quietEnd: string | null = null): Promise<void> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     throw new Error('این مرورگر از اعلان وب پشتیبانی نمی‌کند.');
   }
@@ -49,8 +49,8 @@ export async function enablePushNotifications(userId: string): Promise<void> {
 
   const preference = await client().rpc('set_reminder_preferences', {
     p_enabled: true,
-    p_quiet_hours_start: null,
-    p_quiet_hours_end: null,
+    p_quiet_hours_start: quietStart,
+    p_quiet_hours_end: quietEnd,
     p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   });
   if (preference.error) throw preference.error;
