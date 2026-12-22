@@ -70,7 +70,8 @@ Implemented:
 - Explicit user opt-in stored in preferences.
 - Only user-submitted prompt/context is sent; no automatic health-record retrieval.
 - Task allowlist, clinical decision/dose request blocking, output guard, hourly limit, and metadata-only audit.
-- Deterministic safety-policy regression tests.
+- Deterministic English/Persian safety-policy regression tests.
+- Consent version and withdrawal timestamps are stored; the provider name and retention terms still require disclosure before consent can be enabled in production.
 
 Still required:
 - Configure a provider and model, privacy/subprocessor review, and evaluation against a larger red-team dataset.
