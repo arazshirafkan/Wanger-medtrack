@@ -82,8 +82,8 @@ begin
   if p_idempotency_key is null then raise exception 'Idempotency key is required'; end if;
   if p_note is not null and length(p_note) > 1000 then raise exception 'Note is too long'; end if;
 
-  perform 1 from public.dose_occurrences
-  where id = p_occurrence_id and user_id = caller_id;
+  perform 1 from public.dose_occurrences o
+  where o.id = p_occurrence_id and o.user_id = caller_id;
   if not found then raise exception 'Dose occurrence not found'; end if;
 
   insert into public.dose_events (
