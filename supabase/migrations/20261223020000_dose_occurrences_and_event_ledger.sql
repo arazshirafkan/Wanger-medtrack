@@ -1,5 +1,9 @@
 -- Phase 5: deterministic occurrence generation and append-only user-reported dose events.
 
+-- Occurrences and dose events are created only through validated security-definer RPCs.
+drop policy if exists "occurrences_owner_insert" on public.dose_occurrences;
+drop policy if exists "dose_events_owner_insert" on public.dose_events;
+
 alter table public.dose_events
   add column if not exists idempotency_key uuid not null default gen_random_uuid();
 
