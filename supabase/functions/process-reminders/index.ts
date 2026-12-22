@@ -138,6 +138,27 @@ Deno.serve(async (request: Request) => {
       continue;
     }
 
+    if (job.occurrence_id) {
+      const { data: reportedEvents, error: eventError } = await db.from("dose_events")
+        .select("id")
+        .eq("occurrence_id", job.occurrence_id)
+        .limit(1);
+      if (eventError) {
+        await recordAttempt(job, "error", "dose_event_lookup_failed");
+        await retryOrFail(job, attemptNumber, now);
+        failed += 1;
+        continue;
+      }
+      if (reportedEvents?.length) {
+        await db.from("notification_jobs").update({
+          status: "cancelled",
+          processing_started_at: null,
+        }).eq("id", job.id).eq("status", "processing");
+        cancelled += 1;
+        continue;
+      }
+    }
+
     const { data: preferences, error: preferenceError } = await db
       .from("reminder_preferences")
       .select("enabled,quiet_hours_start,quiet_hours_end,timezone")
