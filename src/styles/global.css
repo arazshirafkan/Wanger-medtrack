@@ -159,3 +159,13 @@ button{cursor:pointer}
 .danger-zone input{border:1px solid #e8cbc8;border-radius:8px;padding:10px;background:white;color:#65413d}
 .danger-button{justify-self:start;border:0;border-radius:8px;background:#a84e48;color:white;padding:10px 14px;font-size:10px;font-weight:700}
 .danger-button:disabled{opacity:.45;cursor:not-allowed}
+
+.ai-safety-note{margin:15px 0;padding:13px 15px;border-radius:10px;background:#f1f7f3;border:1px solid #dfece3;color:#648071;font-size:10px;line-height:1.9}
+.ai-safety-note strong{color:#315d46}
+.consent-toggle{display:flex;align-items:flex-start;gap:10px;padding:13px 0;color:#526c5d;font-size:10px;line-height:1.9}
+.consent-toggle input{margin-top:4px;accent-color:#1b7658}
+.ai-form .wide-field{grid-column:1/-1}
+.ai-answer{margin-top:18px;padding:17px;border-radius:12px;background:#f5faf6;border:1px solid #e1eee4}
+.ai-answer strong{font-size:12px;color:#315d46}
+.ai-answer p{white-space:pre-wrap;font-size:12px;line-height:2;color:#4b6255}
+.ai-answer small{font-size:9px;color:#92a198}
