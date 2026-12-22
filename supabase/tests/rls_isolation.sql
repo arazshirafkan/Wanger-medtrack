@@ -22,6 +22,9 @@ insert into public.dose_occurrences (id, medication_id, schedule_version_id, use
 values
   ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC');
 
+insert into public.access_grants (owner_user_id, grantee_user_id, grantee_email, scopes)
+values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'medtrack-b@example.invalid', array['medications']);
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
@@ -75,8 +78,20 @@ do $$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
-  if visible_count <> 1 then raise exception 'RLS failure: user B should see only their own medication, got %', visible_count; end if;
-end $$;
+  if visible_count <> 2 then raise exception 'RLS failure: user B should see own medication plus explicitly shared medication, got %', visible_count; end if;
+
+  select count(*) into visible_count from public.medications
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if visible_count <> 1 then raise exception 'Sharing failure: user B should see exactly one medication shared by user A'; end if;
+
+  select count(*) into visible_count from public.appointments
+  where user_id = '10000000-0000-4000-8000-000000000001';
+  if visible_count <> 0 then raise exception 'Sharing failure: medication-only grant exposed appointments'; end if;
+
+  update public.medications set display_name = 'Unauthorized edit'
+  where id = '20000000-0000-4000-8000-000000000001';
+  if found then raise exception 'Sharing failure: caregiver edited owner medication'; end if;
+end $;
 
 reset role;
 rollback;
