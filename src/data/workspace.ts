@@ -226,12 +226,10 @@ export async function saveMeasurement(userId: string, input: MeasurementInput): 
   return { id: data.id, kind: data.measurement_type, value: String(data.value), unit: data.unit, measuredAt: data.measured_at };
 }
 
-export async function archiveMedication(userId: string, medicationId: string): Promise<void> {
-  const { error } = await client().from('medications').update({
-    status: 'archived',
-    archived_at: new Date().toISOString(),
-  }).eq('id', medicationId).eq('user_id', userId);
-
+export async function archiveMedication(_userId: string, medicationId: string): Promise<void> {
+  const { error } = await client().rpc('archive_medication', {
+    p_medication_id: medicationId,
+  });
   if (error) throw error;
 }
 
