@@ -34,6 +34,7 @@ Generate a VAPID key pair with a trusted Web Push tooling installation. The publ
 
 - The queue is generated from planned dose occurrences, not from evidence of ingestion.
 - Delivery is best effort. A provider accepting a push request does not prove that the browser displayed or the person read it.
+- Any user-reported dose event cancels the corresponding pending reminder, including taken, skipped, or uncertain reports.
 - Push content is generic and excludes medicine names, dose details, diagnoses, and other health information.
 - Quiet hours are checked in the user's IANA timezone. While quiet, jobs are deferred in 15-minute increments; the scheduler should run at least every minute.
 - Expired endpoints (HTTP 404/410) are removed. Transient errors use bounded retries and then become failed jobs.
