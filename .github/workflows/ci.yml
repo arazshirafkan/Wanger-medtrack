@@ -24,3 +24,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - uses: denoland/setup-deno@v2
+      - name: Type-check Supabase Edge Functions
+        run: deno check supabase/functions/ai-assistant/index.ts supabase/functions/process-reminders/index.ts supabase/functions/delete-account/index.ts
