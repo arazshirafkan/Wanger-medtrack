@@ -1,12 +1,14 @@
 /* global Deno */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import webpush from "npm:web-push@3.6.7";
+import webpush from "web-push";
+import { isAllowedPushEndpoint } from "./policy.ts";
 
 type ReminderJob = {
   id: string;
   user_id: string;
   occurrence_id: string | null;
   scheduled_for: string;
+  next_attempt_at: string;
   attempts: number;
 };
 
@@ -19,6 +21,7 @@ type ReminderPreference = {
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const workerSecret = Deno.env.get("REMINDER_WORKER_SECRET") ?? "";
 const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
 const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
 const vapidSubject = Deno.env.get("VAPID_SUBJECT") ?? "";
@@ -64,26 +67,54 @@ function response(body: unknown, status = 200) {
   });
 }
 
+async function recordAttempt(job: ReminderJob, outcome: "accepted" | "rejected" | "expired" | "error", providerCode: string) {
+  const { error } = await db.from("notification_attempts").insert({
+    job_id: job.id,
+    user_id: job.user_id,
+    outcome,
+    provider_code: providerCode,
+  });
+  if (error) throw error;
+}
+
+async function retryOrFail(job: ReminderJob, attemptNumber: number, now: Date) {
+  const backoffMinutes = Math.min(2 ** attemptNumber, 60);
+  await db.from("notification_jobs").update({
+    status: attemptNumber >= 5 ? "failed" : "pending",
+    attempts: attemptNumber,
+    processing_started_at: null,
+    next_attempt_at: new Date(now.getTime() + backoffMinutes * 60_000).toISOString(),
+  }).eq("id", job.id).eq("status", "processing");
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return response({ error: "Method not allowed" }, 405);
-  if (!serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
+  if (!supabaseUrl || !serviceRoleKey || !workerSecret || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
     return response({ error: "Reminder delivery is not configured" }, 503);
   }
-  if (request.headers.get("authorization") !== `Bearer ${serviceRoleKey}`) {
+  if (request.headers.get("authorization") !== `Bearer ${workerSecret}`) {
     return response({ error: "Unauthorized" }, 401);
   }
 
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
   const now = new Date();
+  const staleBefore = new Date(now.getTime() - 30 * 60_000).toISOString();
+  await db.from("notification_jobs").update({
+    status: "pending",
+    processing_started_at: null,
+    next_attempt_at: now.toISOString(),
+  }).eq("status", "processing").lt("processing_started_at", staleBefore);
+
   const { data: jobs, error: jobsError } = await db
     .from("notification_jobs")
-    .select("id,user_id,occurrence_id,scheduled_for,attempts")
+    .select("id,user_id,occurrence_id,scheduled_for,next_attempt_at,attempts")
     .eq("status", "pending")
     .lte("scheduled_for", now.toISOString())
+    .lte("next_attempt_at", now.toISOString())
     .lt("attempts", 5)
     .order("scheduled_for", { ascending: true })
-    .limit(100);
+    .limit(25);
 
   if (jobsError) return response({ error: "Could not load reminder queue" }, 500);
 
@@ -91,13 +122,34 @@ Deno.serve(async (request: Request) => {
   let deferred = 0;
   let failed = 0;
   let cancelled = 0;
+  let skipped = 0;
 
   for (const job of (jobs ?? []) as ReminderJob[]) {
-    const { data: preferences } = await db
+    const attemptNumber = job.attempts + 1;
+    const { data: claim, error: claimError } = await db.from("notification_jobs")
+      .update({ status: "processing", processing_started_at: now.toISOString(), attempts: attemptNumber })
+      .eq("id", job.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (claimError || !claim) {
+      skipped += 1;
+      continue;
+    }
+
+    const { data: preferences, error: preferenceError } = await db
       .from("reminder_preferences")
       .select("enabled,quiet_hours_start,quiet_hours_end,timezone")
       .eq("user_id", job.user_id)
       .maybeSingle();
+
+    if (preferenceError) {
+      await recordAttempt(job, "error", "preference_lookup_failed");
+      await retryOrFail(job, attemptNumber, now);
+      failed += 1;
+      continue;
+    }
 
     const settings: ReminderPreference = preferences ?? {
       enabled: false,
@@ -107,14 +159,22 @@ Deno.serve(async (request: Request) => {
     };
 
     if (!settings.enabled) {
-      await db.from("notification_jobs").update({ status: "cancelled" }).eq("id", job.id);
+      await db.from("notification_jobs").update({
+        status: "cancelled",
+        processing_started_at: null,
+        attempts: attemptNumber,
+      }).eq("id", job.id).eq("status", "processing");
       cancelled += 1;
       continue;
     }
 
     if (isQuietNow(settings, now)) {
-      const nextCheck = new Date(now.getTime() + 15 * 60 * 1000);
-      await db.from("notification_jobs").update({ scheduled_for: nextCheck.toISOString() }).eq("id", job.id);
+      await db.from("notification_jobs").update({
+        status: "pending",
+        processing_started_at: null,
+        attempts: attemptNumber - 1,
+        next_attempt_at: new Date(now.getTime() + 15 * 60_000).toISOString(),
+      }).eq("id", job.id).eq("status", "processing");
       deferred += 1;
       continue;
     }
@@ -124,26 +184,47 @@ Deno.serve(async (request: Request) => {
       .select("id,endpoint,p256dh,auth_secret")
       .eq("user_id", job.user_id);
 
-    if (subscriptionError || !subscriptions?.length) {
-      const nextAttempts = job.attempts + 1;
-      await db.from("notification_attempts").insert({
-        job_id: job.id,
-        user_id: job.user_id,
-        outcome: "error",
-        provider_code: subscriptionError ? "subscription_lookup_failed" : "no_active_subscription",
-      });
-      await db.from("notification_jobs").update({
-        attempts: nextAttempts,
-        status: "failed",
-      }).eq("id", job.id);
+    if (subscriptionError) {
+      await recordAttempt(job, "error", "subscription_lookup_failed");
+      await retryOrFail(job, attemptNumber, now);
       failed += 1;
       continue;
     }
 
-    let accepted = false;
-    const attemptRows = [];
+    if (!subscriptions?.length) {
+      await recordAttempt(job, "rejected", "no_active_subscription");
+      await db.from("notification_jobs").update({
+        status: "cancelled",
+        processing_started_at: null,
+        attempts: attemptNumber,
+      }).eq("id", job.id).eq("status", "processing");
+      cancelled += 1;
+      continue;
+    }
 
+    const validSubscriptions = [];
     for (const subscription of subscriptions) {
+      if (isAllowedPushEndpoint(subscription.endpoint)) {
+        validSubscriptions.push(subscription);
+      } else {
+        await recordAttempt(job, "error", "invalid_push_endpoint");
+        await db.from("push_subscriptions").delete()
+          .eq("id", subscription.id).eq("user_id", job.user_id);
+      }
+    }
+
+    if (validSubscriptions.length === 0) {
+      await db.from("notification_jobs").update({
+        status: "cancelled",
+        processing_started_at: null,
+        attempts: attemptNumber,
+      }).eq("id", job.id).eq("status", "processing");
+      cancelled += 1;
+      continue;
+    }
+
+    let accepted = false;
+    for (const subscription of validSubscriptions) {
       try {
         await webpush.sendNotification({
           endpoint: subscription.endpoint,
@@ -151,52 +232,34 @@ Deno.serve(async (request: Request) => {
         }, JSON.stringify({
           title: "یادآوری Wanger MedTrack",
           body: "زمان یک رویداد ثبت‌شده در برنامه سلامت توست.",
-          url: "/",
+          url: Deno.env.get("APP_BASE_URL") ?? "/",
         }), { TTL: 300, urgency: "normal" });
 
         accepted = true;
-        attemptRows.push({
-          job_id: job.id,
-          user_id: job.user_id,
-          outcome: "accepted",
-          provider_code: "web_push_accepted",
-        });
+        await recordAttempt(job, "accepted", "web_push_accepted");
       } catch (error) {
         const statusCode = Number((error as { statusCode?: number }).statusCode ?? 0);
         const expired = statusCode === 404 || statusCode === 410;
-        attemptRows.push({
-          job_id: job.id,
-          user_id: job.user_id,
-          outcome: expired ? "expired" : "error",
-          provider_code: expired ? "subscription_expired" : `web_push_${statusCode || "error"}`,
-        });
+        await recordAttempt(job, expired ? "expired" : "error", expired ? "subscription_expired" : `web_push_${statusCode || "error"}`);
         if (expired) {
-          await db.from("push_subscriptions").delete().eq("id", subscription.id).eq("user_id", job.user_id);
+          await db.from("push_subscriptions").delete()
+            .eq("id", subscription.id).eq("user_id", job.user_id);
         }
       }
-    }
-
-    if (attemptRows.length) {
-      await db.from("notification_attempts").insert(attemptRows);
     }
 
     if (accepted) {
       await db.from("notification_jobs").update({
         status: "sent",
-        attempts: job.attempts + 1,
-      }).eq("id", job.id);
+        attempts: attemptNumber,
+        processing_started_at: null,
+      }).eq("id", job.id).eq("status", "processing");
       sent += 1;
     } else {
-      const nextAttempts = job.attempts + 1;
-      const backoffMinutes = Math.min(2 ** nextAttempts, 60);
-      await db.from("notification_jobs").update({
-        attempts: nextAttempts,
-        status: nextAttempts >= 5 ? "failed" : "pending",
-        scheduled_for: new Date(Date.now() + backoffMinutes * 60 * 1000).toISOString(),
-      }).eq("id", job.id);
+      await retryOrFail(job, attemptNumber, now);
       failed += 1;
     }
   }
 
-  return response({ processed: (jobs ?? []).length, sent, deferred, failed, cancelled });
+  return response({ processed: (jobs ?? []).length, sent, deferred, failed, cancelled, skipped });
 });
