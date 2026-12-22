@@ -34,7 +34,7 @@ begin
       attempts = 0,
       next_attempt_at = now(),
       processing_started_at = null
-    where public.notification_jobs.status in ('cancelled', 'failed');
+    where notification_jobs.status in ('cancelled', 'failed');
   end if;
   return new;
 end;
@@ -65,7 +65,7 @@ begin
       attempts = 0,
       next_attempt_at = now(),
       processing_started_at = null
-    where public.notification_jobs.status in ('cancelled', 'failed');
+    where notification_jobs.status in ('cancelled', 'failed');
   end if;
   return new;
 end;
@@ -124,7 +124,7 @@ begin
       attempts = 0,
       next_attempt_at = now(),
       processing_started_at = null
-    where public.notification_jobs.status in ('cancelled', 'failed');
+    where notification_jobs.status in ('cancelled', 'failed');
   else
     update public.notification_jobs
     set status = 'cancelled', processing_started_at = null
