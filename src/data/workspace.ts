@@ -173,27 +173,30 @@ export async function saveMedication(_userId: string, input: MedicationInput, me
 }
 
 export async function recordDoseEvent(
-  userId: string,
+  _userId: string,
   occurrenceId: string,
   status: DoseEventStatus,
   note = '',
   correctionOf?: string,
+  idempotencyKey = crypto.randomUUID(),
 ): Promise<DoseEvent> {
-  const { data, error } = await client().from('dose_events').insert({
-    user_id: userId,
-    occurrence_id: occurrenceId,
-    event_type: status,
-    note: note.trim() || null,
-    correction_of: correctionOf ?? null,
-  }).select('id, occurrence_id, event_type, reported_at, correction_of').single();
-
+  const { data, error } = await client().rpc('record_dose_event', {
+    p_occurrence_id: occurrenceId,
+    p_event_type: status,
+    p_idempotency_key: idempotencyKey,
+    p_note: note.trim() || null,
+    p_correction_of: correctionOf ?? null,
+  });
   if (error) throw error;
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('Dose event was not returned after recording.');
   return {
-    id: data.id,
-    occurrenceId: data.occurrence_id,
-    status: data.event_type as DoseEventStatus,
-    reportedAt: data.reported_at,
-    correctionOf: data.correction_of,
+    id: row.id,
+    occurrenceId: row.occurrence_id,
+    status: row.event_type as DoseEventStatus,
+    reportedAt: row.reported_at,
+    correctionOf: row.correction_of,
   };
 }
 
