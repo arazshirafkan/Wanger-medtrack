@@ -202,15 +202,15 @@ export default function App() {
       <section className="workspace">
         <header className="page-header">
           <div><span className="breadcrumb">Wanger MedTrack /</span><h1>{title}</h1></div>
-          <span className="preview-pill"><i /> پیش‌نمایش توسعه</span>
+          <span className="preview-pill"><i /> {configured ? 'حساب متصل' : 'پیش‌نمایش توسعه'}</span>
         </header>
 
         {dataError && <div className="data-error" role="alert">{dataError}</div>}
         {workspaceLoading && <div className="loading-note" role="status">در حال بارگذاری اطلاعات حساب…</div>}
-        <div className="preview-warning" role="status">
+        {!configured && <div className="preview-warning" role="status">
           <span className="warning-icon">!</span>
-          <p><strong>حالت پیش‌نمایش:</strong> در حالت پیش‌نمایش، داده‌ها فقط در حافظه صفحه می‌مانند. پس از ورود، داروها، قرارها و اندازه‌گیری‌ها در حساب امن ذخیره می‌شوند؛ ثبت سوابق مصرف تا تکمیل فاز بعدی همچنان پیش‌نمایش است.</p>
-        </div>
+          <p><strong>حالت پیش‌نمایش:</strong> داده‌ها فقط در حافظه همین صفحه می‌مانند و با بارگذاری مجدد پاک می‌شوند. اطلاعات واقعی سلامت را تا اتصال پایگاه داده وارد نکن.</p>
+        </div>}
 
         {section === 'overview' && (
           <>
