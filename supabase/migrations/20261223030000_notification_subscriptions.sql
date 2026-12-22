@@ -4,6 +4,9 @@ alter table public.user_preferences
 alter table public.reminder_preferences
   alter column enabled set default false;
 
+update public.user_preferences set reminder_enabled = false where reminder_enabled = true;
+update public.reminder_preferences set enabled = false where enabled = true;
+
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
