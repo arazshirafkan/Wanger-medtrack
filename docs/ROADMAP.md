@@ -38,8 +38,8 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 7 — Health Records
 - Conditions, measurements, appointments, private documents, authorized exports.
-- Status: conditions and private document upload/open/delete UI implemented; appointments and measurements persist.
-- Blocker: prescription UI, export/deletion workflow, and live Storage acceptance.
+- Status: conditions, prescription records, and private document upload/open/delete UI implemented; appointments and measurements persist.
+- Blocker: export/deletion and live Storage acceptance.
 
 ## Phase 8 — AI Foundation and Assistant
 - Provider abstraction, explicit consent, context minimization, safety filters, metadata audit, evaluation suite.
@@ -58,4 +58,4 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 11 — Production Readiness
 - Performance, accessibility, security review, backups/restore, privacy/legal review, operational runbooks.
-- Status: not complete. Live Supabase, OAuth, Pages deployment, notifications, AI provider, backups, export/deletion, and independent reviews remain launch blockers.
+- Status: user-owned JSON export, confirmed account deletion, and production runbook are implemented. Live Supabase, OAuth, Pages deployment, notifications, AI provider, backups/restore, live export/deletion verification, and independent reviews remain launch blockers.
