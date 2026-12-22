@@ -161,6 +161,7 @@ Deno.serve(async (request) => {
           title: "یادآور Wanger MedTrack",
           body: "برای بررسی برنامه ثبت‌شده‌ات، برنامه را باز کن.",
           url: appBaseUrl(),
+      tag: `medtrack-${job.occurrence_id ?? job.id}`,
           tag: `medtrack-${job.id}`,
         }));
         accepted++;
