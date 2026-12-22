@@ -1,3 +1,22 @@
+type PagedQuery = {
+  range(from: number, to: number): PromiseLike<{
+    data: unknown[] | null;
+    error: { message: string } | null;
+  }>;
+};
+
+async function fetchAllRows(query: PagedQuery): Promise<unknown[]> {
+  const rows: unknown[] = [];
+  const pageSize = 500;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
 import { supabase } from '../lib/supabase';
 
 function client() {
@@ -29,15 +48,17 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
   ];
 
   const results = await Promise.all(resources.map(async ([key, table, column]) => {
-    const { data, error } = await db.from(table).select('*').eq(column, userId);
-    if (error) throw new Error(`Export failed for ${key}: ${error.message}`);
-    return [key, data ?? []] as const;
+    try {
+      const data = await fetchAllRows(db.from(table).select('*').eq(column, userId));
+      return [key, data] as const;
+    } catch (error) {
+      throw new Error(`Export failed for ${key}: ${error instanceof Error ? error.message : 'unknown error'}`);
+    }
   }));
 
-  const { data: incomingGrants, error: grantsError } = await db.from('access_grants')
+  const incomingGrants = await fetchAllRows(db.from('access_grants')
     .select('*')
-    .eq('grantee_user_id', userId);
-  if (grantsError) throw grantsError;
+    .eq('grantee_user_id', userId));
 
   return {
     product: 'Wanger MedTrack',
@@ -46,6 +67,6 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
     userId,
     notice: 'This JSON contains database records and document metadata. Original file bytes are not included.',
     records: Object.fromEntries(results),
-    incomingAccessGrants: incomingGrants ?? [],
+    incomingAccessGrants: incomingGrants,
   };
 }
