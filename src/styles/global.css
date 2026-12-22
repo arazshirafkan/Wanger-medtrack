@@ -152,3 +152,10 @@ button{cursor:pointer}
 
 .medication-row-actions{display:flex;align-items:center;gap:4px;flex:0 0 auto}
 .medication-row-actions .text-button{padding:5px}
+
+.danger-zone{border:1px solid #f0d7d4;background:#fffafa;border-radius:12px;padding:16px;margin-top:18px}
+.danger-zone strong{color:#984b46}
+.danger-zone label{display:grid;gap:6px;max-width:380px;color:#8a625f;font-size:10px}
+.danger-zone input{border:1px solid #e8cbc8;border-radius:8px;padding:10px;background:white;color:#65413d}
+.danger-button{justify-self:start;border:0;border-radius:8px;background:#a84e48;color:white;padding:10px 14px;font-size:10px;font-weight:700}
+.danger-button:disabled{opacity:.45;cursor:not-allowed}
