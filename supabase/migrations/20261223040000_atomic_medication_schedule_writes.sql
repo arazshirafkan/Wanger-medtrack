@@ -24,8 +24,23 @@ begin
     raise exception 'Medication name must contain 1 to 200 characters';
   end if;
 
+  if length(coalesce(p_strength, '')) > 100 or length(coalesce(p_instructions, '')) > 1000 then
+    raise exception 'Medication strength or instructions exceed the allowed length';
+  end if;
+
   if jsonb_typeof(coalesce(p_schedule, '[]'::jsonb)) <> 'array' then
     raise exception 'Schedule must be a JSON array';
+  end if;
+  if jsonb_array_length(coalesce(p_schedule, '[]'::jsonb)) > 24 then
+    raise exception 'A daily schedule cannot contain more than 24 time rules';
+  end if;
+  if exists (
+    select 1
+    from jsonb_array_elements(coalesce(p_schedule, '[]'::jsonb)) as rule(value)
+    group by rule.value ->> 'local_time'
+    having count(*) > 1
+  ) then
+    raise exception 'A daily schedule cannot contain duplicate local times';
   end if;
 
   if p_timezone is null or not exists (
