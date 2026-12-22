@@ -17,6 +17,14 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - name: Export generated lockfile for repository bootstrap
+        run: npm install --package-lock-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Dependency vulnerability report
         run: |
           npm audit --json > npm-audit.json || true
