@@ -1,98 +1,68 @@
-import { useEffect, useState } from 'react';
-import { loadDoseReport, type DoseReport } from '../data/reports';
+import { getDoseStatus, type DoseEvent, type DoseOccurrence } from '../domain/dose';
 
-function csvCell(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`;
+interface MedicationSummary { id: string; name: string; }
+interface MeasurementSummary { id: string; kind: string; value: string; unit: string; measuredAt: string; }
+
+function downloadCsv(filename: string, rows: string[][]) {
+  const csv = ['\uFEFF' + rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\r\n')].join('');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
-function statusText(status: string): string {
-  return ({
-    taken: 'گزارش مصرف شد',
-    skipped: 'گزارش مصرف نشد',
-    uncertain: 'گزارش نامشخص',
-    not_recorded: 'بدون گزارش',
-  } as Record<string, string>)[status] ?? status;
-}
+export default function ReportsPanel({ medications, occurrences, events, measurements }: {
+  medications: MedicationSummary[];
+  occurrences: DoseOccurrence[];
+  events: DoseEvent[];
+  measurements: MeasurementSummary[];
+}) {
+  const statuses = occurrences.map((occurrence) => ({
+    occurrence,
+    status: getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)),
+  }));
+  const counts = {
+    taken: statuses.filter((item) => item.status === 'taken').length,
+    skipped: statuses.filter((item) => item.status === 'skipped').length,
+    uncertain: statuses.filter((item) => item.status === 'uncertain').length,
+    not_recorded: statuses.filter((item) => item.status === 'not_recorded').length,
+  };
+  const total = statuses.length || 1;
+  const labels = { taken: 'گزارش مصرف شد', skipped: 'گزارش مصرف نشد', uncertain: 'نامشخص', not_recorded: 'بدون گزارش' };
 
-export default function ReportsPanel({ userId }: { userId: string }) {
-  const [report, setReport] = useState<DoseReport | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    void loadDoseReport(userId, 30).then((value) => {
-      if (active) setReport(value);
-    }).catch((reason: unknown) => {
-      if (active) setError(reason instanceof Error ? reason.message : 'گزارش بارگذاری نشد.');
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
-    return () => { active = false; };
-  }, [userId]);
-
-  function exportCsv() {
-    if (!report) return;
-    const rows = [
-      ['زمان برنامه‌ریزی‌شده', 'منطقه زمانی', 'دارو', 'وضعیت گزارش‌شده', 'زمان گزارش'],
-      ...report.rows.map((row) => [
-        row.scheduledFor,
-        row.timezone,
-        row.medicationName,
-        statusText(row.status),
-        row.reportedAt ?? '',
+  function exportDoseCsv() {
+    downloadCsv('wanger-medtrack-dose-events.csv', [
+      ['occurrence_id', 'medication', 'scheduled_for', 'timezone', 'reported_status', 'reported_at'],
+      ...statuses.map(({ occurrence, status }) => [
+        occurrence.id,
+        medications.find((medication) => medication.id === occurrence.medicationId)?.name ?? '',
+        occurrence.scheduledFor,
+        occurrence.timezone,
+        status,
+        [...events].filter((event) => event.occurrenceId === occurrence.id).sort((a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt))[0]?.reportedAt ?? '',
       ]),
-    ];
-    const csv = '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `wanger-medtrack-dose-report-${new Date().toISOString().slice(0, 10)}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    ]);
   }
 
-  if (loading) return <p className="loading-note" role="status">در حال آماده‌سازی گزارش…</p>;
-  if (error) return <p className="data-error" role="alert">{error}</p>;
-  if (!report) return null;
+  function exportMeasurementCsv() {
+    downloadCsv('wanger-medtrack-measurements.csv', [
+      ['measurement', 'value', 'unit', 'measured_at'],
+      ...measurements.map((item) => [item.kind, item.value, item.unit, item.measuredAt]),
+    ]);
+  }
 
-  const percent = report.total ? Math.round((report.taken / report.total) * 100) : 0;
-  const counts = [
-    { label: 'گزارش مصرف شد', value: report.taken, className: 'report-taken' },
-    { label: 'گزارش مصرف نشد', value: report.skipped, className: 'report-skipped' },
-    { label: 'نامشخص', value: report.uncertain, className: 'report-uncertain' },
-    { label: 'بدون گزارش', value: report.notRecorded, className: 'report-unrecorded' },
-  ];
-
-  return (
-    <div className="reports-stack">
-      <section className="panel full-panel report-summary">
-        <div className="panel-heading">
-          <div><span className="eyebrow">۳۰ روز اخیر</span><h3>گزارش رویدادهای برنامه دارویی</h3></div>
-          <div className="report-actions"><button className="secondary-button" onClick={exportCsv}>خروجی CSV</button><button className="secondary-button" onClick={() => window.print()}>چاپ / PDF</button></div>
-        </div>
-        <p className="muted">این آمار فقط وضعیت‌هایی را نشان می‌دهد که کاربر گزارش کرده است. گزارش «مصرف شد» اثبات مصرف واقعی یا شاخص پزشکی نیست.</p>
-        <div className="report-stats">
-          <article><span>نوبت‌های برنامه‌ریزی‌شده</span><strong>{report.total.toLocaleString('fa-IR')}</strong></article>
-          <article><span>دارای گزارش کاربر</span><strong>{report.reported.toLocaleString('fa-IR')}</strong></article>
-          <article><span>گزارش‌شده به‌عنوان مصرف</span><strong>{percent.toLocaleString('fa-IR')}٪</strong></article>
-        </div>
-        <div className="report-bars">
-          {counts.map((item) => <div className="report-bar-row" key={item.className}>
-            <div><span>{item.label}</span><strong>{item.value.toLocaleString('fa-IR')}</strong></div>
-            <div className="report-track"><i className={item.className} style={{ width: `${report.total ? (item.value / report.total) * 100 : 0}%` }} /></div>
-          </div>)}
-        </div>
-      </section>
-      <section className="panel full-panel">
-        <div className="panel-heading"><div><span className="eyebrow">جزئیات</span><h3>نوبت‌های ثبت‌شده در بازه</h3></div></div>
-        {report.rows.length === 0 ? <div className="empty-state"><strong>داده‌ای برای این بازه وجود ندارد</strong><p>گزارش فقط نوبت‌هایی را نمایش می‌دهد که قبلاً در سیستم برنامه‌ریزی شده‌اند.</p></div> : report.rows.map((row) => (
-          <div className="list-row" key={row.occurrenceId}>
-            <span className="list-icon">▥</span>
-            <div><strong>{row.medicationName}</strong><small>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: row.timezone }).format(new Date(row.scheduledFor))} · {statusText(row.status)}</small></div>
-          </div>
-        ))}
-      </section>
+  return <section className="panel full-panel">
+    <span className="eyebrow">خلاصه توصیفی ۱۴ روز گذشته و آینده</span>
+    <h3>گزارش‌ها و روندها</h3>
+    <p className="muted">این آمار فقط رویدادهای ثبت‌شده و برنامه‌های زمانی را توصیف می‌کند؛ شاخص تشخیصی یا ارزیابی کیفیت درمان نیست.</p>
+    <div className="report-stats">
+      {Object.entries(counts).map(([key, value]) => <div className="report-stat" key={key}><span>{labels[key as keyof typeof labels]}</span><strong>{value.toLocaleString('fa-IR')}</strong><div className="report-track"><i style={{ width: `${value / total * 100}%` }} /></div></div>)}
     </div>
-  );
+    <div className="settings-group"><strong>رویدادهای برنامه دارویی</strong><p>«گزارش مصرف شد» به معنی گزارش کاربر است و به‌تنهایی مصرف واقعی را اثبات نمی‌کند.</p><button className="secondary-button" disabled={occurrences.length === 0} onClick={exportDoseCsv}>خروجی CSV سوابق برنامه</button></div>
+    <div className="settings-group"><strong>اندازه‌گیری‌ها</strong><p>{measurements.length.toLocaleString('fa-IR')} رکورد ثبت شده است. تفسیر پزشکی یا پیش‌بینی از این داده‌ها انجام نمی‌شود.</p><button className="secondary-button" disabled={measurements.length === 0} onClick={exportMeasurementCsv}>خروجی CSV اندازه‌گیری‌ها</button></div>
+  </section>;
 }

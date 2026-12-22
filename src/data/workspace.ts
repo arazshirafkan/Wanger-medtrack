@@ -38,40 +38,22 @@ export interface MeasurementRecord extends MeasurementInput {
   measuredAt: string;
 }
 
-export interface WorkspaceDoseOccurrence extends DoseOccurrence {
-  medicationName: string;
-}
-
 function client() {
   if (!supabase) throw new Error('Supabase is not configured.');
   return supabase;
 }
 
-function localDateValue(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 export async function loadWorkspace(userId: string) {
   const db = client();
-  const now = new Date();
-  const generationStart = new Date(now);
-  generationStart.setDate(generationStart.getDate() - 1);
-  const end = new Date(now);
-  end.setDate(end.getDate() + 14);
-
   const profile = await db.from('profiles').upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
   if (profile.error) throw profile.error;
 
-  const generation = await db.rpc('generate_dose_occurrences', {
-    p_start_date: localDateValue(generationStart),
-    p_end_date: localDateValue(end),
-  });
-  if (generation.error) throw generation.error;
+  const generated = await db.rpc('ensure_dose_occurrences', { p_days: 14 });
+  if (generated.error) throw generated.error;
 
-  const [medications, appointments, measurements, schedules, occurrences] = await Promise.all([
+  const now = new Date();
+  const end = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const [medications, appointments, measurements, occurrences, schedules] = await Promise.all([
     db.from('medications')
       .select('id, display_name, strength, instructions')
       .eq('user_id', userId)
@@ -85,50 +67,44 @@ export async function loadWorkspace(userId: string) {
       .select('id, measurement_type, value, unit, measured_at')
       .eq('user_id', userId)
       .order('measured_at', { ascending: false }),
-    db.from('medication_schedule_versions')
-      .select('medication_id, schedule')
-      .eq('user_id', userId)
-      .is('effective_until', null),
     db.from('dose_occurrences')
       .select('id, medication_id, scheduled_for, timezone')
       .eq('user_id', userId)
-      .gte('scheduled_for', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString())
-      .lte('scheduled_for', new Date(end.getTime() + 24 * 60 * 60 * 1000).toISOString())
+       .gte('scheduled_for', new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000).toISOString())
+      .lte('scheduled_for', end.toISOString())
       .order('scheduled_for', { ascending: true }),
+    db.from('medication_schedule_versions')
+      .select('medication_id, schedule')
+      .eq('user_id', userId)
+      .is('effective_until', null)
+      .order('effective_from', { ascending: false }),
   ]);
 
   if (medications.error) throw medications.error;
   if (appointments.error) throw appointments.error;
   if (measurements.error) throw measurements.error;
-  if (schedules.error) throw schedules.error;
   if (occurrences.error) throw occurrences.error;
+  if (schedules.error) throw schedules.error;
 
-  const medicationNames = new Map((medications.data ?? []).map((row) => [row.id, row.display_name]));
-  const scheduleByMedication = new Map((schedules.data ?? []).map((row) => [
-    row.medication_id,
-    Array.isArray(row.schedule)
-      ? row.schedule.map((rule: { local_time?: string }) => rule.local_time).filter(Boolean).join(', ')
-      : '',
-  ]));
+  const scheduleByMedication = new Map<string, string>();
+  for (const row of schedules.data ?? []) {
+    if (scheduleByMedication.has(row.medication_id)) continue;
+    const times = Array.isArray(row.schedule)
+      ? row.schedule.map((rule: { local_time?: string }) => rule.local_time).filter((time): time is string => typeof time === 'string')
+      : [];
+    scheduleByMedication.set(row.medication_id, times.join(', '));
+  }
 
-  const doseOccurrences: WorkspaceDoseOccurrence[] = (occurrences.data ?? []).map((row) => ({
-    id: row.id,
-    medicationId: row.medication_id,
-    scheduledFor: row.scheduled_for,
-    timezone: row.timezone,
-    medicationName: medicationNames.get(row.medication_id) ?? 'دارو',
-  }));
-
-  const occurrenceIds = doseOccurrences.map((occurrence) => occurrence.id);
-  let doseEvents: DoseEvent[] = [];
+  const occurrenceIds = (occurrences.data ?? []).map((row) => row.id);
+  let events: DoseEvent[] = [];
   if (occurrenceIds.length > 0) {
-    const { data, error } = await db.from('dose_events')
+    const result = await db.from('dose_events')
       .select('id, occurrence_id, event_type, reported_at, correction_of')
       .eq('user_id', userId)
       .in('occurrence_id', occurrenceIds)
       .order('reported_at', { ascending: true });
-    if (error) throw error;
-    doseEvents = (data ?? []).map((row) => ({
+    if (result.error) throw result.error;
+    events = (result.data ?? []).map((row) => ({
       id: row.id,
       occurrenceId: row.occurrence_id,
       status: row.event_type as DoseEventStatus,
@@ -158,88 +134,70 @@ export async function loadWorkspace(userId: string) {
       unit: row.unit,
       measuredAt: row.measured_at,
     })),
-    doseOccurrences,
-    doseEvents,
+    occurrences: (occurrences.data ?? []).map((row) => ({
+      id: row.id,
+      medicationId: row.medication_id,
+      scheduledFor: row.scheduled_for,
+      timezone: row.timezone,
+    } satisfies DoseOccurrence)),
+    events,
   };
 }
 
-export async function saveMedication(userId: string, input: MedicationInput): Promise<MedicationRecord> {
+export async function saveMedication(_userId: string, input: MedicationInput, medicationId?: string): Promise<MedicationRecord> {
   const scheduleTimes = parseDailyTimes(input.schedule);
-  const db = client();
-  const { data, error } = await db.from('medications').insert({
-    user_id: userId,
-    display_name: input.name.trim(),
-    strength: input.strength.trim() || null,
-    instructions: input.instructions.trim() || null,
-    status: 'active',
-  }).select('id, display_name, strength, instructions').single();
-
+  const { data, error } = await client().rpc('save_medication_with_schedule', {
+    p_medication_id: medicationId ?? null,
+    p_display_name: input.name.trim(),
+    p_strength: input.strength.trim() || null,
+    p_instructions: input.instructions.trim() || null,
+    p_schedule: toDailyScheduleRules(scheduleTimes),
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
   if (error) throw error;
 
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('Medication was not returned after saving.');
   if (scheduleTimes.length > 0) {
-    const { error: scheduleError } = await db.rpc('revise_medication_schedule', {
-      p_medication_id: data.id,
-      p_schedule: toDailyScheduleRules(scheduleTimes),
-      p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    });
-    if (scheduleError) {
-      await db.from('medications').update({ status: 'archived', archived_at: new Date().toISOString() }).eq('id', data.id).eq('user_id', userId);
-      throw scheduleError;
-    }
+    const generated = await client().rpc('ensure_dose_occurrences', { p_days: 14 });
+    if (generated.error) throw generated.error;
   }
 
   return {
-    id: data.id,
-    name: data.display_name,
-    strength: data.strength ?? '',
-    instructions: data.instructions ?? '',
-    schedule: input.schedule,
+    id: row.id,
+    name: row.display_name,
+    strength: row.strength ?? '',
+    instructions: row.instructions ?? '',
+    schedule: scheduleTimes.join(', '),
   };
 }
 
-export async function updateMedication(
-  userId: string,
-  medicationId: string,
-  input: Omit<MedicationInput, 'schedule'>,
-): Promise<void> {
-  const { error } = await client().from('medications').update({
-    display_name: input.name.trim(),
-    strength: input.strength.trim() || null,
-    instructions: input.instructions.trim() || null,
-  }).eq('id', medicationId).eq('user_id', userId).eq('status', 'active');
-
-  if (error) throw error;
-}
-
-export async function reviseMedicationSchedule(
-  medicationId: string,
-  schedule: string,
-): Promise<void> {
-  const times = parseDailyTimes(schedule);
-  const { error } = await client().rpc('revise_medication_schedule', {
-    p_medication_id: medicationId,
-    p_schedule: toDailyScheduleRules(times),
-    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-  });
-
-  if (error) throw error;
-}
-
-export async function saveDoseEvent(
+export async function recordDoseEvent(
+  _userId: string,
   occurrenceId: string,
   status: DoseEventStatus,
-  idempotencyKey: string,
-): Promise<string> {
+  note = '',
+  correctionOf?: string,
+  idempotencyKey: string = crypto.randomUUID(),
+): Promise<DoseEvent> {
   const { data, error } = await client().rpc('record_dose_event', {
     p_occurrence_id: occurrenceId,
     p_event_type: status,
     p_idempotency_key: idempotencyKey,
-    p_note: null,
-    p_correction_of: null,
+    p_note: note.trim() || null,
+    p_correction_of: correctionOf ?? null,
   });
-
   if (error) throw error;
-  return data as string;
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('Dose event was not returned after recording.');
+  return {
+    id: row.event_id,
+    occurrenceId: row.occurrence_id,
+    status: row.event_type as DoseEventStatus,
+    reportedAt: row.reported_at,
+    correctionOf: row.correction_of,
+  };
 }
 
 export async function saveAppointment(userId: string, input: AppointmentInput): Promise<AppointmentRecord> {
@@ -271,11 +229,21 @@ export async function saveMeasurement(userId: string, input: MeasurementInput): 
   return { id: data.id, kind: data.measurement_type, value: String(data.value), unit: data.unit, measuredAt: data.measured_at };
 }
 
-export async function archiveMedication(userId: string, medicationId: string): Promise<void> {
-  const { error } = await client().from('medications').update({
-    status: 'archived',
-    archived_at: new Date().toISOString(),
-  }).eq('id', medicationId).eq('user_id', userId);
+export async function archiveMedication(_userId: string, medicationId: string): Promise<void> {
+  const { error } = await client().rpc('archive_medication', {
+    p_medication_id: medicationId,
+  });
+  if (error) throw error;
+}
 
+export async function deleteAppointment(userId: string, appointmentId: string): Promise<void> {
+  const { error } = await client().from('appointments')
+    .delete().eq('id', appointmentId).eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function deleteMeasurement(userId: string, measurementId: string): Promise<void> {
+  const { error } = await client().from('health_measurements')
+    .delete().eq('id', measurementId).eq('user_id', userId);
   if (error) throw error;
 }
