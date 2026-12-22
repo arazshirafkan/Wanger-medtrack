@@ -4,51 +4,58 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 0 — Product and Architecture Definition
 - Product requirements, system architecture, database design, security model, AI architecture, roadmap, acceptance criteria.
-- Exit: documents reviewed for consistency; major risks and non-goals explicit.
+- Status: documentation created. Final legal/privacy review remains part of production readiness.
 
 ## Phase 1 — Engineering Foundation
 - React/TypeScript/Vite workspace, lint/typecheck/test/build scripts, CI, environment strategy, GitHub Pages deployment, contribution guide.
-- Exit: clean install, all checks pass, preview deployment works, no secrets committed.
+- Status: implemented. Clean install, dependency audit, lint, typecheck, unit tests, and production build pass in CI.
+- Blocker: GitHub Pages settings and successful public deployment remain unverified.
 
 ## Phase 2 — Identity and Security Foundation
 - Supabase integration, Google OAuth, profiles, RLS baseline, session handling, privacy settings.
-- Exit: automated cross-user isolation tests pass; no privileged keys in client bundle.
+- Status: client integration and SQL RLS model implemented; synthetic cross-tenant PostgreSQL tests pass.
+- Blocker: dedicated MedTrack Supabase project, live migration, Google OAuth provider setup, and real-user isolation acceptance remain pending.
 
 ## Phase 3 — Design System and App Shell
-- Hybrid visual system, accessible components, responsive navigation, localization framework, empty/loading/error states.
-- Implementation: Persian RTL shell, responsive desktop/mobile navigation, keyboard focus visibility, reduced-motion support, responsive panels and forms.
-- Exit: WCAG-oriented automated accessibility checks and browser responsive smoke tests pass.
+- Persian RTL shell, hybrid visual system, accessible components, responsive navigation, loading/error/empty states, reduced-motion support.
+- Status: implemented with rendering tests and responsive CSS.
+- Blocker: full browser/device matrix, screen-reader review, and automated WCAG audit.
 
 ## Phase 4 — Medication Core
-- Medication records, prescribed instructions, schedule versioning, validation, archive.
-- Implementation: create/update/archive medication, validated daily local-time rules, timezone capture, immutable version history and atomic schedule replacement RPC.
-- Exit: schedule edits preserve history; ownership and validation tests pass against a live Supabase project.
+- Medication create/update/archive, prescribed instructions, daily schedule validation, timezone capture, immutable version history.
+- Status: implemented with atomic schedule revision RPC and PostgreSQL migration tests.
+- Blocker: live Supabase acceptance.
 
 ## Phase 5 — Dose Tracking
-- Occurrence generation, taken/skipped/uncertain/not-recorded states, event ledger, idempotency.
-- Implementation: server-side date-range occurrence generation, timezone-aware local-time conversion, user-reported event RPC, idempotency keys, correction ownership checks and append-only history.
-- Exit: PostgreSQL migration and cross-tenant integration tests pass in CI; DST boundary tests and live Supabase validation remain required.
+- Bounded occurrence generation, taken/skipped/uncertain/not-recorded states, append-only event ledger, corrections, idempotency.
+- Status: implemented with PostgreSQL tests for ownership, corrections, idempotency, and timezone behavior.
+- Safety: no inferred ingestion or dose advice.
 
 ## Phase 6 — Notification Engine
-- User preferences, Web Push subscription lifecycle, server-side scheduling, delivery attempts, time-zone and DST handling.
-- Exit: tests cover DST, retries, expired subscriptions, duplicates, and truthful delivery status.
+- Opt-in Web Push subscriptions, reminder queue, delivery attempts, retries, expired endpoint cleanup, quiet hours.
+- Status: client UI, schema, queue trigger, and server Edge Function implemented.
+- Blocker: VAPID keys, Edge Function secrets/deployment, and recurring scheduler are not configured.
 
 ## Phase 7 — Health Records
 - Conditions, measurements, appointments, private documents, authorized exports.
-- Exit: private storage and authorization tests pass.
+- Status: conditions and private document upload/open/delete UI implemented; appointments and measurements persist.
+- Blocker: prescription UI, export/deletion workflow, and live Storage acceptance.
 
 ## Phase 8 — AI Foundation and Assistant
-- Provider-neutral gateway, consent, context minimization, retrieval, safety filters, evaluation suite.
-- Exit: prohibited medical tasks are blocked; privacy and prompt-injection evaluations pass.
+- Provider abstraction, explicit consent, context minimization, safety filters, metadata audit, evaluation suite.
+- Status: consent-gated OpenAI Responses adapter and bounded assistant UI implemented; safety/domain tests pass.
+- Blocker: provider secrets/model, live Edge Function deployment, and clinical/privacy/legal review.
 
 ## Phase 9 — Analytics and Reports
-- Descriptive adherence analytics, charts, PDF/CSV export.
-- Exit: metrics are defined and reconcile with source events.
+- Descriptive reports, charts, CSV export, print/PDF.
+- Status: 30-day descriptive dose report and CSV/print export implemented.
+- Safety: reports are based on user-reported events, not proof of ingestion.
 
 ## Phase 10 — Sharing and Care
-- Explicit scoped access grants, caregiver view, revocation, access audit.
-- Exit: authorization matrix and revocation tests pass.
+- Explicit scoped access grants, caregiver view, expiry, revocation, access audit.
+- Status: read-only scope grants, expiry, RLS checks, revocation, and synthetic tests implemented.
+- Limitation: recipient must already have an account; invitation/acceptance is not implemented.
 
 ## Phase 11 — Production Readiness
 - Performance, accessibility, security review, backups/restore, privacy/legal review, operational runbooks.
-- Exit: all launch blockers closed and release checklist approved.
+- Status: not complete. Live Supabase, OAuth, Pages deployment, notifications, AI provider, backups, export/deletion, and independent reviews remain launch blockers.
