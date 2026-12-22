@@ -19,6 +19,7 @@ The function requires JWT verification and exact `APP_ORIGIN` matching. The serv
 
 ## Important limits
 - Deletion is irreversible from the application.
+- Caregiver access is revoked for new database/storage requests immediately; already-issued 60-second signed document URLs remain valid until expiry.
 - A failed storage cleanup stops account deletion and returns an error rather than deleting the account while knowingly leaving files behind.
 - The function currently handles the MedTrack private documents bucket. Add cleanup logic if future features create more user-owned buckets.
 - The JSON export contains database records and document metadata, not original file contents.
