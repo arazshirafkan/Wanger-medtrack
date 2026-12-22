@@ -63,6 +63,7 @@ export default function App() {
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState('');
   const [showMedicationForm, setShowMedicationForm] = useState(false);
+  const [editingMedicationId, setEditingMedicationId] = useState<string | null>(null);
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
   const [showMeasurementForm, setShowMeasurementForm] = useState(false);
   const [medicationDraft, setMedicationDraft] = useState({ name: '', strength: '', instructions: '', schedule: '' });
@@ -119,14 +120,22 @@ export default function App() {
     setDataError('');
     try {
       const record = configured && user
-        ? await saveMedication(user.id, medicationDraft)
-        : { ...medicationDraft, id: createId() };
-      setMedications((current) => [...current, record]);
+        ? await saveMedication(user.id, medicationDraft, editingMedicationId ?? undefined)
+        : { ...medicationDraft, id: editingMedicationId ?? createId() };
+      setMedications((current) => editingMedicationId
+        ? current.map((item) => item.id === record.id ? record : item)
+        : [...current, record]);
+      if (configured && user) {
+        const workspace = await loadWorkspace(user.id);
+        setOccurrences(workspace.occurrences);
+        setEvents(workspace.events);
+      }
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'ثبت دارو انجام نشد.');
       return;
     }
     setMedicationDraft({ name: '', strength: '', instructions: '', schedule: '' });
+    setEditingMedicationId(null);
     setShowMedicationForm(false);
   }
 
@@ -144,6 +153,18 @@ export default function App() {
       catch (error) { setDataError(error instanceof Error ? error.message : 'حذف اندازه‌گیری انجام نشد.'); return; }
     }
     setMeasurements((current) => current.filter((item) => item.id !== measurementId));
+  }
+
+  function editMedicationEntry(medication: Medication) {
+    setEditingMedicationId(medication.id);
+    setMedicationDraft({
+      name: medication.name,
+      strength: medication.strength,
+      instructions: medication.instructions,
+      schedule: medication.schedule,
+    });
+    setShowMedicationForm(true);
+    setSection('medications');
   }
 
   async function archiveMedicationEntry(medicationId: string) {
@@ -264,7 +285,7 @@ export default function App() {
             </div>
             <div className="content-grid">
               <section className="panel"><div className="panel-heading"><div><span className="eyebrow">پیگیری روزانه</span><h3>داروهای من</h3></div><button className="text-button" onClick={() => setSection('medications')}>مشاهده همه</button></div>
-                {medications.length === 0 ? <EmptyState title="هنوز دارویی ثبت نشده" text="بعد از اتصال امن حساب، می‌توانی فهرست داروهایت را مدیریت کنی." action="افزودن دارو" onAction={() => { setSection('medications'); setShowMedicationForm(true); }} /> : medications.slice(0, 4).map((med) => <MedicationRow key={med.id} medication={med} occurrences={occurrences.filter((o) => o.medicationId === med.id)} events={events.filter((e) => occurrences.some((o) => o.medicationId === med.id && o.id === e.occurrenceId))} onRecord={recordDose} onArchive={archiveMedicationEntry} />)}
+                {medications.length === 0 ? <EmptyState title="هنوز دارویی ثبت نشده" text="بعد از اتصال امن حساب، می‌توانی فهرست داروهایت را مدیریت کنی." action="افزودن دارو" onAction={() => { setSection('medications'); setShowMedicationForm(true); }} /> : medications.slice(0, 4).map((med) => <MedicationRow key={med.id} medication={med} occurrences={occurrences.filter((o) => o.medicationId === med.id)} events={events.filter((e) => occurrences.some((o) => o.medicationId === med.id && o.id === e.occurrenceId))} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={editMedicationEntry} />)}
               </section>
               <section className="panel"><div className="panel-heading"><div><span className="eyebrow">برنامه‌ریزی</span><h3>قرارهای پیش رو</h3></div><button className="text-button" onClick={() => setSection('appointments')}>مشاهده همه</button></div>
                 {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="قرارهای پزشکی و زمان مراجعه را یکجا نگه دار." action="ثبت قرار" onAction={() => { setSection('appointments'); setShowAppointmentForm(true); }} /> : appointments.slice(0, 3).map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'} · {formatDate(item.startsAt)}</small></div></div>)}
@@ -273,8 +294,8 @@ export default function App() {
           </>
         )}
 
-        {section === 'medications' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">فهرست درمان</span><h3>داروها</h3><p className="muted">اطلاعات دارو را مطابق دستور پزشک یا برچسب دارو ثبت کن.</p></div><button className="primary-button" onClick={() => setShowMedicationForm(true)}>＋ افزودن دارو</button></div>
-          {showMedicationForm && <form className="entry-form" onSubmit={addMedication}><label>نام دارو<input required value={medicationDraft.name} onChange={(e) => setMedicationDraft({ ...medicationDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationDraft.strength} onChange={(e) => setMedicationDraft({ ...medicationDraft, strength: e.target.value })} placeholder="مثلاً ۵۰ میلی‌گرم" /></label><label>دستور ثبت‌شده<input value={medicationDraft.instructions} onChange={(e) => setMedicationDraft({ ...medicationDraft, instructions: e.target.value })} placeholder="عین دستور پزشک" /></label><label>ساعت‌های برنامه روزانه<input value={medicationDraft.schedule} onChange={(e) => setMedicationDraft({ ...medicationDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ساعت‌ها را با قالب ۲۴ ساعته و با ویرگول جدا کن. این نسخه هنوز اعلان ارسال نمی‌کند.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMedicationForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
+        {section === 'medications' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">فهرست درمان</span><h3>داروها</h3><p className="muted">اطلاعات دارو را مطابق دستور پزشک یا برچسب دارو ثبت کن.</p></div><button className="primary-button" onClick={() => { setEditingMedicationId(null); setMedicationDraft({ name: '', strength: '', instructions: '', schedule: '' }); setShowMedicationForm(true); }}>＋ افزودن دارو</button></div>
+          {showMedicationForm && <form className="entry-form" onSubmit={addMedication}><label>نام دارو<input required value={medicationDraft.name} onChange={(e) => setMedicationDraft({ ...medicationDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationDraft.strength} onChange={(e) => setMedicationDraft({ ...medicationDraft, strength: e.target.value })} placeholder="مثلاً ۵۰ میلی‌گرم" /></label><label>دستور ثبت‌شده<input value={medicationDraft.instructions} onChange={(e) => setMedicationDraft({ ...medicationDraft, instructions: e.target.value })} placeholder="عین دستور پزشک" /></label><label>ساعت‌های برنامه روزانه<input value={medicationDraft.schedule} onChange={(e) => setMedicationDraft({ ...medicationDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ساعت‌ها را با قالب ۲۴ ساعته و با ویرگول جدا کن. این نسخه هنوز اعلان ارسال نمی‌کند.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setShowMedicationForm(false); setEditingMedicationId(null); }}>انصراف</button><button className="primary-button">{editingMedicationId ? 'ذخیره تغییرات' : 'ثبت دارو'}</button></div></form>}
           {medications.length === 0 ? <EmptyState title="فهرست داروها خالی است" text="در نسخه نهایی، داروها و نسخه‌های زمانی با تاریخچه تغییرات ذخیره خواهند شد." /> : medications.map((med) => <MedicationRow key={med.id} medication={med} occurrences={occurrences.filter((o) => o.medicationId === med.id)} events={events.filter((e) => occurrences.some((o) => o.medicationId === med.id && o.id === e.occurrenceId))} onRecord={recordDose} onArchive={archiveMedicationEntry} />)}
         </section>}
 
@@ -310,7 +331,7 @@ function EmptyState({ title, text, action, onAction }: { title: string; text: st
   return <div className="empty-state"><span className="empty-mark">＋</span><strong>{title}</strong><p>{text}</p>{action && onAction && <button className="text-button" onClick={onAction}>{action}</button>}</div>;
 }
 
-function MedicationRow({ medication, occurrences, events, onRecord, onArchive }: { medication: Medication; occurrences: DoseOccurrence[]; events: DoseEvent[]; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void }) {
+function MedicationRow({ medication, occurrences, events, onRecord, onArchive, onEdit }: { medication: Medication; occurrences: DoseOccurrence[]; events: DoseEvent[]; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void; onEdit: (medication: Medication) => void }) {
   const nextOccurrences = occurrences.slice(0, 2);
   return <div className="medication-row"><div className="med-icon">＋</div><div className="med-info"><strong>{medication.name}</strong><small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور ثبت‌شده‌ای وارد نشده'}</small>
     {nextOccurrences.length === 0 ? <span className="dose-state">برای این دارو نوبت زمان‌بندی‌شده‌ای ثبت نشده است.</span> : nextOccurrences.map((occurrence) => {
@@ -320,7 +341,7 @@ function MedicationRow({ medication, occurrences, events, onRecord, onArchive }:
         <div className="dose-actions"><button onClick={() => onRecord(occurrence.id, 'taken')} aria-label={`گزارش مصرف برای ${medication.name}`}>مصرف شد</button><button onClick={() => onRecord(occurrence.id, 'skipped')} aria-label={`گزارش عدم مصرف برای ${medication.name}`}>مصرف نشد</button><button onClick={() => onRecord(occurrence.id, 'uncertain')} aria-label={`گزارش وضعیت نامشخص برای ${medication.name}`}>نامشخص</button></div>
       </div>;
     })}
-  </div><button className="text-button" onClick={() => onArchive(medication.id)} aria-label={`بایگانی ${medication.name}`}>بایگانی</button></div>;
+  </div><div className="medication-row-actions"><button className="text-button" onClick={() => onEdit(medication)}>ویرایش</button><button className="text-button danger-text" onClick={() => onArchive(medication.id)} aria-label={`بایگانی ${medication.name}`}>بایگانی</button></div></div>;
 }
 
 function statusLabel(status: DoseStatus) {
