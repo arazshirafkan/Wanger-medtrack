@@ -27,11 +27,15 @@ Deno.serve(async (request) => {
   if (authError || !authData.user) return jsonError("Invalid session", 401);
   const userId = authData.user.id;
 
-  let body: { task?: string; prompt?: string; context?: string };
-  try { body = await request.json(); } catch { return jsonError("Invalid JSON body", 400); }
-  const task = body.task ?? "";
-  const prompt = (body.prompt ?? "").trim();
-  const context = (body.context ?? "").trim();
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return jsonError("Invalid JSON body", 400);
+    body = parsed as Record<string, unknown>;
+  } catch { return jsonError("Invalid JSON body", 400); }
+  const task = typeof body.task === "string" ? body.task : "";
+  const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  const context = typeof body.context === "string" ? body.context.trim() : "";
   if (!allowedTasks.has(task)) return jsonError("This assistant task is not allowed.", 400);
   if (!prompt || prompt.length > 3000 || context.length > 8000) return jsonError("Prompt or context is empty or too long.", 400);
   const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
