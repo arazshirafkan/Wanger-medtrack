@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
+import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseOccurrence, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
-import { archiveMedication, loadWorkspace, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
+import { archiveMedication, loadWorkspace, recordDoseEvent, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
 
@@ -53,6 +53,7 @@ export default function App() {
   const [section, setSection] = useState<Section>('overview');
   const [medications, setMedications] = useState<Medication[]>([]);
   const [events, setEvents] = useState<DoseEvent[]>([]);
+  const [occurrences, setOccurrences] = useState<DoseOccurrence[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
@@ -74,6 +75,8 @@ export default function App() {
       setMedications(workspace.medications);
       setAppointments(workspace.appointments);
       setMeasurements(workspace.measurements);
+      setOccurrences(workspace.occurrences);
+      setEvents(workspace.events);
     }).catch((error: unknown) => {
       if (active) setDataError(error instanceof Error ? error.message : 'بارگذاری اطلاعات با خطا روبه‌رو شد.');
     }).finally(() => {
@@ -115,13 +118,16 @@ export default function App() {
     }
   }
 
-  function recordDose(medicationId: string, status: DoseEventStatus) {
-    setEvents((current) => [...current, {
-      id: createId(),
-      occurrenceId: medicationId,
-      status,
-      reportedAt: new Date().toISOString(),
-    }]);
+  async function recordDose(occurrenceId: string, status: DoseEventStatus) {
+    setDataError('');
+    try {
+      const event = configured && user
+        ? await recordDoseEvent(user.id, occurrenceId, status)
+        : { id: createId(), occurrenceId, status, reportedAt: new Date().toISOString() };
+      setEvents((current) => [...current, event]);
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : 'ثبت رویداد انجام نشد.');
+    }
   }
 
   async function addAppointment(event: FormEvent<HTMLFormElement>) {
@@ -220,7 +226,7 @@ export default function App() {
             </div>
             <div className="content-grid">
               <section className="panel"><div className="panel-heading"><div><span className="eyebrow">پیگیری روزانه</span><h3>داروهای من</h3></div><button className="text-button" onClick={() => setSection('medications')}>مشاهده همه</button></div>
-                {medications.length === 0 ? <EmptyState title="هنوز دارویی ثبت نشده" text="بعد از اتصال امن حساب، می‌توانی فهرست داروهایت را مدیریت کنی." action="افزودن دارو" onAction={() => { setSection('medications'); setShowMedicationForm(true); }} /> : medications.slice(0, 4).map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => e.occurrenceId === med.id)} onRecord={recordDose} onArchive={archiveMedicationEntry} />)}
+                {medications.length === 0 ? <EmptyState title="هنوز دارویی ثبت نشده" text="بعد از اتصال امن حساب، می‌توانی فهرست داروهایت را مدیریت کنی." action="افزودن دارو" onAction={() => { setSection('medications'); setShowMedicationForm(true); }} /> : medications.slice(0, 4).map((med) => <MedicationRow key={med.id} medication={med} occurrences={occurrences.filter((o) => o.medicationId === med.id)} events={events.filter((e) => occurrences.some((o) => o.medicationId === med.id && o.id === e.occurrenceId))} onRecord={recordDose} onArchive={archiveMedicationEntry} />)}
               </section>
               <section className="panel"><div className="panel-heading"><div><span className="eyebrow">برنامه‌ریزی</span><h3>قرارهای پیش رو</h3></div><button className="text-button" onClick={() => setSection('appointments')}>مشاهده همه</button></div>
                 {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="قرارهای پزشکی و زمان مراجعه را یکجا نگه دار." action="ثبت قرار" onAction={() => { setSection('appointments'); setShowAppointmentForm(true); }} /> : appointments.slice(0, 3).map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'} · {formatDate(item.startsAt)}</small></div></div>)}
@@ -266,9 +272,17 @@ function EmptyState({ title, text, action, onAction }: { title: string; text: st
   return <div className="empty-state"><span className="empty-mark">＋</span><strong>{title}</strong><p>{text}</p>{action && onAction && <button className="text-button" onClick={onAction}>{action}</button>}</div>;
 }
 
-function MedicationRow({ medication, events, onRecord, onArchive }: { medication: Medication; events: DoseEvent[]; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void }) {
-  const status = getDoseStatus(events);
-  return <div className="medication-row"><div className="med-icon">＋</div><div className="med-info"><strong>{medication.name}</strong><small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور و زمان‌بندی ثبت نشده'}</small><span className="dose-state">{events.length ? `آخرین وضعیت: ${statusLabel(status)}` : 'هنوز وضعیتی گزارش نشده'}</span></div><div className="dose-actions"><button onClick={() => onRecord(medication.id, 'taken')} aria-label={`ثبت مصرف ${medication.name}`}>مصرف شد</button><button onClick={() => onRecord(medication.id, 'skipped')} aria-label={`ثبت عدم مصرف ${medication.name}`}>مصرف نشد</button><button onClick={() => onRecord(medication.id, 'uncertain')} aria-label={`ثبت وضعیت نامشخص ${medication.name}`}>نامشخص</button><button onClick={() => onArchive(medication.id)} aria-label={`بایگانی ${medication.name}`}>بایگانی</button></div></div>;
+function MedicationRow({ medication, occurrences, events, onRecord, onArchive }: { medication: Medication; occurrences: DoseOccurrence[]; events: DoseEvent[]; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void }) {
+  const nextOccurrences = occurrences.slice(0, 2);
+  return <div className="medication-row"><div className="med-icon">＋</div><div className="med-info"><strong>{medication.name}</strong><small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور ثبت‌شده‌ای وارد نشده'}</small>
+    {nextOccurrences.length === 0 ? <span className="dose-state">برای این دارو نوبت زمان‌بندی‌شده‌ای ثبت نشده است.</span> : nextOccurrences.map((occurrence) => {
+      const occurrenceEvents = events.filter((event) => event.occurrenceId === occurrence.id);
+      const status = getDoseStatus(occurrenceEvents);
+      return <div className="dose-occurrence" key={occurrence.id}><span>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(occurrence.scheduledFor))} · {statusLabel(status)}</span>
+        <div className="dose-actions"><button onClick={() => onRecord(occurrence.id, 'taken')} aria-label={`گزارش مصرف برای ${medication.name}`}>مصرف شد</button><button onClick={() => onRecord(occurrence.id, 'skipped')} aria-label={`گزارش عدم مصرف برای ${medication.name}`}>مصرف نشد</button><button onClick={() => onRecord(occurrence.id, 'uncertain')} aria-label={`گزارش وضعیت نامشخص برای ${medication.name}`}>نامشخص</button></div>
+      </div>;
+    })}
+  </div><button className="text-button" onClick={() => onArchive(medication.id)} aria-label={`بایگانی ${medication.name}`}>بایگانی</button></div>;
 }
 
 function statusLabel(status: DoseStatus) {
