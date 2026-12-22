@@ -5,7 +5,8 @@ begin;
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values
   ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'medtrack-a@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-  ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'medtrack-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
+  ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'medtrack-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'unverified@example.invalid', '', null, '{}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
 
 insert into public.medications (id, user_id, display_name)
@@ -189,9 +190,20 @@ end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$
+do $
 declare v_grant_id uuid;
 begin
+  begin
+    perform public.create_caregiver_access(
+      'unverified@example.invalid',
+      array['medications:read'],
+      now() + interval '30 days'
+    );
+    raise exception 'Caregiver verification failure: unverified recipient unexpectedly received access';
+  exception when check_violation then
+    null;
+  end;
+
   select public.create_caregiver_access(
     'medtrack-b@example.invalid',
     array['medications:read', 'documents:read'],
