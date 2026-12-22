@@ -89,7 +89,7 @@ begin
   insert into public.dose_events (
     occurrence_id, user_id, event_type, idempotency_key, note, correction_of, reported_at
   ) values (
-    p_occurrence_id, caller_id, p_event_type, p_idempotency_key, p_note, p_correction_of, clock_timestamp()
+    p_occurrence_id, caller_id, p_event_type::public.dose_event_status, p_idempotency_key, p_note, p_correction_of, clock_timestamp()
   )
   on conflict (idempotency_key) do nothing
   returning dose_events.id into saved_id;
@@ -112,7 +112,7 @@ begin
   end if;
 
   return query
-  select e.id, e.occurrence_id, e.event_type, e.reported_at, e.correction_of
+  select e.id, e.occurrence_id, e.event_type::text, e.reported_at, e.correction_of
   from public.dose_events e
   where e.id = saved_id and e.user_id = caller_id;
 end;
