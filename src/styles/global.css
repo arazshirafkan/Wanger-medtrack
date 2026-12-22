@@ -209,3 +209,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
 .grant-list .list-row{align-items:flex-start}
 .grant-list .list-row>div{display:grid;gap:5px}
 @media(max-width:600px){.scope-grid{grid-template-columns:1fr}}
+
+.privacy-controls h3{margin:8px 0;font-size:19px}
+.privacy-controls>.muted{line-height:1.9;max-width:760px}
+.account-delete-area{margin-top:22px;padding:17px;border:1px solid #f0d7d4;background:#fffafa;border-radius:13px;display:grid;gap:11px}
+.account-delete-area>strong{font-size:12px;color:#8f423c}
+.account-delete-area label{display:grid;gap:6px;font-size:10px;color:#775d59}
+.account-delete-area input{border:1px solid #eadbd8;background:#fff;border-radius:9px;padding:10px 11px;font-size:11px}
+.danger-button{justify-self:start;border:0;border-radius:9px;background:#a94e46;color:#fff;padding:10px 14px;font-size:10px;font-weight:700}
+.danger-button:disabled{opacity:.45;cursor:not-allowed}
