@@ -16,15 +16,18 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 3 — Design System and App Shell
 - Hybrid visual system, accessible components, responsive navigation, localization framework, empty/loading/error states.
-- Exit: WCAG-oriented component checks and responsive smoke tests pass.
+- Implementation: Persian RTL shell, responsive desktop/mobile navigation, keyboard focus visibility, reduced-motion support, responsive panels and forms.
+- Exit: WCAG-oriented automated accessibility checks and browser responsive smoke tests pass.
 
 ## Phase 4 — Medication Core
 - Medication records, prescribed instructions, schedule versioning, validation, archive.
-- Exit: schedule edits preserve history; ownership and validation tests pass.
+- Implementation: create/update/archive medication, validated daily local-time rules, timezone capture, immutable version history and atomic schedule replacement RPC.
+- Exit: schedule edits preserve history; ownership and validation tests pass against a live Supabase project.
 
 ## Phase 5 — Dose Tracking
 - Occurrence generation, taken/skipped/uncertain/not-recorded states, event ledger, idempotency.
-- Exit: duplicate and race-condition tests pass; no inferred ingestion or dose advice.
+- Implementation: server-side date-range occurrence generation, timezone-aware local-time conversion, user-reported event RPC, idempotency keys, correction ownership checks and append-only history.
+- Exit: PostgreSQL migration and cross-tenant integration tests pass in CI; DST boundary tests and live Supabase validation remain required.
 
 ## Phase 6 — Notification Engine
 - User preferences, Web Push subscription lifecycle, server-side scheduling, delivery attempts, time-zone and DST handling.
