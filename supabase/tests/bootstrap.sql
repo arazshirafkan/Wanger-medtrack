@@ -1,5 +1,6 @@
 create role authenticated nologin;
 create role anon nologin;
+create role service_role nologin bypassrls;
 
 create extension if not exists pgcrypto;
 
@@ -52,7 +53,7 @@ as $$
   select (string_to_array(object_name, '/'))[1:greatest(array_length(string_to_array(object_name, '/'), 1) - 1, 0)];
 $$;
 
-grant usage on schema public, auth, storage to authenticated;
+grant usage on schema public, auth, storage to authenticated, service_role;
 grant execute on function auth.uid() to public;
 grant execute on function storage.foldername(text) to public;
 alter default privileges in schema public grant all on tables to authenticated;
