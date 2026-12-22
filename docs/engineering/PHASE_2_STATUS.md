@@ -9,7 +9,10 @@
 - Supabase JavaScript SDK pinned to 2.121.0; committed npm lockfile.
 - Google OAuth sign-in using Supabase Auth PKCE, with sessionStorage-backed browser session and a signed-out gate.
 - Signed-in persistence adapters for medication, appointment, and measurement records.
-- Eight pure dose-domain tests, plus application-shell and auth-gate rendering checks.
+- Eight pure dose-domain tests and six schedule-validation tests, plus application-shell and auth-gate rendering checks.
+- Medication archive is a soft status transition; hard deletion is blocked so medication history remains auditable.
+- Basic daily schedule rules are validated as 24-hour local times and stored with an IANA timezone.
+- A synthetic cross-tenant RLS integration script is committed at `supabase/tests/rls_isolation.sql`.
 
 ## Not yet implemented or verified
 - A dedicated Supabase project has not been selected or provisioned for MedTrack.
