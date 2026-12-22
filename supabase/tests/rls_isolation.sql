@@ -51,6 +51,8 @@ declare visible_count integer;
   v_original_event_id uuid;
   v_conflict_rejected boolean := false;
   v_occurrence_insert_blocked boolean := false;
+  v_schedule_insert_blocked boolean := false;
+  v_event_insert_blocked boolean := false;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count; end if;
@@ -83,6 +85,33 @@ begin
   end;
   if not v_occurrence_insert_blocked then
     raise exception 'Security failure: direct occurrence insertion bypassed the generation RPC';
+  end if;
+
+  begin
+    insert into public.medication_schedule_versions (
+      medication_id, user_id, effective_from, schedule_timezone, schedule
+    ) values (
+      '20000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000001',
+      now() + interval '1 day',
+      'UTC',
+      '[]'::jsonb
+    );
+  exception when insufficient_privilege then
+    v_schedule_insert_blocked := true;
+  end;
+  if not v_schedule_insert_blocked then
+    raise exception 'Security failure: direct schedule version insertion bypassed revision RPC';
+  end if;
+
+  begin
+    insert into public.dose_events (occurrence_id, user_id, event_type)
+    values ('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'taken');
+  exception when insufficient_privilege then
+    v_event_insert_blocked := true;
+  end;
+  if not v_event_insert_blocked then
+    raise exception 'Security failure: direct dose event insertion bypassed event RPC';
   end if;
 
   insert into public.medical_conditions (user_id, display_name, notes)
