@@ -25,7 +25,8 @@ Personal Health Management Platform for medication routines, personal health rec
 - Health conditions and private medical-document storage.
 - Consent-gated AI assistant for limited informational tasks.
 - Descriptive 30-day reports with CSV and print/PDF output.
-- Scoped read-only caregiver access with expiry and immediate revocation.
+- Scoped read-only caregiver access with expiry, incoming shared-data view, and immediate revocation for new access checks.
+- User-owned JSON export and confirmed account deletion controls.
 
 ## Documentation
 - [Product requirements](docs/product/PRODUCT_REQUIREMENTS.md)
