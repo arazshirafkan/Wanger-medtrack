@@ -160,3 +160,9 @@ after insert on public.dose_events
 for each row execute function public.cancel_reminder_after_dose_event();
 
 revoke all on function public.cancel_reminder_after_dose_event() from public, anon, authenticated;
+
+-- These security-definer routines explicitly bind all writes to auth.uid() or trigger row ownership.
+-- Bypassing table RLS inside the definer is safe only because every user-facing routine validates ownership.
+alter function public.generate_dose_occurrences(date, date) set row_security = off;
+alter function public.record_dose_event(uuid, text, uuid, text, uuid) set row_security = off;
+alter function public.revise_medication_schedule(uuid, jsonb, text) set row_security = off;
