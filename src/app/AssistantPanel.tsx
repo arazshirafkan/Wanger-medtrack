@@ -62,7 +62,7 @@ export default function AssistantPanel({ userId, configured }: { userId?: string
     <span className="eyebrow">ابزار توضیح و سازمان‌دهی</span>
     <h3>دستیار اطلاعاتی</h3>
     <div className="ai-safety-note"><strong>محدوده استفاده:</strong> توضیح اصطلاحات عمومی، خلاصه‌سازی متن انتخابی و آماده‌کردن پرسش برای پزشک. تشخیص، تجویز، تغییر دوز و راهنمایی درباره دوز فراموش‌شده ممنوع است.</div>
-    <label className="consent-toggle"><input type="checkbox" checked={consent} disabled={busy || loadingConsent} onChange={(event) => void changeConsent(event.target.checked)} /><span>می‌پذیرم فقط متنی را که خودم وارد می‌کنم برای پردازش به ارائه‌دهنده هوش مصنوعی پیکربندی‌شده ارسال شود. هیچ سابقه‌ای خودکار به اشتراک گذاشته نمی‌شود.</span></label>
+    <label className="consent-toggle"><input type="checkbox" checked={consent} disabled={busy || loadingConsent} onChange={(event) => void changeConsent(event.target.checked)} /><span>می‌پذیرم فقط متنی را که خودم وارد می‌کنم برای پردازش به ارائه‌دهنده هوش مصنوعی پیکربندی‌شده ارسال شود. هیچ سابقه‌ای خودکار به اشتراک گذاشته نمی‌شود. فقط پس از اعلام نام ارائه‌دهنده و شرایط نگهداری در اطلاعیه حریم خصوصی این گزینه را فعال کن.</span></label>
     {loadingConsent && <p className="muted">در حال بررسی رضایت…</p>}
     {consent && <form className="entry-form ai-form" onSubmit={submit}>
       <label>نوع درخواست<select value={task} onChange={(event) => setTask(event.target.value)}><option value="explain_term">توضیح اصطلاح</option><option value="summarize_record">خلاصه‌سازی متن</option><option value="prepare_questions">آماده‌سازی پرسش برای پزشک</option><option value="organize_information">مرتب‌سازی اطلاعات</option></select></label>
