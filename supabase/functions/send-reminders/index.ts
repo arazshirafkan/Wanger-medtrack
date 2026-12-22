@@ -21,8 +21,8 @@ const db = createClient(supabaseUrl, serviceRoleKey, {
 
 webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
 
-function selfBaseUrl(): string {
-  return Deno.env.get("APP_BASE_URL") ?? "/";
+function appBaseUrl(): string | undefined {
+  return Deno.env.get("APP_BASE_URL");
 }
 
 function currentLocalMinute(timeZone: string): number {
@@ -135,7 +135,7 @@ Deno.serve(async (request) => {
         }, JSON.stringify({
           title: "یادآور Wanger MedTrack",
           body: "برای بررسی برنامه ثبت‌شده‌ات، برنامه را باز کن.",
-          url: selfBaseUrl(),
+          url: appBaseUrl(),
           tag: `medtrack-${job.id}`,
         }));
         accepted++;
