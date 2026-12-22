@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { parseDailyTimes, toDailyScheduleRules } from '../domain/schedule';
 
 export interface MedicationInput {
   name: string;
@@ -92,6 +93,7 @@ export async function loadWorkspace(userId: string) {
 }
 
 export async function saveMedication(userId: string, input: MedicationInput): Promise<MedicationRecord> {
+  const scheduleTimes = parseDailyTimes(input.schedule);
   const db = client();
   const { data, error } = await db.from('medications').insert({
     user_id: userId,
@@ -103,13 +105,13 @@ export async function saveMedication(userId: string, input: MedicationInput): Pr
 
   if (error) throw error;
 
-  if (input.schedule.trim()) {
+  if (scheduleTimes.length > 0) {
     const { error: scheduleError } = await db.from('medication_schedule_versions').insert({
       medication_id: data.id,
       user_id: userId,
       effective_from: new Date().toISOString(),
       schedule_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-      schedule: [{ description: input.schedule.trim(), source: 'user_entered' }],
+      schedule: toDailyScheduleRules(scheduleTimes),
       source: 'user_entered',
     });
     if (scheduleError) {
