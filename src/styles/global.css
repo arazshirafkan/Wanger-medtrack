@@ -169,3 +169,11 @@ button{cursor:pointer}
 .ai-answer strong{font-size:12px;color:#315d46}
 .ai-answer p{white-space:pre-wrap;font-size:12px;line-height:2;color:#4b6255}
 .ai-answer small{font-size:9px;color:#92a198}
+
+.report-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0}
+.report-stat{padding:14px;border:1px solid #e8efea;border-radius:10px;display:grid;gap:7px}
+.report-stat span{font-size:10px;color:#7e9186}
+.report-stat strong{font-size:23px;color:#315d46}
+.report-track{height:6px;border-radius:8px;background:#edf2ee;overflow:hidden}
+.report-track i{display:block;height:100%;border-radius:8px;background:#4b9b73}
+@media(max-width:480px){.report-stats{grid-template-columns:1fr}}
