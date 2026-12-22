@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 
 const scopeOptions = [
@@ -33,7 +33,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     if (!supabase) return;
     const { data, error } = await supabase.from('access_grants')
       .select('id, grantee_label, scopes, expires_at, revoked_at, created_at')
@@ -41,7 +41,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
       .order('created_at', { ascending: false });
     if (error) throw error;
     setGrants((data ?? []) as AccessGrant[]);
-  }
+  }, [userId]);
 
   useEffect(() => {
     let active = true;
@@ -51,7 +51,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [refresh]);
 
   function toggleScope(scope: string, checked: boolean) {
     setScopes((current) => checked
