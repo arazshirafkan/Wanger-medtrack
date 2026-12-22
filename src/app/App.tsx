@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { getDoseStatus, type DoseEventStatus, type DoseEvent } from '../domain/dose';
+import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
 
@@ -198,10 +198,10 @@ function EmptyState({ title, text, action, onAction }: { title: string; text: st
 
 function MedicationRow({ medication, events, onRecord }: { medication: Medication; events: DoseEvent[]; onRecord: (id: string, status: DoseEventStatus) => void }) {
   const status = getDoseStatus(events);
-  return <div className="medication-row"><div className="med-icon">＋</div><div className="med-info"><strong>{medication.name}</strong><small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور و زمان‌بندی ثبت نشده'}</small><span className="dose-state">{events.length ? `آخرین وضعیت: ${statusLabel(status as DoseEventStatus)}` : 'هنوز وضعیتی گزارش نشده'}</span></div><div className="dose-actions"><button onClick={() => onRecord(medication.id, 'taken')} aria-label={`ثبت مصرف ${medication.name}`}>مصرف شد</button><button onClick={() => onRecord(medication.id, 'skipped')}>مصرف نشد</button><button onClick={() => onRecord(medication.id, 'uncertain')}>نامشخص</button></div></div>;
+  return <div className="medication-row"><div className="med-icon">＋</div><div className="med-info"><strong>{medication.name}</strong><small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور و زمان‌بندی ثبت نشده'}</small><span className="dose-state">{events.length ? `آخرین وضعیت: ${statusLabel(status)}` : 'هنوز وضعیتی گزارش نشده'}</span></div><div className="dose-actions"><button onClick={() => onRecord(medication.id, 'taken')} aria-label={`ثبت مصرف ${medication.name}`}>مصرف شد</button><button onClick={() => onRecord(medication.id, 'skipped')} aria-label={`ثبت عدم مصرف ${medication.name}`}>مصرف نشد</button><button onClick={() => onRecord(medication.id, 'uncertain')} aria-label={`ثبت وضعیت نامشخص ${medication.name}`}>نامشخص</button></div></div>;
 }
 
-function statusLabel(status: DoseEventStatus | 'not_recorded') {
+function statusLabel(status: DoseStatus) {
   return ({ taken: 'مصرف شد', skipped: 'مصرف نشد', uncertain: 'نامشخص', not_recorded: 'ثبت نشده' })[status];
 }
 
