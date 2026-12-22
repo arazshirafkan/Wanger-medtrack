@@ -146,38 +146,29 @@ export async function loadWorkspace(userId: string) {
 
 export async function saveMedication(userId: string, input: MedicationInput): Promise<MedicationRecord> {
   const scheduleTimes = parseDailyTimes(input.schedule);
-  const db = client();
-  const { data, error } = await db.from('medications').insert({
-    user_id: userId,
-    display_name: input.name.trim(),
-    strength: input.strength.trim() || null,
-    instructions: input.instructions.trim() || null,
-    status: 'active',
-  }).select('id, display_name, strength, instructions').single();
-
+  const { data, error } = await client().rpc('save_medication_with_schedule', {
+    p_medication_id: null,
+    p_display_name: input.name.trim(),
+    p_strength: input.strength.trim() || null,
+    p_instructions: input.instructions.trim() || null,
+    p_schedule: toDailyScheduleRules(scheduleTimes),
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
   if (error) throw error;
 
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('Medication was not returned after saving.');
   if (scheduleTimes.length > 0) {
-    const { error: scheduleError } = await db.from('medication_schedule_versions').insert({
-      medication_id: data.id,
-      user_id: userId,
-      effective_from: new Date().toISOString(),
-      schedule_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-      schedule: toDailyScheduleRules(scheduleTimes),
-      source: 'user_entered',
-    });
-    if (scheduleError) {
-      await db.from('medications').update({ status: 'archived', archived_at: new Date().toISOString() }).eq('id', data.id).eq('user_id', userId);
-      throw scheduleError;
-    }
+    const generated = await client().rpc('ensure_dose_occurrences', { p_days: 14 });
+    if (generated.error) throw generated.error;
   }
 
   return {
-    id: data.id,
-    name: data.display_name,
-    strength: data.strength ?? '',
-    instructions: data.instructions ?? '',
-    schedule: input.schedule,
+    id: row.id,
+    name: row.display_name,
+    strength: row.strength ?? '',
+    instructions: row.instructions ?? '',
+    schedule: scheduleTimes.join(', '),
   };
 }
 
