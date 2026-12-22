@@ -15,7 +15,7 @@ values
 
 insert into public.medication_schedule_versions (id, medication_id, user_id, effective_from, schedule_timezone, schedule)
 values
-  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', date_trunc('day', now()), 'UTC', '[{"local_time":"00:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb),
+  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', date_trunc('day', now()), 'UTC', '[{"local_time":"23:59","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb),
   ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', now(), 'UTC', '[]'::jsonb);
 
 insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
@@ -28,6 +28,7 @@ select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001
 do $$
 declare visible_count integer;
   v_original_event_id uuid;
+  v_future_occurrence_id uuid;
   v_conflict_rejected boolean := false;
 begin
   select count(*) into visible_count from public.medications;
@@ -81,19 +82,25 @@ begin
     raise exception 'Push subscription RLS failure: user A should see only their own subscription';
   end if;
 
+  perform public.set_reminder_preferences(true, null, null, 'UTC');
   perform public.generate_dose_occurrences(current_date, current_date);
   if not exists (
     select 1 from public.dose_occurrences
     where medication_id = '20000000-0000-4000-8000-000000000001'
-      and scheduled_for = date_trunc('day', now())
+      and scheduled_for = date_trunc('day', now()) + interval '23 hours 59 minutes'
   ) then
-    raise exception 'Schedule generation failure: expected UTC midnight occurrence was not created';
+    raise exception 'Schedule generation failure: expected future UTC occurrence was not created';
   end if;
+  select id into v_future_occurrence_id from public.dose_occurrences
+    where medication_id = '20000000-0000-4000-8000-000000000001'
+      and scheduled_for = date_trunc('day', now()) + interval '23 hours 59 minutes';
   if not exists (
     select 1 from public.notification_jobs
     where user_id = '10000000-0000-4000-8000-000000000001'
+      and occurrence_id = v_future_occurrence_id
+      and status = 'pending'
   ) then
-    raise exception 'Notification queue failure: generated occurrence did not enqueue a reminder job';
+    raise exception 'Notification queue failure: opted-in future occurrence did not enqueue a pending reminder';
   end if;
 
   perform public.record_dose_event(
@@ -132,6 +139,14 @@ begin
     null,
     v_original_event_id
   );
+  perform public.record_dose_event(
+    v_future_occurrence_id,
+    'taken',
+    '50000000-0000-4000-8000-000000000003'
+  );
+  if (select status from public.notification_jobs where occurrence_id = v_future_occurrence_id) <> 'cancelled' then
+    raise exception 'Notification safety failure: a reported dose must cancel its pending reminder';
+  end if;
 
   perform public.revise_medication_schedule(
     '20000000-0000-4000-8000-000000000001',
