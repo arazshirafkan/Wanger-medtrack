@@ -49,7 +49,7 @@ export async function uploadMedicalDocument(
   const storagePath = `${userId}/${crypto.randomUUID()}-${safeName}`;
   const upload = await db.storage.from('medical-documents').upload(storagePath, file, {
     contentType: file.type,
-    cacheControl: 'private, max-age=0',
+    cacheControl: '0',
     upsert: false,
   });
   if (upload.error) throw upload.error;
