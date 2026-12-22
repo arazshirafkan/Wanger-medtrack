@@ -349,7 +349,7 @@ export default function App() {
         </section>}
 
         {section === 'dose-log' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">تاریخچه رویدادها</span><h3>سوابق مصرف</h3><p className="muted">وضعیت‌ها فقط گزارش کاربر هستند و اثبات مصرف دارو محسوب نمی‌شوند.</p></div></div>
-          {events.length === 0 ? <EmptyState title="هنوز رویدادی ثبت نشده" text="برای هر دارو می‌توانی وضعیت گزارش‌شده را ثبت کنی." /> : [...events].reverse().map((event) => <div className="list-row" key={event.id}><span className="list-icon">✓</span><div><strong>{medications.find((m) => m.id === event.occurrenceId)?.name ?? 'دارو'}</strong><small>{statusLabel(event.status)} · {formatDate(event.reportedAt)}</small></div></div>)}
+          {events.length === 0 ? <EmptyState title="هنوز رویدادی ثبت نشده" text="برای هر دارو می‌توانی وضعیت گزارش‌شده را ثبت کنی." /> : [...events].reverse().map((event) => <div className="list-row" key={event.id}><span className="list-icon">✓</span><div><strong>{medications.find((m) => m.id === occurrences.find((occurrence) => occurrence.id === event.occurrenceId)?.medicationId)?.name ?? 'دارو'}</strong><small>{statusLabel(event.status)} · {formatDate(event.reportedAt)}</small></div></div>)}
         </section>}
 
         {section === 'appointments' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">مراجعه و پیگیری</span><h3>قرارهای پزشکی</h3></div><button className="primary-button" onClick={() => setShowAppointmentForm(true)}>＋ ثبت قرار</button></div>
