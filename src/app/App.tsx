@@ -7,11 +7,12 @@ import AssistantPanel from './AssistantPanel';
 import ReportsPanel from './ReportsPanel';
 import CaregiverPanel from './CaregiverPanel';
 import SharedCarePanel from './SharedCarePanel';
+import ConditionsPanel from './ConditionsPanel';
 import { archiveMedication, deleteAppointment, deleteMeasurement, loadWorkspace, recordDoseEvent, saveAppointment, saveMeasurement, saveMedication } from '../data/workspace';
 import { disablePushNotifications, enablePushNotifications } from '../data/notifications';
 import { deleteMyAccount, exportUserHealthData } from '../data/privacy';
 
-type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'sharing' | 'shared' | 'settings';
+type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'conditions' | 'reports' | 'assistant' | 'sharing' | 'shared' | 'settings';
 
 interface Medication {
   id: string;
@@ -43,6 +44,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'appointments', label: 'قرارها', icon: '▦' },
   { id: 'measurements', label: 'اندازه‌گیری‌ها', icon: '⌁' },
   { id: 'documents', label: 'مدارک پزشکی', icon: '▤' },
+  { id: 'conditions', label: 'سوابق سلامت', icon: '✚' },
   { id: 'reports', label: 'گزارش‌ها', icon: '▥' },
   { id: 'assistant', label: 'دستیار هوشمند', icon: '✳' },
   { id: 'sharing', label: 'مدیریت دسترسی', icon: '♧' },
@@ -364,6 +366,7 @@ export default function App() {
         </section>}
 
         {section === 'documents' && <DocumentsPanel userId={user?.id} configured={configured} />}
+        {section === 'conditions' && <ConditionsPanel userId={user?.id} configured={configured} />}
         {section === 'reports' && <ReportsPanel medications={medications} occurrences={occurrences} events={events} measurements={measurements} />}
         {section === 'assistant' && <AssistantPanel userId={user?.id} configured={configured} />}
         {section === 'sharing' && <CaregiverPanel userId={user?.id} configured={configured} />}
