@@ -52,6 +52,7 @@ Deno.serve(async (request) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ error: "Enter a valid email address" }, { status: 400, headers: corsHeaders });
   if (scopes.length === 0 || scopes.some((scope) => !allowedScopes.has(scope))) return Response.json({ error: "Choose at least one supported access scope" }, { status: 400, headers: corsHeaders });
 
+  if (!body.expiresAt) return Response.json({ error: "An expiry date is required for caregiver access" }, { status: 400, headers: corsHeaders });
   let expiresAt: string | null = null;
   if (body.expiresAt) {
     const parsed = Date.parse(body.expiresAt);
