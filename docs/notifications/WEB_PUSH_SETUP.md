@@ -1,0 +1,45 @@
+# Web Push and Reminder Worker Setup
+
+This repository contains the client subscription flow and the server-side `process-reminders` Edge Function. Notifications are opt-in and intentionally contain no medication names or health details.
+
+## Required configuration
+
+### Browser build variables
+- `VITE_VAPID_PUBLIC_KEY`: VAPID public key only.
+- `VITE_SUPABASE_URL`: dedicated MedTrack Supabase URL.
+- `VITE_SUPABASE_PUBLISHABLE_KEY`: public publishable key.
+
+Add these as GitHub repository variables for the Pages build. They are public browser configuration, not secrets.
+
+### Supabase Edge Function secrets
+Set these through Supabase Function Secrets, never in Git:
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `VAPID_PUBLIC_KEY`
+- `VAPID_PRIVATE_KEY`
+- `VAPID_SUBJECT` (a mailto: contact or HTTPS origin)
+
+Generate a VAPID key pair with a trusted Web Push tooling installation. The public key may be used by the browser; the private key must remain server-side.
+
+## Deploy and schedule
+
+1. Apply all SQL migrations to the dedicated MedTrack project.
+2. Deploy `supabase/functions/process-reminders/index.ts` as an Edge Function named `process-reminders` with JWT verification enabled.
+3. Set the five Edge Function secrets listed above.
+4. Configure a trusted scheduler (Supabase Cron/pg_cron or an external scheduler) to POST to the function every minute.
+5. The scheduler must send `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`. Do not put that value in GitHub variables or browser code.
+6. Confirm the function returns counts for processed, sent, deferred, failed, and cancelled jobs.
+
+## Delivery semantics and privacy
+
+- The queue is generated from planned dose occurrences, not from evidence of ingestion.
+- Delivery is best effort. A provider accepting a push request does not prove that the browser displayed or the person read it.
+- Push content is generic and excludes medicine names, dose details, diagnoses, and other health information.
+- Quiet hours are checked in the user's IANA timezone. While quiet, jobs are deferred in 15-minute increments; the scheduler should run at least every minute.
+- Expired endpoints (HTTP 404/410) are removed. Transient errors use bounded retries and then become failed jobs.
+- Disabling reminders removes the browser subscription and sets reminder preferences off.
+- The worker uses a server-only service-role key and VAPID private key. Neither may enter a Vite `VITE_*` variable.
+
+## Not yet live-verified
+
+No dedicated MedTrack Supabase project has been provisioned, no VAPID keys have been created, and no cron schedule has been configured. Until those account-level steps are complete, the interface can manage configuration only after the backend exists; actual push delivery is not active.

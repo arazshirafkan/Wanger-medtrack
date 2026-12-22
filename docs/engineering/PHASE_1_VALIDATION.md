@@ -15,7 +15,7 @@ The current dependency tree completed the GitHub Actions quality workflow succes
 The committed npm lockfile is used by both CI and the GitHub Pages deployment workflow.
 
 ## Deployment
-The GitHub Pages workflow is configured. The repository's Pages configuration and a successful deployment URL still need verification.
+The GitHub Pages workflow is configured and uses the committed npm lockfile. The repository's Pages configuration and a successful public deployment URL still need verification.
 
 ## Exit criteria still open
 - Verify GitHub Pages is configured to use GitHub Actions.

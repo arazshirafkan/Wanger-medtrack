@@ -10,12 +10,23 @@ Personal Health Management Platform for medication routines, personal health rec
 - Privacy, accessibility, portability, and auditability are foundational.
 
 ## Current status
-- Phase 0: product and architecture documents created.
-- Phase 1: React/TypeScript/Vite foundation, locked dependencies, CI, and Pages workflow implemented. GitHub Pages settings and a successful public deployment still need verification.
-- Phase 2: Supabase Auth client, Google OAuth PKCE flow, owner-scoped data model, RLS policies, and basic signed-in persistence adapters are implemented in the current draft PR. A dedicated Supabase project has not yet been provisioned; the migration and cross-user RLS tests are not live-verified.
-- Phase 3: Persian RTL responsive application shell and initial design system are implemented.
-- Medication, appointment, and measurement records can be persisted after backend configuration. Dose-event persistence, notifications, documents, reports, caregiver sharing, and AI remain in later phases.
-- Without Supabase environment variables, the app runs in a preview-only in-memory mode. Do not enter real health information in preview mode.
+- Phases 0–10: core code, SQL migrations, and synthetic tests implemented in the current development branch.
+- Phase 11: production readiness is not complete.
+- CI currently validates npm install/audit/lint/typecheck/tests/build, Edge Function typechecking, PostgreSQL migrations, RLS isolation, dose-event immutability/idempotency, timezone behavior, private document isolation, and caregiver scope/revocation tests.
+- A dedicated MedTrack Supabase project has not been provisioned. Google OAuth, GitHub Pages settings, VAPID secrets/scheduler, and AI provider secrets are not configured.
+- The app runs in preview-only in-memory mode without Supabase environment variables. Do not enter real health information in preview mode.
+
+## Implemented capabilities
+- Persian RTL responsive app shell and accessible UI foundations.
+- Google OAuth PKCE client integration.
+- Medication create/edit/archive and versioned daily schedules.
+- Planned dose occurrences and append-only user-reported dose events.
+- Opt-in Web Push client and server-side reminder worker.
+- Health conditions and private medical-document storage.
+- Consent-gated AI assistant for limited informational tasks.
+- Descriptive 30-day reports with CSV and print/PDF output.
+- Scoped read-only caregiver access with expiry, incoming shared-data view, and immediate revocation for new access checks.
+- User-owned JSON export and confirmed account deletion controls.
 
 ## Documentation
 - [Product requirements](docs/product/PRODUCT_REQUIREMENTS.md)
@@ -23,15 +34,21 @@ Personal Health Management Platform for medication routines, personal health rec
 - [Database design](docs/database/DATABASE_DESIGN.md)
 - [Security and privacy model](docs/security/SECURITY_MODEL.md)
 - [Google OAuth setup](docs/security/GOOGLE_OAUTH_SETUP.md)
-- [AI architecture and safety](docs/ai/AI_ARCHITECTURE.md)
+- [AI architecture](docs/ai/AI_ARCHITECTURE.md)
+- [AI safety and privacy](docs/ai/AI_SAFETY_AND_PRIVACY.md)
+- [Web Push setup](docs/notifications/WEB_PUSH_SETUP.md)
+- [Data export and account deletion](docs/privacy/EXPORT_AND_DELETION.md)
+- [Production runbook](docs/engineering/PRODUCTION_RUNBOOK.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
 - [Phase 1 validation](docs/engineering/PHASE_1_VALIDATION.md)
 - [Phase 2 status](docs/engineering/PHASE_2_STATUS.md)
-- [RLS integration test](supabase/tests/rls_isolation.sql)
+- [Phase 3–10 status](docs/engineering/PHASE_3_10_STATUS.md)
+- [Database bootstrap tests](supabase/tests/bootstrap.sql)
+- [RLS integration tests](supabase/tests/rls_isolation.sql)
 
 ## Local configuration
-Copy `.env.example` to `.env.local` and supply only the public Supabase URL and publishable key after a dedicated project is provisioned. Never place Google OAuth client secrets, Supabase secret keys, or service-role keys in browser environment variables.
+Copy `.env.example` to `.env.local`. Browser variables may contain only the public Supabase URL, publishable key, and VAPID public key. Google OAuth client secrets, Supabase service-role keys, VAPID private keys, and AI provider keys must remain in their respective server-side dashboards.
 
 ## Important
 Wanger MedTrack is an organizational and informational tool, not a medical device or substitute for professional care. It must not recommend catch-up doses, dose changes, or treatment decisions. Users should follow their clinician's and medicine leaflet's instructions and seek professional advice when a dose is uncertain.

@@ -32,7 +32,7 @@ A server-side job selects due reminders, applies user preferences and consent, s
 The client sends a request to a server-side AI gateway. The gateway authenticates the user, checks authorization, minimizes context, applies safety policy, calls an enabled provider, validates the response, and records a metadata-only audit entry. Sensitive context is not sent to a provider unless privacy disclosures and user controls explicitly permit it.
 
 ## Reliability
-Use idempotency keys for schedule generation, notification jobs, and dose confirmation. Retry transient failures with bounded backoff. Make failed jobs visible. Version database migrations. Back up and test restore before public launch.
+Use idempotency keys for schedule generation, notification jobs, and dose confirmation. Retry transient failures with bounded backoff. Make failed jobs visible. Schedule occurrence generation is bounded to 31 days per call and uses a unique user/medication/instant key. Version database migrations. Back up and test restore before public launch.
 
 ## Evolution
 Keep provider interfaces for AI, notification delivery, and file storage. Extract services only when measurable requirements justify it.

@@ -15,7 +15,7 @@ values
 
 insert into public.medication_schedule_versions (id, medication_id, user_id, effective_from, schedule_timezone, schedule)
 values
-  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC', '[]'::jsonb),
+  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', date_trunc('day', now()), 'UTC', '[{"local_time":"00:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb),
   ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', now(), 'UTC', '[]'::jsonb);
 
 insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
@@ -25,8 +25,10 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$
+do $$$
 declare visible_count integer;
+  v_original_event_id uuid;
+  v_conflict_rejected boolean := false;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count; end if;
@@ -59,8 +61,89 @@ begin
     null;
   end;
 
-  insert into public.dose_events (occurrence_id, user_id, event_type)
-  values ('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'taken');
+  insert into public.medical_conditions (user_id, display_name, notes)
+  values ('10000000-0000-4000-8000-000000000001', 'Synthetic condition A', 'Synthetic test record');
+  if (select count(*) from public.medical_conditions) <> 1 then
+    raise exception 'Health record RLS failure: user A should see only their own condition';
+  end if;
+
+  insert into storage.objects (bucket_id, name, owner)
+  values ('medical-documents', '10000000-0000-4000-8000-000000000001/test.pdf', '10000000-0000-4000-8000-000000000001');
+  insert into public.medical_documents (user_id, storage_path, file_name, media_type, byte_size)
+  values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001/test.pdf', 'test.pdf', 'application/pdf', 100);
+  if (select count(*) from public.medical_documents) <> 1 then
+    raise exception 'Document RLS failure: user A should see only their own document metadata';
+  end if;
+
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth_secret)
+  values ('10000000-0000-4000-8000-000000000001', 'https://push.example.invalid/subscription-a', 'synthetic-p256dh', 'synthetic-auth');
+  if (select count(*) from public.push_subscriptions) <> 1 then
+    raise exception 'Push subscription RLS failure: user A should see only their own subscription';
+  end if;
+
+  perform public.generate_dose_occurrences(current_date, current_date);
+  if not exists (
+    select 1 from public.dose_occurrences
+    where medication_id = '20000000-0000-4000-8000-000000000001'
+      and scheduled_for = date_trunc('day', now())
+  ) then
+    raise exception 'Schedule generation failure: expected UTC midnight occurrence was not created';
+  end if;
+  if not exists (
+    select 1 from public.notification_jobs
+    where user_id = '10000000-0000-4000-8000-000000000001'
+  ) then
+    raise exception 'Notification queue failure: generated occurrence did not enqueue a reminder job';
+  end if;
+
+  perform public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'taken',
+    '50000000-0000-4000-8000-000000000001'
+  );
+  perform public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'taken',
+    '50000000-0000-4000-8000-000000000001'
+  );
+  if (select count(*) from public.dose_events where idempotency_key = '50000000-0000-4000-8000-000000000001') <> 1 then
+    raise exception 'Idempotency failure: duplicate event was created';
+  end if;
+
+  begin
+    perform public.record_dose_event(
+      '40000000-0000-4000-8000-000000000001',
+      'skipped',
+      '50000000-0000-4000-8000-000000000001'
+    );
+  exception when raise_exception then
+    v_conflict_rejected := true;
+  end;
+  if not v_conflict_rejected then
+    raise exception 'Idempotency failure: conflicting payload reused an existing key';
+  end if;
+
+  select id into v_original_event_id from public.dose_events
+   where idempotency_key = '50000000-0000-4000-8000-000000000001';
+  perform public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'uncertain',
+    '50000000-0000-4000-8000-000000000002',
+    null,
+    v_original_event_id
+  );
+
+  perform public.revise_medication_schedule(
+    '20000000-0000-4000-8000-000000000001',
+    '[{"local_time":"12:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
+    'UTC',
+    now() + interval '1 second'
+  );
+  if (select count(*) from public.medication_schedule_versions
+      where medication_id = '20000000-0000-4000-8000-000000000001'
+        and effective_until is null) <> 1 then
+    raise exception 'Versioning failure: expected exactly one current schedule version';
+  end if;
 
   update public.dose_events set note = 'tampered' where user_id = '10000000-0000-4000-8000-000000000001';
   if found then raise exception 'Append-only failure: authenticated client updated a dose event'; end if;
@@ -71,11 +154,81 @@ end $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
-do $$
+do $$$
 declare visible_count integer;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then raise exception 'RLS failure: user B should see only their own medication, got %', visible_count; end if;
+  if (select count(*) from public.push_subscriptions) <> 0 then
+    raise exception 'Push subscription RLS failure: user B must not see user A subscriptions';
+  end if;
+  if (select count(*) from public.medical_conditions) <> 0 then
+    raise exception 'Health record RLS failure: user B must not see user A conditions';
+  end if;
+  if (select count(*) from public.medical_documents) <> 0 then
+    raise exception 'Document RLS failure: user B must not see user A metadata';
+  end if;
+  if (select count(*) from storage.objects) <> 0 then
+    raise exception 'Storage RLS failure: user B must not see user A document objects';
+  end if;
+end $$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+
+do $$
+declare v_grant_id uuid;
+begin
+  select public.create_caregiver_access(
+    'medtrack-b@example.invalid',
+    array['medications:read', 'documents:read'],
+    now() + interval '30 days'
+  ) into v_grant_id;
+  perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
+end $$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+
+do $$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 2 then
+    raise exception 'Caregiver RLS failure: medication read scope should expose exactly one shared row plus own row, got %', visible_count;
+  end if;
+  if (select count(*) from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
+    raise exception 'Caregiver scope failure: grant exposed dose history without that scope';
+  end if;
+  if (select count(*) from public.medical_documents where user_id = '10000000-0000-4000-8000-000000000001') <> 1 then
+    raise exception 'Caregiver scope failure: document read scope did not expose metadata';
+  end if;
+  if (select count(*) from storage.objects where name like '10000000-0000-4000-8000-000000000001/%') <> 1 then
+    raise exception 'Caregiver scope failure: document read scope did not expose the private object';
+  end if;
+
+  update public.medications
+     set display_name = 'Unauthorized caregiver edit'
+   where id = '20000000-0000-4000-8000-000000000001';
+  if found then
+    raise exception 'Caregiver permission failure: read-only grant allowed a medication update';
+  end if;
+end $$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+
+do $$
+begin
+  perform public.revoke_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
+end $$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+
+do $$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 1 then
+    raise exception 'Revocation failure: shared access remained after revocation, got % medication rows', visible_count;
+  end if;
 end $$;
 
 reset role;
