@@ -91,9 +91,9 @@ begin
   cross join lateral jsonb_array_elements(schedule.schedule) as rule(value)
   where medication.user_id = v_user_id
     and medication.status = 'active'
-    and calendar.day >= (schedule.effective_from at time zone schedule.schedule_timezone)::date
+    and ((calendar.day + (rule.value->>'local_time')::time) at time zone schedule.schedule_timezone) >= schedule.effective_from
     and (schedule.effective_until is null
-      or (calendar.day + (rule.value->>'local_time')::time) at time zone schedule.schedule_timezone < schedule.effective_until)
+      or ((calendar.day + (rule.value->>'local_time')::time) at time zone schedule.schedule_timezone) < schedule.effective_until)
     and (rule.value->'days_of_week') @> jsonb_build_array(extract(dow from calendar.day)::integer)
   on conflict (user_id, medication_id, scheduled_for) do nothing;
 
