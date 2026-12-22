@@ -299,3 +299,33 @@ alter function public.reserve_ai_request(uuid, text, text, text, integer) set se
 alter function public.reserve_ai_request(uuid, text, text, text, integer) set row_security = off;
 revoke all on function public.reserve_ai_request(uuid, text, text, text, integer) from public, anon, authenticated;
 grant execute on function public.reserve_ai_request(uuid, text, text, text, integer) to service_role;
+
+-- Only verified accounts can receive caregiver access.
+create or replace function public.require_verified_caregiver_grantee()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set row_security = off
+as $$
+begin
+  if not exists (
+    select 1 from auth.users u
+    where u.id = new.grantee_user_id
+      and u.email_confirmed_at is not null
+  ) then
+    raise exception using errcode = '23514', message = 'Caregiver account email must be verified';
+  end if;
+  return new;
+end;
+$$;
+
+alter function public.require_verified_caregiver_grantee() owner to postgres;
+alter function public.require_verified_caregiver_grantee() set search_path = public, pg_temp;
+alter function public.require_verified_caregiver_grantee() set row_security = off;
+revoke all on function public.require_verified_caregiver_grantee() from public, anon, authenticated;
+
+drop trigger if exists access_grant_require_verified_grantee on public.access_grants;
+create trigger access_grant_require_verified_grantee
+before insert or update of grantee_user_id on public.access_grants
+for each row execute function public.require_verified_caregiver_grantee();
