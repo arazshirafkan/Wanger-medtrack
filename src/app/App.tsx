@@ -1,48 +1,210 @@
-const features = [
-  { title: 'Medication schedule', description: 'Organize clinician-directed medication routines.', icon: '＋' },
-  { title: 'Dose tracking', description: 'Record taken, skipped, or uncertain doses.', icon: '✓' },
-  { title: 'Health records', description: 'Keep personal health information in one place.', icon: '▤' },
-  { title: 'Helpful insights', description: 'Understand patterns without replacing clinical advice.', icon: '⌁' },
+import { useMemo, useState, type FormEvent } from 'react';
+import { getDoseStatus, type DoseEventStatus, type DoseEvent } from '../domain/dose';
+
+type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'reports' | 'assistant' | 'settings';
+
+interface Medication {
+  id: string;
+  name: string;
+  strength: string;
+  instructions: string;
+  schedule: string;
+}
+
+interface Appointment {
+  id: string;
+  title: string;
+  clinician: string;
+  startsAt: string;
+}
+
+interface Measurement {
+  id: string;
+  kind: string;
+  value: string;
+  unit: string;
+  measuredAt: string;
+}
+
+const navigation: { id: Section; label: string; icon: string }[] = [
+  { id: 'overview', label: 'نمای کلی', icon: '⌂' },
+  { id: 'medications', label: 'داروها', icon: '+' },
+  { id: 'dose-log', label: 'سوابق مصرف', icon: '✓' },
+  { id: 'appointments', label: 'قرارها', icon: '▦' },
+  { id: 'measurements', label: 'اندازه‌گیری‌ها', icon: '⌁' },
+  { id: 'documents', label: 'مدارک پزشکی', icon: '▤' },
+  { id: 'reports', label: 'گزارش‌ها', icon: '▥' },
+  { id: 'assistant', label: 'دستیار هوشمند', icon: '✳' },
 ];
 
+function createId() {
+  return globalThis.crypto?.randomUUID?.() ?? `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
 export default function App() {
+  const [section, setSection] = useState<Section>('overview');
+  const [medications, setMedications] = useState<Medication[]>([]);
+  const [events, setEvents] = useState<DoseEvent[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [showMedicationForm, setShowMedicationForm] = useState(false);
+  const [showAppointmentForm, setShowAppointmentForm] = useState(false);
+  const [showMeasurementForm, setShowMeasurementForm] = useState(false);
+  const [medicationDraft, setMedicationDraft] = useState({ name: '', strength: '', instructions: '', schedule: '' });
+  const [appointmentDraft, setAppointmentDraft] = useState({ title: '', clinician: '', startsAt: '' });
+  const [measurementDraft, setMeasurementDraft] = useState({ kind: '', value: '', unit: '' });
+
+  const todayEvents = useMemo(() => events.filter((event) => {
+    const eventDate = new Date(event.reportedAt);
+    const today = new Date();
+    return eventDate.toDateString() === today.toDateString();
+  }), [events]);
+
+  function addMedication(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!medicationDraft.name.trim()) return;
+    setMedications((current) => [...current, { ...medicationDraft, id: createId() }]);
+    setMedicationDraft({ name: '', strength: '', instructions: '', schedule: '' });
+    setShowMedicationForm(false);
+  }
+
+  function recordDose(medicationId: string, status: DoseEventStatus) {
+    setEvents((current) => [...current, {
+      id: createId(),
+      occurrenceId: medicationId,
+      status,
+      reportedAt: new Date().toISOString(),
+    }]);
+  }
+
+  function addAppointment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!appointmentDraft.title.trim() || !appointmentDraft.startsAt) return;
+    setAppointments((current) => [...current, { ...appointmentDraft, id: createId() }]);
+    setAppointmentDraft({ title: '', clinician: '', startsAt: '' });
+    setShowAppointmentForm(false);
+  }
+
+  function addMeasurement(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!measurementDraft.kind.trim() || !measurementDraft.value.trim() || !measurementDraft.unit.trim()) return;
+    setMeasurements((current) => [...current, { ...measurementDraft, id: createId(), measuredAt: new Date().toISOString() }]);
+    setMeasurementDraft({ kind: '', value: '', unit: '' });
+    setShowMeasurementForm(false);
+  }
+
+  const title = navigation.find((item) => item.id === section)?.label ?? 'تنظیمات';
+
   return (
-    <main className="shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="Wanger MedTrack home">
+    <main className="app-shell" dir="rtl">
+      <aside className="sidebar">
+        <a className="brand" href="#" onClick={() => setSection('overview')}>
           <span className="brand-mark">W</span>
-          <span>Wanger <strong>MedTrack</strong></span>
+          <span className="brand-name">Wanger <strong>MedTrack</strong></span>
         </a>
-        <span className="status">Early development</span>
-      </header>
-
-      <section className="hero">
-        <div className="eyebrow">PERSONAL HEALTH MANAGEMENT</div>
-        <h1>Your health information,<br /><span>more organized.</span></h1>
-        <p className="intro">
-          A calmer place to manage medication routines, keep health records,
-          and prepare for conversations with your care team.
-        </p>
-        <div className="notice" role="note">
-          <strong>Important</strong>
-          <span>MedTrack is an organizational tool, not a source of medical advice. It never tells you how to change or make up a dose.</span>
+        <div className="sidebar-label">فضای سلامت</div>
+        <nav className="main-nav" aria-label="ناوبری اصلی">
+          {navigation.map((item) => (
+            <button key={item.id} className={section === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setSection(item.id)}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <span>{item.label}</span>
+              {item.id === 'assistant' && <span className="nav-soon">آزمایشی</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <button className={section === 'settings' ? 'nav-item active' : 'nav-item'} onClick={() => setSection('settings')}>
+            <span className="nav-icon" aria-hidden="true">⚙</span>
+            <span>تنظیمات</span>
+          </button>
+          <div className="profile-placeholder"><span className="avatar">؟</span><span><strong>حساب کاربری</strong><small>اتصال حساب در فاز بعدی</small></span></div>
         </div>
-      </section>
+      </aside>
 
-      <section className="feature-grid" aria-label="Platform capabilities">
-        {features.map((feature) => (
-          <article className="feature-card" key={feature.title}>
-            <span className="feature-icon" aria-hidden="true">{feature.icon}</span>
-            <h2>{feature.title}</h2>
-            <p>{feature.description}</p>
-          </article>
-        ))}
-      </section>
+      <section className="workspace">
+        <header className="page-header">
+          <div><span className="breadcrumb">Wanger MedTrack /</span><h1>{title}</h1></div>
+          <span className="preview-pill"><i /> پیش‌نمایش توسعه</span>
+        </header>
 
-      <footer>
-        <span>Wanger MedTrack · {new Date().getFullYear()}</span>
-        <span>Privacy-first by design</span>
-      </footer>
+        <div className="preview-warning" role="status">
+          <span className="warning-icon">!</span>
+          <p><strong>حالت پیش‌نمایش:</strong> اطلاعاتی که اینجا وارد می‌کنی فقط در حافظه همین صفحه می‌ماند و با بارگذاری مجدد پاک می‌شود. تا راه‌اندازی ورود امن و پایگاه داده، اطلاعات واقعی سلامت وارد نکن.</p>
+        </div>
+
+        {section === 'overview' && (
+          <>
+            <section className="welcome-panel">
+              <div><span className="eyebrow">مدیریت سلامت، بدون شلوغی</span><h2>سلامتت را منظم‌تر دنبال کن.</h2><p>داروها، رویدادهای مصرف، قرارهای پزشکی و اندازه‌گیری‌ها را در یک فضای یکپارچه مدیریت کن.</p></div>
+              <div className="welcome-art" aria-hidden="true"><span>✳</span><b>+</b><i>⌁</i></div>
+            </section>
+            <div className="stats-grid">
+              <Stat label="داروهای فعال" value={medications.length} detail="داروهای ثبت‌شده در این پیش‌نمایش" />
+              <Stat label="رویدادهای امروز" value={todayEvents.length} detail="گزارش‌های ثبت‌شده توسط کاربر" />
+              <Stat label="قرارهای آینده" value={appointments.filter((a) => new Date(a.startsAt).getTime() >= Date.now()).length} detail="قرارهای ثبت‌شده" />
+              <Stat label="اندازه‌گیری‌ها" value={measurements.length} detail="اندازه‌گیری‌های ثبت‌شده" />
+            </div>
+            <div className="content-grid">
+              <section className="panel"><div className="panel-heading"><div><span className="eyebrow">پیگیری روزانه</span><h3>داروهای من</h3></div><button className="text-button" onClick={() => setSection('medications')}>مشاهده همه</button></div>
+                {medications.length === 0 ? <EmptyState title="هنوز دارویی ثبت نشده" text="بعد از اتصال امن حساب، می‌توانی فهرست داروهایت را مدیریت کنی." action="افزودن دارو" onAction={() => { setSection('medications'); setShowMedicationForm(true); }} /> : medications.slice(0, 4).map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => e.occurrenceId === med.id)} onRecord={recordDose} />)}
+              </section>
+              <section className="panel"><div className="panel-heading"><div><span className="eyebrow">برنامه‌ریزی</span><h3>قرارهای پیش رو</h3></div><button className="text-button" onClick={() => setSection('appointments')}>مشاهده همه</button></div>
+                {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="قرارهای پزشکی و زمان مراجعه را یکجا نگه دار." action="ثبت قرار" onAction={() => { setSection('appointments'); setShowAppointmentForm(true); }} /> : appointments.slice(0, 3).map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'} · {formatDate(item.startsAt)}</small></div></div>)}
+              </section>
+            </div>
+          </>
+        )}
+
+        {section === 'medications' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">فهرست درمان</span><h3>داروها</h3><p className="muted">اطلاعات دارو را مطابق دستور پزشک یا برچسب دارو ثبت کن.</p></div><button className="primary-button" onClick={() => setShowMedicationForm(true)}>＋ افزودن دارو</button></div>
+          {showMedicationForm && <form className="entry-form" onSubmit={addMedication}><label>نام دارو<input required value={medicationDraft.name} onChange={(e) => setMedicationDraft({ ...medicationDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationDraft.strength} onChange={(e) => setMedicationDraft({ ...medicationDraft, strength: e.target.value })} placeholder="مثلاً ۵۰ میلی‌گرم" /></label><label>دستور ثبت‌شده<input value={medicationDraft.instructions} onChange={(e) => setMedicationDraft({ ...medicationDraft, instructions: e.target.value })} placeholder="عین دستور پزشک" /></label><label>برنامه زمانی<input value={medicationDraft.schedule} onChange={(e) => setMedicationDraft({ ...medicationDraft, schedule: e.target.value })} placeholder="مثلاً طبق نسخه" /></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMedicationForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
+          {medications.length === 0 ? <EmptyState title="فهرست داروها خالی است" text="در نسخه نهایی، داروها و نسخه‌های زمانی با تاریخچه تغییرات ذخیره خواهند شد." /> : medications.map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => e.occurrenceId === med.id)} onRecord={recordDose} />)}
+        </section>}
+
+        {section === 'dose-log' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">تاریخچه رویدادها</span><h3>سوابق مصرف</h3><p className="muted">وضعیت‌ها فقط گزارش کاربر هستند و اثبات مصرف دارو محسوب نمی‌شوند.</p></div></div>
+          {events.length === 0 ? <EmptyState title="هنوز رویدادی ثبت نشده" text="برای هر دارو می‌توانی وضعیت گزارش‌شده را ثبت کنی." /> : [...events].reverse().map((event) => <div className="list-row" key={event.id}><span className="list-icon">✓</span><div><strong>{medications.find((m) => m.id === event.occurrenceId)?.name ?? 'دارو'}</strong><small>{statusLabel(event.status)} · {formatDate(event.reportedAt)}</small></div></div>)}
+        </section>}
+
+        {section === 'appointments' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">مراجعه و پیگیری</span><h3>قرارهای پزشکی</h3></div><button className="primary-button" onClick={() => setShowAppointmentForm(true)}>＋ ثبت قرار</button></div>
+          {showAppointmentForm && <form className="entry-form" onSubmit={addAppointment}><label>عنوان قرار<input required value={appointmentDraft.title} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, title: e.target.value })} /></label><label>پزشک / مرکز<input value={appointmentDraft.clinician} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, clinician: e.target.value })} /></label><label>تاریخ و زمان<input required type="datetime-local" value={appointmentDraft.startsAt} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, startsAt: e.target.value })} /></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowAppointmentForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
+          {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="در نسخه نهایی امکان یادآوری قرارها و ثبت نتیجه مراجعه اضافه می‌شود." /> : appointments.map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician} · {formatDate(item.startsAt)}</small></div></div>)}
+        </section>}
+
+        {section === 'measurements' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">روندهای شخصی</span><h3>اندازه‌گیری‌ها</h3></div><button className="primary-button" onClick={() => setShowMeasurementForm(true)}>＋ ثبت اندازه‌گیری</button></div>
+          {showMeasurementForm && <form className="entry-form" onSubmit={addMeasurement}><label>نوع اندازه‌گیری<input required value={measurementDraft.kind} onChange={(e) => setMeasurementDraft({ ...measurementDraft, kind: e.target.value })} placeholder="مثلاً فشار خون" /></label><label>مقدار<input required value={measurementDraft.value} onChange={(e) => setMeasurementDraft({ ...measurementDraft, value: e.target.value })} /></label><label>واحد<input required value={measurementDraft.unit} onChange={(e) => setMeasurementDraft({ ...measurementDraft, unit: e.target.value })} /></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMeasurementForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
+          {measurements.length === 0 ? <EmptyState title="اندازه‌گیری‌ای ثبت نشده" text="نسخه نهایی روند تغییرات را بدون نتیجه‌گیری تشخیصی نمایش می‌دهد." /> : measurements.map((item) => <div className="list-row" key={item.id}><span className="list-icon">⌁</span><div><strong>{item.kind}: {item.value} {item.unit}</strong><small>{formatDate(item.measuredAt)}</small></div></div>)}
+        </section>}
+
+        {section === 'documents' && <Placeholder title="مدارک پزشکی" text="آپلود امن فایل، فضای ذخیره‌سازی خصوصی، لینک دانلود موقت و کنترل دسترسی در فاز مدارک پزشکی پیاده‌سازی می‌شود." />}
+        {section === 'reports' && <Placeholder title="گزارش‌ها و روندها" text="گزارش‌های توصیفی بر پایه رویدادهای ثبت‌شده ساخته می‌شوند. هیچ شاخصی به‌عنوان توصیه درمانی یا ارزیابی پزشکی نمایش داده نخواهد شد." />}
+        {section === 'assistant' && <Placeholder title="دستیار هوشمند" text="دستیار تا زمان تکمیل درگاه امن، رضایت آگاهانه، محدودیت‌های ایمنی و آزمون‌های ارزیابی غیرفعال است. این بخش تشخیص یا توصیه دوز ارائه نخواهد کرد." />}
+        {section === 'settings' && <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب، زبان، منطقه زمانی، اعلان‌ها، خروجی داده و حذف حساب پس از اتصال سرویس هویت فعال می‌شوند." />}
+        <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
+      </section>
     </main>
   );
+}
+
+function Stat({ label, value, detail }: { label: string; value: number; detail: string }) {
+  return <article className="stat-card"><span>{label}</span><strong>{value.toLocaleString('fa-IR')}</strong><small>{detail}</small></article>;
+}
+
+function EmptyState({ title, text, action, onAction }: { title: string; text: string; action?: string; onAction?: () => void }) {
+  return <div className="empty-state"><span className="empty-mark">＋</span><strong>{title}</strong><p>{text}</p>{action && onAction && <button className="text-button" onClick={onAction}>{action}</button>}</div>;
+}
+
+function MedicationRow({ medication, events, onRecord }: { medication: Medication; events: DoseEvent[]; onRecord: (id: string, status: DoseEventStatus) => void }) {
+  const status = getDoseStatus(events);
+  return <div className="medication-row"><div className="med-icon">＋</div><div className="med-info"><strong>{medication.name}</strong><small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور و زمان‌بندی ثبت نشده'}</small><span className="dose-state">{events.length ? `آخرین وضعیت: ${statusLabel(status as DoseEventStatus)}` : 'هنوز وضعیتی گزارش نشده'}</span></div><div className="dose-actions"><button onClick={() => onRecord(medication.id, 'taken')} aria-label={`ثبت مصرف ${medication.name}`}>مصرف شد</button><button onClick={() => onRecord(medication.id, 'skipped')}>مصرف نشد</button><button onClick={() => onRecord(medication.id, 'uncertain')}>نامشخص</button></div></div>;
+}
+
+function statusLabel(status: DoseEventStatus | 'not_recorded') {
+  return ({ taken: 'مصرف شد', skipped: 'مصرف نشد', uncertain: 'نامشخص', not_recorded: 'ثبت نشده' })[status];
+}
+
+function Placeholder({ title, text }: { title: string; text: string }) {
+  return <section className="panel full-panel"><span className="eyebrow">در نقشه توسعه محصول</span><h3>{title}</h3><div className="empty-state"><span className="empty-mark">✳</span><strong>این بخش هنوز فعال نشده</strong><p>{text}</p></div></section>;
 }
