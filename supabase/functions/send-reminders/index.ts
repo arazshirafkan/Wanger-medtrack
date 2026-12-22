@@ -56,6 +56,18 @@ Deno.serve(async (request) => {
   }
 
   const now = new Date();
+  const staleBefore = new Date(now.getTime() - 5 * 60_000).toISOString();
+  await db.from("notification_jobs")
+    .update({ status: "failed", processing_started_at: null })
+    .eq("status", "processing")
+    .lt("processing_started_at", staleBefore)
+    .gte("attempts", 5);
+  await db.from("notification_jobs")
+    .update({ status: "pending", processing_started_at: null, next_attempt_at: now.toISOString() })
+    .eq("status", "processing")
+    .lt("processing_started_at", staleBefore)
+    .lt("attempts", 5);
+
   const due = await db.from("notification_jobs")
     .select("id,user_id,occurrence_id,scheduled_for,attempts")
     .eq("status", "pending")
@@ -74,7 +86,7 @@ Deno.serve(async (request) => {
 
   for (const job of due.data ?? []) {
     const claim = await db.from("notification_jobs")
-      .update({ status: "processing", attempts: job.attempts + 1 })
+       .update({ status: "processing", attempts: job.attempts + 1, processing_started_at: now.toISOString() })
       .eq("id", job.id)
       .eq("status", "pending")
       .select("id")
@@ -96,14 +108,15 @@ Deno.serve(async (request) => {
       await db.from("notification_jobs").update({
         status: job.attempts + 1 >= 5 ? "failed" : "pending",
         next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** job.attempts) * 60_000).toISOString(),
+        processing_started_at: null,
       }).eq("id", job.id);
       failed++;
       continue;
     }
 
     const prefs = prefsResult.data;
-    if (prefs?.enabled !== true) {
-      await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null }).eq("id", job.id);
+    if (prefs?.enabled === false) {
+      await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null, processing_started_at: null }).eq("id", job.id);
       cancelled++;
       continue;
     }
@@ -113,6 +126,7 @@ Deno.serve(async (request) => {
       await db.from("notification_jobs").update({
         status: "pending",
         next_attempt_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+        processing_started_at: null,
       }).eq("id", job.id);
       deferred++;
       continue;
@@ -161,16 +175,17 @@ Deno.serve(async (request) => {
     }
 
     if (accepted > 0) {
-      await db.from("notification_jobs").update({ status: "sent", next_attempt_at: null }).eq("id", job.id);
+      await db.from("notification_jobs").update({ status: "sent", next_attempt_at: null, processing_started_at: null }).eq("id", job.id);
       sent++;
     } else if (transientFailure && job.attempts + 1 < 5) {
       await db.from("notification_jobs").update({
         status: "pending",
         next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** job.attempts) * 60_000).toISOString(),
+        processing_started_at: null,
       }).eq("id", job.id);
       deferred++;
     } else {
-      await db.from("notification_jobs").update({ status: "failed", next_attempt_at: null }).eq("id", job.id);
+      await db.from("notification_jobs").update({ status: "failed", next_attempt_at: null, processing_started_at: null }).eq("id", job.id);
       failed++;
     }
   }
