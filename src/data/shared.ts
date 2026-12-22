@@ -2,7 +2,6 @@ import { supabase } from '../lib/supabase';
 
 export interface SharedHealthWorkspace {
   ownerId: string;
-  ownerEmail: string | null;
   scopes: string[];
   medications: Array<{ id: string; name: string; strength: string | null; instructions: string | null }>;
   appointments: Array<{ id: string; title: string; clinician: string | null; startsAt: string }>;
@@ -41,7 +40,6 @@ export async function loadSharedHealthWorkspaces(granteeId: string): Promise<Sha
     }
     return {
       ownerId: grant.owner_user_id,
-      ownerEmail: grant.grantee_email,
       scopes: grant.scopes,
       medications: (medications.data ?? []).map((row: { id: string; display_name: string; strength: string | null; instructions: string | null }) => ({
         id: row.id, name: row.display_name, strength: row.strength, instructions: row.instructions,
