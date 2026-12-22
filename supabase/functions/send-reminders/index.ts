@@ -1,5 +1,6 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
+import { isAllowedPushEndpoint } from "./policy.ts";
 
 type SubscriptionRow = {
   id: string;
@@ -142,6 +143,16 @@ Deno.serve(async (request) => {
     let accepted = 0;
     let transientFailure = false;
     for (const subscription of subscriptions) {
+      if (!isAllowedPushEndpoint(subscription.endpoint)) {
+        await db.from("notification_attempts").insert({
+          job_id: job.id,
+          user_id: job.user_id,
+          outcome: "error",
+          provider_code: "invalid_push_endpoint",
+        });
+        await db.from("push_subscriptions").delete().eq("id", subscription.id);
+        continue;
+      }
       try {
         await webpush.sendNotification({
           endpoint: subscription.endpoint,
