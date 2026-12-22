@@ -1,0 +1,70 @@
+-- Run with Supabase CLI against a disposable local/test database after migrations.
+-- This script creates only synthetic users and rolls every change back.
+begin;
+
+insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values
+  ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'medtrack-a@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'medtrack-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
+on conflict (id) do nothing;
+
+insert into public.medications (id, user_id, display_name)
+values
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Synthetic medication A'),
+  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Synthetic medication B');
+
+insert into public.medication_schedule_versions (id, medication_id, user_id, effective_from, schedule_timezone, schedule)
+values
+  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC', '[]'::jsonb),
+  ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', now(), 'UTC', '[]'::jsonb);
+
+insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
+values
+  ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+
+do $$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 1 then raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count; end if;
+
+  begin
+    insert into public.medications (user_id, display_name)
+    values ('10000000-0000-4000-8000-000000000002', 'Cross-tenant write attempt');
+    raise exception 'RLS failure: cross-tenant medication insert unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.dose_occurrences (medication_id, schedule_version_id, user_id, scheduled_for, timezone)
+    values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
+    raise exception 'Ownership failure: cross-tenant schedule reference unexpectedly succeeded';
+  exception when foreign_key_violation then
+    null;
+  end;
+
+  insert into public.dose_events (occurrence_id, user_id, event_type)
+  values ('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'taken');
+
+  update public.dose_events set note = 'tampered' where user_id = '10000000-0000-4000-8000-000000000001';
+  if found then raise exception 'Append-only failure: authenticated client updated a dose event'; end if;
+
+  delete from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001';
+  if found then raise exception 'Append-only failure: authenticated client deleted a dose event'; end if;
+end $$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+
+do $$
+declare visible_count integer;
+begin
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 1 then raise exception 'RLS failure: user B should see only their own medication, got %', visible_count; end if;
+end $$;
+
+reset role;
+rollback;
