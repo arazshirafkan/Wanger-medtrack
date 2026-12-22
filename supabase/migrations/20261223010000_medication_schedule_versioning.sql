@@ -38,8 +38,7 @@ with check (user_id = (select auth.uid()));
 create or replace function public.revise_medication_schedule(
   p_medication_id uuid,
   p_schedule jsonb,
-  p_timezone text,
-  p_effective_from timestamptz default now()
+  p_timezone text
 )
 returns uuid
 language plpgsql
@@ -51,12 +50,11 @@ declare
   v_new_version_id uuid;
   v_time text;
   v_days jsonb;
+  v_last_effective_from timestamptz;
+  v_effective_from timestamptz;
 begin
   if v_user_id is null then
     raise exception 'Authentication required';
-  end if;
-  if p_effective_from is null then
-    raise exception 'A schedule effective timestamp is required';
   end if;
   if p_timezone is null or length(trim(p_timezone)) = 0 or not exists (
     select 1 from pg_timezone_names where name = p_timezone
@@ -99,16 +97,17 @@ begin
     raise exception 'Medication not found or not active';
   end if;
 
-  if exists (
-    select 1 from public.medication_schedule_versions
-    where medication_id = p_medication_id and user_id = v_user_id
-      and effective_from >= p_effective_from
-  ) then
-    raise exception 'New schedule version must start after the previous version';
-  end if;
+  select max(effective_from) into v_last_effective_from
+    from public.medication_schedule_versions
+   where medication_id = p_medication_id and user_id = v_user_id;
+
+  v_effective_from := greatest(
+    clock_timestamp(),
+    coalesce(v_last_effective_from + interval '1 microsecond', clock_timestamp())
+  );
 
   update public.medication_schedule_versions
-     set effective_until = p_effective_from
+     set effective_until = v_effective_from
    where medication_id = p_medication_id
      and user_id = v_user_id
      and effective_until is null;
@@ -116,12 +115,12 @@ begin
   insert into public.medication_schedule_versions (
     medication_id, user_id, effective_from, schedule_timezone, schedule, source
   ) values (
-    p_medication_id, v_user_id, p_effective_from, p_timezone, p_schedule, 'user_entered'
+    p_medication_id, v_user_id, v_effective_from, p_timezone, p_schedule, 'user_entered'
   ) returning id into v_new_version_id;
 
   return v_new_version_id;
 end;
 $$;
 
-revoke all on function public.revise_medication_schedule(uuid, jsonb, text, timestamptz) from public;
+revoke all on function public.revise_medication_schedule(uuid, jsonb, text) from public;
 grant execute on function public.revise_medication_schedule(uuid, jsonb, text, timestamptz) to authenticated;
