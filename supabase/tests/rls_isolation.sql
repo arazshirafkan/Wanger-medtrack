@@ -165,7 +165,7 @@ begin
 
   delete from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001';
   if found then raise exception 'Append-only failure: authenticated client deleted a dose event'; end if;
-end; $;
+end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
@@ -186,7 +186,7 @@ begin
   if (select count(*) from storage.objects) <> 0 then
     raise exception 'Storage RLS failure: user B must not see user A document objects';
   end if;
-end; $;
+end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
@@ -199,7 +199,7 @@ begin
     now() + interval '30 days'
   ) into v_grant_id;
   perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
-end; $;
+end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
@@ -226,14 +226,14 @@ begin
   if found then
     raise exception 'Caregiver permission failure: read-only grant allowed a medication update';
   end if;
-end; $;
+end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
 do $$
 begin
   perform public.revoke_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
-end; $;
+end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
@@ -244,7 +244,7 @@ begin
   if visible_count <> 1 then
     raise exception 'Revocation failure: shared access remained after revocation, got % medication rows', visible_count;
   end if;
-end; $;
+end; $$;
 
 reset role;
 rollback;
