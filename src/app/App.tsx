@@ -283,6 +283,7 @@ export default function App() {
 
   return (
     <main className="app-shell" dir="rtl">
+      <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
       <aside className="sidebar">
         <a className="brand" href="#" onClick={() => setSection('overview')}>
           <span className="brand-mark">W</span>
@@ -307,7 +308,7 @@ export default function App() {
         </div>
       </aside>
 
-      <section className="workspace">
+      <section className="workspace" id="main-content" tabIndex={-1}>
         <header className="page-header">
           <div><span className="breadcrumb">Wanger MedTrack /</span><h1>{title}</h1></div>
           <span className="preview-pill"><i /> {configured ? 'حساب متصل' : 'پیش‌نمایش توسعه'}</span>
