@@ -211,6 +211,13 @@ export default function App() {
 
   async function recordDose(occurrenceId: string, status: DoseEventStatus) {
     if (pendingDoseOccurrences.current.has(occurrenceId)) return;
+    const previousEvent = [...events]
+      .filter((event) => event.occurrenceId === occurrenceId)
+      .sort((a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt))[0];
+    if (previousEvent?.status === status) {
+      setDataError('همین وضعیت قبلاً ثبت شده است. برای اصلاح، وضعیت درست را انتخاب کن.');
+      return;
+    }
     pendingDoseOccurrences.current.add(occurrenceId);
     setDataError('');
     const keyName = `${occurrenceId}:${status}`;
@@ -218,7 +225,7 @@ export default function App() {
     pendingDoseKeys.current.set(keyName, idempotencyKey);
     try {
       const event = configured && user
-        ? await recordDoseEvent(user.id, occurrenceId, status, '', undefined, idempotencyKey)
+        ? await recordDoseEvent(user.id, occurrenceId, status, '', previousEvent?.id, idempotencyKey)
         : { id: createId(), occurrenceId, status, reportedAt: new Date().toISOString() };
       pendingDoseKeys.current.delete(keyName);
       setEvents((current) => current.some((item) => item.id === event.id) ? current : [...current, event]);
