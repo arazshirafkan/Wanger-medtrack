@@ -162,3 +162,81 @@ export async function resolveMedicalCondition(userId: string, conditionId: strin
     .eq('user_id', userId);
   if (error) throw error;
 }
+
+export interface PrescriptionRecord {
+  id: string;
+  medicationId: string;
+  medicationName: string;
+  prescriber: string;
+  pharmacy: string;
+  prescribedOn: string | null;
+  expiresOn: string | null;
+  instructions: string;
+}
+
+export interface MedicationChoice {
+  id: string;
+  name: string;
+}
+
+export async function loadMedicationChoices(userId: string): Promise<MedicationChoice[]> {
+  const { data, error } = await client().from('medications')
+    .select('id, display_name')
+    .eq('user_id', userId)
+    .eq('status', 'active')
+    .order('display_name');
+  if (error) throw error;
+  return (data ?? []).map((row) => ({ id: row.id, name: row.display_name }));
+}
+
+export async function loadPrescriptionRecords(userId: string): Promise<PrescriptionRecord[]> {
+  const db = client();
+  const [prescriptions, medications] = await Promise.all([
+    db.from('prescriptions')
+      .select('id, medication_id, prescriber, pharmacy, prescribed_on, expires_on, instructions')
+      .eq('user_id', userId)
+      .order('prescribed_on', { ascending: false }),
+    db.from('medications')
+      .select('id, display_name')
+      .eq('user_id', userId),
+  ]);
+  if (prescriptions.error) throw prescriptions.error;
+  if (medications.error) throw medications.error;
+  const names = new Map((medications.data ?? []).map((row) => [row.id, row.display_name]));
+  return (prescriptions.data ?? []).map((row) => ({
+    id: row.id,
+    medicationId: row.medication_id,
+    medicationName: names.get(row.medication_id) ?? 'دارو',
+    prescriber: row.prescriber ?? '',
+    pharmacy: row.pharmacy ?? '',
+    prescribedOn: row.prescribed_on,
+    expiresOn: row.expires_on,
+    instructions: row.instructions ?? '',
+  }));
+}
+
+export async function savePrescriptionRecord(
+  userId: string,
+  input: {
+    medicationId: string;
+    prescriber: string;
+    pharmacy: string;
+    prescribedOn: string;
+    expiresOn: string;
+    instructions: string;
+  },
+): Promise<void> {
+  if (input.prescribedOn && input.expiresOn && input.expiresOn < input.prescribedOn) {
+    throw new Error('تاریخ انقضای نسخه نمی‌تواند قبل از تاریخ صدور باشد.');
+  }
+  const { error } = await client().from('prescriptions').insert({
+    user_id: userId,
+    medication_id: input.medicationId,
+    prescriber: input.prescriber.trim() || null,
+    pharmacy: input.pharmacy.trim() || null,
+    prescribed_on: input.prescribedOn || null,
+    expires_on: input.expiresOn || null,
+    instructions: input.instructions.trim() || null,
+  });
+  if (error) throw error;
+}
