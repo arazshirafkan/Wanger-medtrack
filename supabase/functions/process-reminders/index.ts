@@ -101,10 +101,15 @@ Deno.serve(async (request: Request) => {
   const now = new Date();
   const staleBefore = new Date(now.getTime() - 30 * 60_000).toISOString();
   await db.from("notification_jobs").update({
+    status: "failed",
+    processing_started_at: null,
+  }).eq("status", "processing").gte("attempts", 5).lt("processing_started_at", staleBefore);
+
+  await db.from("notification_jobs").update({
     status: "pending",
     processing_started_at: null,
     next_attempt_at: now.toISOString(),
-  }).eq("status", "processing").lt("processing_started_at", staleBefore);
+  }).eq("status", "processing").lt("attempts", 5).lt("processing_started_at", staleBefore);
 
   const { data: jobs, error: jobsError } = await db
     .from("notification_jobs")
@@ -223,7 +228,7 @@ Deno.serve(async (request: Request) => {
       continue;
     }
 
-    const validSubscriptions = [];
+    const validSubscriptions: Array<{ id: string; endpoint: string; p256dh: string; auth_secret: string }> = [];
     for (const subscription of subscriptions) {
       if (isAllowedPushEndpoint(subscription.endpoint)) {
         validSubscriptions.push(subscription);
