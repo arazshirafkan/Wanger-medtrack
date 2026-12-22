@@ -86,7 +86,7 @@ export default function App() {
       if (active) setWorkspaceLoading(false);
     });
     return () => { active = false; };
-  }, [configured, user?.id]);
+  }, [configured, user]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
