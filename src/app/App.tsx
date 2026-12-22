@@ -375,6 +375,3 @@ function statusLabel(status: DoseStatus) {
   return ({ taken: 'مصرف شد', skipped: 'مصرف نشد', uncertain: 'نامشخص', not_recorded: 'ثبت نشده' })[status];
 }
 
-function Placeholder({ title, text }: { title: string; text: string }) {
-  return <section className="panel full-panel"><span className="eyebrow">در نقشه توسعه محصول</span><h3>{title}</h3><div className="empty-state"><span className="empty-mark">✳</span><strong>این بخش هنوز فعال نشده</strong><p>{text}</p></div></section>;
-}
