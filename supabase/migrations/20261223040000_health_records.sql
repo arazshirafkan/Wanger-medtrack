@@ -60,5 +60,14 @@ using (user_id = (select auth.uid()))
 with check (user_id = (select auth.uid()));
 
 alter table public.medical_documents
+  add constraint medical_documents_id_user_unique unique (id, user_id);
+
+alter table public.prescriptions
+  add constraint prescriptions_source_document_owner_fk
+  foreign key (source_document_id, user_id)
+  references public.medical_documents(id, user_id)
+  on delete set null (source_document_id);
+
+alter table public.medical_documents
   add constraint medical_documents_allowed_mime_type
   check (media_type in ('application/pdf', 'image/jpeg', 'image/png', 'image/webp'));
