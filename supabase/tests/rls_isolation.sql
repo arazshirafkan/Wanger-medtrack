@@ -111,7 +111,7 @@ declare
   occurrence_count integer;
   created_medication_id uuid;
   old_schedule_id uuid;
-  old_occurrence_count integer;
+  old_occurrence_id uuid;
   old_schedule_count integer;
   rejected boolean := false;
   error_message text;
@@ -209,15 +209,25 @@ begin
     and user_id = '10000000-0000-4000-8000-000000000001'
     and effective_until is null;
 
-  select count(*) into old_occurrence_count
+  select id into old_occurrence_id
   from public.dose_occurrences
   where medication_id = created_medication_id
     and schedule_version_id = old_schedule_id
-    and scheduled_for < now();
+    and scheduled_for >= now()
+  order by scheduled_for
+  limit 1;
 
-  if old_occurrence_count = 0 then
-    raise exception 'Schedule revision setup failure: no historical occurrence was generated';
+  if old_occurrence_id is null then
+    raise exception 'Schedule revision setup failure: no future occurrence was generated';
   end if;
+
+  perform public.record_dose_event(
+    old_occurrence_id,
+    'taken',
+    '50000000-0000-4000-8000-000000000003',
+    'Synthetic event to preserve history',
+    null
+  );
 
   perform public.save_medication_with_schedule(
     created_medication_id,
@@ -245,12 +255,14 @@ begin
   end if;
 
   if not exists (
-    select 1 from public.dose_occurrences
-    where medication_id = created_medication_id
-      and schedule_version_id = old_schedule_id
-      and scheduled_for < now()
+    select 1
+    from public.dose_occurrences o
+    join public.dose_events e on e.occurrence_id = o.id and e.user_id = o.user_id
+    where o.id = old_occurrence_id
+      and o.schedule_version_id = old_schedule_id
+      and e.event_type = 'taken'
   ) then
-    raise exception 'Schedule revision failure: historical occurrence was not preserved';
+    raise exception 'Schedule revision failure: reported occurrence and event history were not preserved';
   end if;
 
   select count(*) into occurrence_count
