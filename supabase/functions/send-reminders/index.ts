@@ -134,7 +134,7 @@ Deno.serve(async (request) => {
 
     const subscriptions = (subsResult.data ?? []) as SubscriptionRow[];
     if (subscriptions.length === 0) {
-      await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null }).eq("id", job.id);
+      await db.from("notification_jobs").update({ status: "cancelled", next_attempt_at: null, processing_started_at: null }).eq("id", job.id);
       cancelled++;
       continue;
     }
