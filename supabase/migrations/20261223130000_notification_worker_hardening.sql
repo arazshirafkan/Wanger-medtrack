@@ -166,3 +166,16 @@ revoke all on function public.cancel_reminder_after_dose_event() from public, an
 alter function public.generate_dose_occurrences(date, date) set row_security = off;
 alter function public.record_dose_event(uuid, text, uuid, text, uuid) set row_security = off;
 alter function public.revise_medication_schedule(uuid, jsonb, text) set row_security = off;
+
+alter function public.generate_dose_occurrences(date, date) owner to postgres;
+alter function public.generate_dose_occurrences(date, date) security definer;
+alter function public.generate_dose_occurrences(date, date) set row_security = off;
+alter function public.record_dose_event(uuid, text, uuid, text, uuid) owner to postgres;
+alter function public.record_dose_event(uuid, text, uuid, text, uuid) security definer;
+alter function public.record_dose_event(uuid, text, uuid, text, uuid) set row_security = off;
+alter function public.revise_medication_schedule(uuid, jsonb, text) owner to postgres;
+alter function public.revise_medication_schedule(uuid, jsonb, text) security definer;
+alter function public.revise_medication_schedule(uuid, jsonb, text) set row_security = off;
+alter function public.set_reminder_preferences(boolean, time, time, text) owner to postgres;
+alter function public.set_reminder_preferences(boolean, time, time, text) security definer;
+alter function public.set_reminder_preferences(boolean, time, time, text) set row_security = off;
