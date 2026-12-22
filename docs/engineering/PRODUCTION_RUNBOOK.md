@@ -5,7 +5,8 @@
 - Confirm current recurring project cost before provisioning.
 - Apply all migrations in order and run the live RLS acceptance suite with two independent users.
 - Configure Google OAuth client ID/secret in Google Cloud and Supabase Auth; exact redirect allowlist only.
-- Configure GitHub Pages to deploy from GitHub Actions and verify the HTTPS URL.
+- In repository Settings → Pages, enable GitHub Actions as the build/deployment source.
+- Add repository variable `PAGES_ENABLED=true` to enable the guarded Pages workflow, then run it once with `workflow_dispatch` and verify the HTTPS URL.
 - Set repository variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_VAPID_PUBLIC_KEY`.
 - Set Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_ORIGIN`.
 - Deploy Edge Functions with JWT verification enabled.
