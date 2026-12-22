@@ -19,14 +19,45 @@ export function isPushSupported(): boolean {
     && 'PushManager' in window;
 }
 
-export async function getPushEnabled(userId: string): Promise<boolean> {
+export interface ReminderPreferences {
+  enabled: boolean;
+  quietHoursStart: string;
+  quietHoursEnd: string;
+}
+
+export async function getReminderPreferences(userId: string): Promise<ReminderPreferences> {
   const { data, error } = await client()
     .from('reminder_preferences')
-    .select('enabled')
+    .select('enabled, quiet_hours_start, quiet_hours_end')
     .eq('user_id', userId)
     .maybeSingle();
   if (error) throw error;
-  return Boolean(data?.enabled);
+  return {
+    enabled: Boolean(data?.enabled),
+    quietHoursStart: data?.quiet_hours_start?.slice(0, 5) ?? '',
+    quietHoursEnd: data?.quiet_hours_end?.slice(0, 5) ?? '',
+  };
+}
+
+export async function updateQuietHours(
+  userId: string,
+  enabled: boolean,
+  start: string,
+  end: string,
+): Promise<void> {
+  const timePattern = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+  if ((start && !timePattern.test(start)) || (end && !timePattern.test(end)) || Boolean(start) !== Boolean(end)) {
+    throw new Error('برای ساعات سکوت باید هر دو زمان معتبر و با قالب ۲۴ ساعته وارد شوند.');
+  }
+  const { error } = await client().from('reminder_preferences').upsert({
+    user_id: userId,
+    enabled,
+    quiet_hours_start: start || null,
+    quiet_hours_end: end || null,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' });
+  if (error) throw error;
 }
 
 export async function enablePushNotifications(userId: string): Promise<void> {
