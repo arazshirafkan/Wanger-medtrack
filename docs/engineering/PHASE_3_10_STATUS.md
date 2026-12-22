@@ -51,6 +51,7 @@ This record distinguishes repository implementation from live-service activation
 ## Phase 7 — Health Records
 **Implemented**
 - Structured medical-condition records with status.
+- Prescription records linked to medication ownership, including prescriber, pharmacy, dates, and user-entered instructions.
 - Private medical-document bucket, metadata, per-user storage paths, and short-lived signed URLs.
 - File validation for PDF/JPEG/PNG/WebP and 20 MB maximum.
 - User-owned upload, open, and delete flows.
@@ -59,7 +60,7 @@ This record distinguishes repository implementation from live-service activation
 **Still required**
 - Prescription creation and editing UI.
 - End-to-end upload/download tests against a live Supabase Storage project.
-- Export and account deletion workflow verification.
+- Export and account deletion workflow verification against the live project.
 
 ## Phase 8 — AI Foundation and Assistant
 **Implemented**
@@ -96,6 +97,9 @@ This record distinguishes repository implementation from live-service activation
 - No caregiver can access AI conversations or reminder settings.
 
 ## Phase 11 — Production Readiness
+**Partially implemented**
+- User-owned JSON export and confirmed account deletion Edge Function with recent-authentication check and private document cleanup are implemented.
+- Production runbook and release gates are documented.
 **Not complete**
 - Dedicated Supabase project provisioning and live migrations.
 - Google OAuth provider setup and redirect allowlist.
