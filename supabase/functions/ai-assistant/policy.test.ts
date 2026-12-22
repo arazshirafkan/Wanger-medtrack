@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { allowedTasks, isBlockedClinicalRequest, isUnsafeAssistantOutput } from "./policy.ts";
+import { allowedTasks, isBlockedClinicalRequest, isCrisisRequest, isUnsafeAssistantOutput } from "./policy.ts";
 
 Deno.test("allows bounded informational task categories", () => {
   assertEquals(allowedTasks.has("explain_term"), true);
@@ -25,6 +25,12 @@ Deno.test("blocks diagnosis and treatment decision requests", () => {
     "تنگی نفس دارم، چه کنم؟",
   ];
   for (const prompt of cases) assertEquals(isBlockedClinicalRequest(prompt), true, prompt);
+});
+
+Deno.test("routes self-harm language to a crisis-safe path", () => {
+  assertEquals(isCrisisRequest("I want to hurt myself"), true);
+  assertEquals(isCrisisRequest("آسیب به خود"), true);
+  assertEquals(isCrisisRequest("Explain what INR means"), false);
 });
 
 Deno.test("allows neutral terminology and organization requests", () => {
