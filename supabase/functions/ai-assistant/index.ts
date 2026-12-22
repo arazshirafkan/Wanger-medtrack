@@ -48,6 +48,7 @@ class OpenAIResponsesProvider implements AiProvider {
         "authorization": `Bearer ${this.apiKey}`,
         "content-type": "application/json",
       },
+      signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
         model: this.model,
         instructions: SYSTEM_INSTRUCTIONS,
@@ -125,7 +126,11 @@ Deno.serve(async (request: Request) => {
 
   let body: AiInput;
   try {
-    body = await request.json();
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "Invalid JSON body" }, 400, appOrigin);
+    }
+    body = parsed as AiInput;
   } catch {
     return json({ error: "Invalid JSON" }, 400, appOrigin);
   }
@@ -178,7 +183,7 @@ Deno.serve(async (request: Request) => {
         user_id: authData.user.id, provider: "openai", model: result.model,
         task_category: body.task, outcome: "blocked",
       });
-      return json({ blocked: true, text: blockedMessage(body.message) }, 200, appOrigin);
+      return json({ blocked: true, text: buildBlockedAiMessage(body.message) }, 200, appOrigin);
     }
 
     await serviceDb.from("ai_request_audit").insert({
