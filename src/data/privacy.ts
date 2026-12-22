@@ -46,3 +46,9 @@ export async function exportUserHealthData(userId: string): Promise<void> {
   anchor.remove();
   URL.revokeObjectURL(url);
 }
+
+export async function deleteMyAccount(): Promise<void> {
+  const { data, error } = await client().functions.invoke('delete-account', { method: 'POST' });
+  if (error) throw error;
+  if (!data?.deleted) throw new Error('حذف حساب تأیید نشد.');
+}
