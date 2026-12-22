@@ -188,3 +188,9 @@ button{cursor:pointer}
 .grant-row small{font-size:9px;color:#8b9b91}
 .grant-active,.grant-revoked{font-size:9px;font-weight:700}
 .grant-active{color:#2e8057}.grant-revoked{color:#a46b55}
+
+.shared-workspace{margin:18px 0;padding:16px;border:1px solid #e3ece5;border-radius:12px;background:#fbfdfb}
+.shared-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.shared-heading strong{font-size:12px;color:#3e614d}
+.shared-heading small{font-size:9px;color:#99a79e}
+.shared-workspace .settings-group p{padding:3px 0}
