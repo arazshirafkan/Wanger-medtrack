@@ -17,10 +17,10 @@ profiles; user_preferences; medications; medication_schedule_versions; dose_occu
 Medication identity/catalog data is separate from a user's prescribed instructions. A medication record is not itself a prescription.
 
 ### Schedule versioning
-Changing a schedule creates a new immutable version with an effective timestamp. Historical occurrences remain linked to the version that generated them. The initial UI accepts explicit 24-hour local times and stores daily rules with an IANA timezone; it does not yet generate reminders or infer a dose.
+Changing a schedule creates a new immutable version with an effective timestamp. Historical occurrences remain linked to the version that generated them. The UI accepts explicit 24-hour local times and stores daily rules with an IANA timezone. A version is immutable after creation except that its effective interval may be closed once during atomic replacement. A partial unique index allows only one current version per medication. The server validates IANA timezones and the complete seven-day weekday set.
 
 ### Dose occurrence and events
-A dose occurrence represents a planned event, not proof of ingestion. Dose events record user-reported status and timestamp. Allowed states include taken, skipped, uncertain, and not_recorded. No automatic transition infers taken.
+A dose occurrence represents a planned event, not proof of ingestion. Server-side generation uses the schedule's IANA timezone and a bounded 31-day date window; a unique key prevents duplicate occurrences. Dose events record user-reported status and timestamp through an authenticated idempotent RPC. Allowed states include taken, skipped, uncertain, and not_recorded. No automatic transition infers taken. Corrections append a new event linked to the prior event and must belong to the same user and occurrence.
 
 ### Notifications
 Keep planned reminder jobs separate from delivery attempts. Track sent/accepted/failed responses without claiming that a person received or read a notification.
