@@ -1,3 +1,4 @@
+/* global self, URL */
 self.addEventListener('push', (event) => {
   let payload = {};
   try {
