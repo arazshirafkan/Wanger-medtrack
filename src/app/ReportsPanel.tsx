@@ -56,7 +56,7 @@ export default function ReportsPanel({ medications, occurrences, events, measure
   }
 
   return <section className="panel full-panel">
-    <span className="eyebrow">خلاصه توصیفی ۱۴ روز آینده</span>
+    <span className="eyebrow">خلاصه توصیفی ۱۴ روز گذشته و آینده</span>
     <h3>گزارش‌ها و روندها</h3>
     <p className="muted">این آمار فقط رویدادهای ثبت‌شده و برنامه‌های زمانی را توصیف می‌کند؛ شاخص تشخیصی یا ارزیابی کیفیت درمان نیست.</p>
     <div className="report-stats">
