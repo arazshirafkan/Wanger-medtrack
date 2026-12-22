@@ -44,3 +44,7 @@ Keep resource boundaries compatible with future FHIR mapping, but do not claim F
 
 ## Schedule generation
 Daily local-time rules are stored with an IANA timezone. Occurrences are generated idempotently and remain linked to the schedule version that created them. PostgreSQL's `AT TIME ZONE` behavior for DST gaps and overlaps is documented in `supabase/tests/schedule_dst.sql`; this behavior must be verified against the deployed PostgreSQL version before launch.
+
+
+## Medical conditions
+User-entered health-history entries are stored separately from medication records. Each entry is owner-scoped by RLS, carries an explicit source label, and is not represented as a diagnosis verified by the application. No automatic AI context retrieval is permitted.
