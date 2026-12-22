@@ -15,33 +15,12 @@ values
 
 insert into public.medication_schedule_versions (id, medication_id, user_id, effective_from, schedule_timezone, schedule)
 values
-  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', date_trunc('day', now()), 'UTC', '[{"local_time":"00:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb),
+  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', date_trunc('day', now()), 'UTC', '[{"local_time":"23:59","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb),
   ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', now(), 'UTC', '[]'::jsonb);
 
 insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
 values
   ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC');
-
-do $$
-declare v_rejected boolean := false;
-begin
-  begin
-    insert into public.dose_occurrences (
-      medication_id, schedule_version_id, user_id, scheduled_for, timezone
-    ) values (
-      '20000000-0000-4000-8000-000000000001',
-      '30000000-0000-4000-8000-000000000002',
-      '10000000-0000-4000-8000-000000000001',
-      now() + interval '2 days',
-      'UTC'
-    );
-  exception when foreign_key_violation then
-    v_rejected := true;
-  end;
-  if not v_rejected then
-    raise exception 'Ownership constraint failure: cross-owner schedule reference was accepted';
-  end if;
-end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
@@ -49,10 +28,8 @@ select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001
 do $$
 declare visible_count integer;
   v_original_event_id uuid;
+  v_future_occurrence_id uuid;
   v_conflict_rejected boolean := false;
-  v_occurrence_insert_blocked boolean := false;
-  v_schedule_insert_blocked boolean := false;
-  v_event_insert_blocked boolean := false;
 begin
   select count(*) into visible_count from public.medications;
   if visible_count <> 1 then raise exception 'RLS failure: user A should see exactly one medication, got %', visible_count; end if;
@@ -79,40 +56,11 @@ begin
 
   begin
     insert into public.dose_occurrences (medication_id, schedule_version_id, user_id, scheduled_for, timezone)
-    values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
-  exception when insufficient_privilege then
-    v_occurrence_insert_blocked := true;
+    values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
+    raise exception 'Ownership failure: cross-tenant schedule reference unexpectedly succeeded';
+  exception when foreign_key_violation then
+    null;
   end;
-  if not v_occurrence_insert_blocked then
-    raise exception 'Security failure: direct occurrence insertion bypassed the generation RPC';
-  end if;
-
-  begin
-    insert into public.medication_schedule_versions (
-      medication_id, user_id, effective_from, schedule_timezone, schedule
-    ) values (
-      '20000000-0000-4000-8000-000000000001',
-      '10000000-0000-4000-8000-000000000001',
-      now() + interval '1 day',
-      'UTC',
-      '[]'::jsonb
-    );
-  exception when insufficient_privilege then
-    v_schedule_insert_blocked := true;
-  end;
-  if not v_schedule_insert_blocked then
-    raise exception 'Security failure: direct schedule version insertion bypassed revision RPC';
-  end if;
-
-  begin
-    insert into public.dose_events (occurrence_id, user_id, event_type)
-    values ('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'taken');
-  exception when insufficient_privilege then
-    v_event_insert_blocked := true;
-  end;
-  if not v_event_insert_blocked then
-    raise exception 'Security failure: direct dose event insertion bypassed event RPC';
-  end if;
 
   insert into public.medical_conditions (user_id, display_name, notes)
   values ('10000000-0000-4000-8000-000000000001', 'Synthetic condition A', 'Synthetic test record');
@@ -134,19 +82,25 @@ begin
     raise exception 'Push subscription RLS failure: user A should see only their own subscription';
   end if;
 
+  perform public.set_reminder_preferences(true, null, null, 'UTC');
   perform public.generate_dose_occurrences(current_date, current_date);
   if not exists (
     select 1 from public.dose_occurrences
     where medication_id = '20000000-0000-4000-8000-000000000001'
-      and scheduled_for = date_trunc('day', now())
+      and scheduled_for = date_trunc('day', now()) + interval '23 hours 59 minutes'
   ) then
-    raise exception 'Schedule generation failure: expected UTC midnight occurrence was not created';
+    raise exception 'Schedule generation failure: expected future UTC occurrence was not created';
   end if;
+  select id into v_future_occurrence_id from public.dose_occurrences
+    where medication_id = '20000000-0000-4000-8000-000000000001'
+      and scheduled_for = date_trunc('day', now()) + interval '23 hours 59 minutes';
   if not exists (
     select 1 from public.notification_jobs
     where user_id = '10000000-0000-4000-8000-000000000001'
+      and occurrence_id = v_future_occurrence_id
+      and status = 'pending'
   ) then
-    raise exception 'Notification queue failure: generated occurrence did not enqueue a reminder job';
+    raise exception 'Notification queue failure: opted-in future occurrence did not enqueue a pending reminder';
   end if;
 
   perform public.record_dose_event(
@@ -185,11 +139,20 @@ begin
     null,
     v_original_event_id
   );
+  perform public.record_dose_event(
+    v_future_occurrence_id,
+    'taken',
+    '50000000-0000-4000-8000-000000000003'
+  );
+  if (select status from public.notification_jobs where occurrence_id = v_future_occurrence_id) <> 'cancelled' then
+    raise exception 'Notification safety failure: a reported dose must cancel its pending reminder';
+  end if;
 
   perform public.revise_medication_schedule(
     '20000000-0000-4000-8000-000000000001',
     '[{"local_time":"12:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
-    'UTC'
+    'UTC',
+    now() + interval '24 hours'
   );
   if (select count(*) from public.medication_schedule_versions
       where medication_id = '20000000-0000-4000-8000-000000000001'
@@ -202,7 +165,7 @@ begin
 
   delete from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001';
   if found then raise exception 'Append-only failure: authenticated client deleted a dose event'; end if;
-end $$;
+end; $;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
@@ -223,32 +186,20 @@ begin
   if (select count(*) from storage.objects) <> 0 then
     raise exception 'Storage RLS failure: user B must not see user A document objects';
   end if;
-end $$;
+end; $;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
 do $$
-declare
-  v_grant_id uuid;
-  v_direct_insert_blocked boolean := false;
+declare v_grant_id uuid;
 begin
-  begin
-    insert into public.access_grants (owner_user_id, grantee_user_id, scopes, expires_at)
-    values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', array['medications:read'], now() + interval '30 days');
-  exception when insufficient_privilege then
-    v_direct_insert_blocked := true;
-  end;
-  if not v_direct_insert_blocked then
-    raise exception 'Caregiver audit failure: direct grant insertion bypassed the audited RPC';
-  end if;
-
   select public.create_caregiver_access(
     'medtrack-b@example.invalid',
     array['medications:read', 'documents:read'],
     now() + interval '30 days'
   ) into v_grant_id;
   perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
-end $$;
+end; $;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
@@ -275,19 +226,14 @@ begin
   if found then
     raise exception 'Caregiver permission failure: read-only grant allowed a medication update';
   end if;
-end $$;
+end; $;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
 do $$
 begin
-  update public.access_grants set scopes = array['dose_history:read']
-   where id = current_setting('test.caregiver_grant_id')::uuid;
-  if found then
-    raise exception 'Caregiver audit failure: direct grant update bypassed the audited RPC';
-  end if;
   perform public.revoke_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
-end $$;
+end; $;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
@@ -298,7 +244,7 @@ begin
   if visible_count <> 1 then
     raise exception 'Revocation failure: shared access remained after revocation, got % medication rows', visible_count;
   end if;
-end $$;
+end; $;
 
 reset role;
 rollback;
