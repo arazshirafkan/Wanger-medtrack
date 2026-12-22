@@ -40,6 +40,18 @@ begin
   end;
 
   begin
+    update public.medications
+      set user_id = '10000000-0000-4000-8000-000000000002'
+      where id = '20000000-0000-4000-8000-000000000001';
+    raise exception 'RLS failure: medication ownership reassignment unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  delete from public.medications where id = '20000000-0000-4000-8000-000000000001';
+  if found then raise exception 'History failure: authenticated client hard-deleted a medication'; end if;
+
+  begin
     insert into public.dose_occurrences (medication_id, schedule_version_id, user_id, scheduled_for, timezone)
     values ('20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now() + interval '1 day', 'UTC');
     raise exception 'Ownership failure: cross-tenant schedule reference unexpectedly succeeded';
