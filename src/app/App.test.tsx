@@ -19,6 +19,14 @@ describe('Wanger MedTrack application shell', () => {
     expect(markup).toContain('آزمایشی');
   });
 
+  it('uses the responsive workspace shell and semantic navigation landmarks', () => {
+    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
+    expect(markup).toContain('class="app-shell"');
+    expect(markup).toContain('aria-label="ناوبری اصلی"');
+    expect(markup).toContain('class="sidebar"');
+    expect(markup).toContain('class="workspace"');
+  });
+
   it('renders an explicit medical boundary', () => {
     const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
     expect(markup).toContain('نه جایگزین مراقبت پزشکی');
