@@ -122,7 +122,7 @@ export default function App() {
           strength: medicationEditDraft.strength,
           instructions: medicationEditDraft.instructions,
         });
-        await reviseMedicationSchedule(user.id, editingMedicationId, medicationEditDraft.schedule);
+        await reviseMedicationSchedule(editingMedicationId, medicationEditDraft.schedule);
       }
       setMedications((current) => current.map((item) => item.id === editingMedicationId
         ? { ...item, ...medicationEditDraft }
