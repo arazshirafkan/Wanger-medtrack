@@ -36,6 +36,22 @@ begin
 
   begin
     insert into public.medications (user_id, display_name)
+    values ('10000000-0000-4000-8000-000000000001', 'Direct client write attempt');
+    raise exception 'Write boundary failure: direct medication insert unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.access_grants (owner_user_id, grantee_user_id, scopes)
+    values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', array['medications']);
+    raise exception 'Write boundary failure: direct caregiver grant unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.medications (user_id, display_name)
     values ('10000000-0000-4000-8000-000000000002', 'Cross-tenant write attempt');
     raise exception 'RLS failure: cross-tenant medication insert unexpectedly succeeded';
   exception when insufficient_privilege then
