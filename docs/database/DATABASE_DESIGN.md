@@ -33,3 +33,14 @@ RLS enabled and tested for every user-owned table. Never expose service-role key
 
 ## Interoperability
 Keep resource boundaries compatible with future FHIR mapping, but do not claim FHIR compliance until implemented and validated.
+
+
+## Implemented scheduling and operational tables
+- `push_subscriptions` stores private Web Push endpoints and key material under owner RLS.
+- `notification_jobs` is server-owned; browser clients cannot create or mutate jobs.
+- `notification_attempts` stores provider outcome metadata, not message content.
+- `access_grants` supports verified caregiver identities and scope arrays; browser clients cannot write grants directly.
+- `ai_request_audit` stores metadata only; prompts and health-record content are not written to the audit table.
+
+## Schedule generation
+Daily local-time rules are stored with an IANA timezone. Occurrences are generated idempotently and remain linked to the schedule version that created them. PostgreSQL's `AT TIME ZONE` behavior for DST gaps and overlaps is documented in `supabase/tests/schedule_dst.sql`; this behavior must be verified against the deployed PostgreSQL version before launch.
