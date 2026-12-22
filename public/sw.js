@@ -4,8 +4,6 @@ self.addEventListener('push', (event) => {
   const title = payload.title || 'یادآوری Wanger MedTrack';
   const options = {
     body: payload.body || 'زمان یک رویداد ثبت‌شده در برنامه سلامت توست.',
-    icon: './icon-192.png',
-    badge: './badge-72.png',
     data: { url: payload.url || './' },
     tag: 'wanger-medtrack-reminder',
     renotify: false,
