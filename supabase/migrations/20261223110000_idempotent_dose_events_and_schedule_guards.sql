@@ -152,7 +152,11 @@ language plpgsql
 set search_path = public
 as $schedule_delete$
 begin
-  raise exception 'Medication schedule versions cannot be deleted';
+  -- Permit parent-driven cascades during account deletion; block direct deletes.
+  if pg_trigger_depth() <= 1 then
+    raise exception 'Medication schedule versions cannot be deleted directly';
+  end if;
+  return old;
 end;
 $schedule_delete$;
 
