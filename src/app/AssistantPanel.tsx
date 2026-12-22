@@ -40,13 +40,14 @@ export default function AssistantPanel({ userId, configured }: { userId?: string
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!consent || !prompt.trim()) return;
-    if (!isAllowedAiTask(task)) {
-      setError('این نوع درخواست پشتیبانی نمی‌شود.');
-      return;
-    }
+    if (!prompt.trim()) return;
     if (isCrisisRequest(prompt)) {
       setError(buildCrisisMessage());
+      return;
+    }
+    if (!consent) return;
+    if (!isAllowedAiTask(task)) {
+      setError('این نوع درخواست پشتیبانی نمی‌شود.');
       return;
     }
     if (isProhibitedMedicalRequest(prompt)) {
