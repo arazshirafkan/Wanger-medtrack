@@ -1,3 +1,4 @@
+/* global Deno */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
@@ -68,7 +69,7 @@ Deno.serve(async (request: Request) => {
   if (!serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
     return response({ error: "Reminder delivery is not configured" }, 503);
   }
-  if (request.headers.get("authorization") !== \`Bearer \${serviceRoleKey}\`) {
+  if (request.headers.get("authorization") !== `Bearer ${serviceRoleKey}`) {
     return response({ error: "Unauthorized" }, 401);
   }
 
@@ -167,7 +168,7 @@ Deno.serve(async (request: Request) => {
           job_id: job.id,
           user_id: job.user_id,
           outcome: expired ? "expired" : "error",
-          provider_code: expired ? "subscription_expired" : \`web_push_\${statusCode || "error"}\`,
+          provider_code: expired ? "subscription_expired" : `web_push_${statusCode || "error"}`,
         });
         if (expired) {
           await db.from("push_subscriptions").delete().eq("id", subscription.id).eq("user_id", job.user_id);
