@@ -15,7 +15,7 @@ values
 
 insert into public.medication_schedule_versions (id, medication_id, user_id, effective_from, schedule_timezone, schedule)
 values
-  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now(), 'UTC', '[]'::jsonb),
+  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', date_trunc('day', now()), 'UTC', '[{"local_time":"00:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb),
   ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', now(), 'UTC', '[]'::jsonb);
 
 insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
@@ -59,8 +59,40 @@ begin
     null;
   end;
 
-  insert into public.dose_events (occurrence_id, user_id, event_type)
-  values ('40000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'taken');
+  perform public.generate_dose_occurrences(current_date, current_date);
+  if not exists (
+    select 1 from public.dose_occurrences
+    where medication_id = '20000000-0000-4000-8000-000000000001'
+      and scheduled_for = date_trunc('day', now())
+  ) then
+    raise exception 'Schedule generation failure: expected UTC midnight occurrence was not created';
+  end if;
+
+  perform public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'taken',
+    '50000000-0000-4000-8000-000000000001'
+  );
+  perform public.record_dose_event(
+    '40000000-0000-4000-8000-000000000001',
+    'taken',
+    '50000000-0000-4000-8000-000000000001'
+  );
+  if (select count(*) from public.dose_events where idempotency_key = '50000000-0000-4000-8000-000000000001') <> 1 then
+    raise exception 'Idempotency failure: duplicate event was created';
+  end if;
+
+  perform public.revise_medication_schedule(
+    '20000000-0000-4000-8000-000000000001',
+    '[{"local_time":"12:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb,
+    'UTC',
+    now() + interval '1 second'
+  );
+  if (select count(*) from public.medication_schedule_versions
+      where medication_id = '20000000-0000-4000-8000-000000000001'
+        and effective_until is null) <> 1 then
+    raise exception 'Versioning failure: expected exactly one current schedule version';
+  end if;
 
   update public.dose_events set note = 'tampered' where user_id = '10000000-0000-4000-8000-000000000001';
   if found then raise exception 'Append-only failure: authenticated client updated a dose event'; end if;
