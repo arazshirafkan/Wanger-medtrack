@@ -17,6 +17,11 @@ values
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Synthetic medication A'),
   ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Synthetic medication B');
 
+insert into public.medical_conditions (user_id, display_name, status)
+values
+  ('10000000-0000-4000-8000-000000000001', 'Synthetic condition A', 'active'),
+  ('10000000-0000-4000-8000-000000000002', 'Synthetic condition B', 'active');
+
 insert into public.medication_schedule_versions (
   id, medication_id, user_id, effective_from, schedule_timezone, schedule
 )
@@ -116,6 +121,11 @@ begin
   select count(*) into visible_count from storage.objects where bucket_id = 'medical-documents';
   if visible_count <> 1 then
     raise exception 'Storage isolation failure: user A should see only their own object, got %', visible_count;
+  end if;
+
+  select count(*) into visible_count from public.medical_conditions;
+  if visible_count <> 1 then
+    raise exception 'Condition isolation failure: user A should see only their own condition';
   end if;
 
   begin
@@ -386,7 +396,8 @@ begin
     or exists (select 1 from public.medication_schedule_versions where user_id = '10000000-0000-4000-8000-000000000001')
     or exists (select 1 from public.dose_occurrences where user_id = '10000000-0000-4000-8000-000000000001')
     or exists (select 1 from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001')
-    or exists (select 1 from public.access_grants where owner_user_id = '10000000-0000-4000-8000-000000000001') then
+    or exists (select 1 from public.access_grants where owner_user_id = '10000000-0000-4000-8000-000000000001')
+    or exists (select 1 from public.medical_conditions where user_id = '10000000-0000-4000-8000-000000000001') then
     raise exception 'Deletion failure: user-owned health data or grants remain';
   end if;
 end
