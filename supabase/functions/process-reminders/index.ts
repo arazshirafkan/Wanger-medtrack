@@ -258,7 +258,8 @@ Deno.serve(async (request: Request) => {
         }, JSON.stringify({
           title: "یادآوری Wanger MedTrack",
           body: "زمان یک رویداد ثبت‌شده در برنامه سلامت توست.",
-          url: Deno.env.get("APP_BASE_URL") ?? "/",
+          url: Deno.env.get("APP_BASE_URL") ?? "./",
+          tag: "medtrack-" + (job.occurrence_id ?? job.id),
         }), { TTL: 300, urgency: "normal" });
 
         accepted = true;
