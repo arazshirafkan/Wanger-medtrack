@@ -178,7 +178,7 @@ Deno.serve(async (request: Request) => {
         user_id: authData.user.id, provider: "openai", model: result.model,
         task_category: body.task, outcome: "blocked",
       });
-      return json({ blocked: true, text: blockedMessage(body.message) }, 200, appOrigin);
+      return json({ blocked: true, text: buildBlockedAiMessage(body.message) }, 200, appOrigin);
     }
 
     await serviceDb.from("ai_request_audit").insert({
