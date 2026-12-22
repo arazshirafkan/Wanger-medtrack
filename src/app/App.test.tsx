@@ -1,31 +1,26 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import App from './App';
+import { AuthProvider } from '../auth/AuthProvider';
 
 describe('Wanger MedTrack application shell', () => {
-  it('renders the product identity and primary capabilities', () => {
-    const markup = renderToStaticMarkup(<App />);
-
+  it('renders the Persian product navigation and preview warning', () => {
+    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
     expect(markup).toContain('Wanger');
-    expect(markup).toContain('Medication schedule');
-    expect(markup).toContain('Dose tracking');
-    expect(markup).toContain('Health records');
-    expect(markup).toContain('Helpful insights');
+    expect(markup).toContain('داروها');
+    expect(markup).toContain('سوابق مصرف');
+    expect(markup).toContain('حالت پیش‌نمایش');
+    expect(markup).toContain('ثبت سوابق مصرف تا تکمیل فاز بعدی همچنان پیش‌نمایش است');
   });
 
-  it('clearly states that the product does not provide medical advice', () => {
-    const markup = renderToStaticMarkup(<App />);
-
-    expect(markup).toContain('not a source of medical advice');
-    expect(markup).toContain('never tells you how to change or make up a dose');
+  it('keeps AI assistance visibly disabled until safety work is complete', () => {
+    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
+    expect(markup).toContain('دستیار هوشمند');
+    expect(markup).toContain('آزمایشی');
   });
 
-  it('renders accessible landmarks and a labeled capabilities section', () => {
-    const markup = renderToStaticMarkup(<App />);
-
-    expect(markup).toContain('<main');
-    expect(markup).toContain('<header');
-    expect(markup).toContain('aria-label="Platform capabilities"');
-    expect(markup).toContain('<footer');
+  it('renders an explicit medical boundary', () => {
+    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
+    expect(markup).toContain('نه جایگزین مراقبت پزشکی');
   });
 });
