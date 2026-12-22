@@ -183,7 +183,6 @@ export async function loadMedicationChoices(userId: string): Promise<MedicationC
   const { data, error } = await client().from('medications')
     .select('id, display_name')
     .eq('user_id', userId)
-    .eq('status', 'active')
     .order('display_name');
   if (error) throw error;
   return (data ?? []).map((row) => ({ id: row.id, name: row.display_name }));
