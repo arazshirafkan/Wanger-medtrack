@@ -1,0 +1,15 @@
+{
+  "name": "Wanger MedTrack",
+  "short_name": "MedTrack",
+  "description": "Personal health organization and medication tracking",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f8f6",
+  "theme_color": "#1b7658",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
