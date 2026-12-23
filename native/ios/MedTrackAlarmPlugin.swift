@@ -7,11 +7,6 @@ import UIKit
 import WebKit
 
 @available(iOS 26.0, *)
-struct MedTrackAlarmMetadata: AlarmMetadata {
-    let occurrenceId: String
-}
-
-@available(iOS 26.0, *)
 final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenticationPresentationContextProviding {
     weak var webView: WKWebView?
     private var authenticationSession: ASWebAuthenticationSession?
@@ -66,8 +61,10 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 secondaryButton: snoozeButton,
                 secondaryButtonBehavior: .countdown
             )
+            let countdown = AlarmPresentation.Countdown(title: "تکرار یادآوری دارو")
+            let paused = AlarmPresentation.Paused(title: "یادآوری متوقف شده", resumeButton: nil)
             let attributes = AlarmAttributes<MedTrackAlarmMetadata>(
-                presentation: AlarmPresentation(alert: alert),
+                presentation: AlarmPresentation(alert: alert, countdown: countdown, paused: paused),
                 metadata: MedTrackAlarmMetadata(occurrenceId: occurrenceId),
                 tintColor: Color.blue
             )
