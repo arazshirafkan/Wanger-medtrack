@@ -310,7 +310,7 @@ begin
   begin
     update public.access_grants set scopes = array['dose_history:read']
      where id = current_setting('test.caregiver_grant_id')::uuid;
-    raise exception 'Caregiver integrity failure: grantee changed the owner's permission scopes';
+    raise exception 'Caregiver integrity failure: grantee changed the owner permission scopes';
   exception when insufficient_privilege then null;
   end;
 
