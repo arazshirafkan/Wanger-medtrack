@@ -1,4 +1,8 @@
-import { nextRepeatReminderAt, REMINDER_REPEAT_INTERVAL_MS } from "./repeat.ts";
+import {
+  nextRepeatReminderAt,
+  REMINDER_REPEAT_INTERVAL_MS,
+  shouldScheduleReminderRepeat,
+} from "./repeat.ts";
 
 Deno.test("repeats five minutes after a delayed delivery attempt", () => {
   const now = Date.parse("2026-12-23T12:10:00.000Z");
@@ -22,4 +26,19 @@ Deno.test("rejects invalid timestamps", () => {
   let rejected = false;
   try { nextRepeatReminderAt("not-a-date", 0); } catch { rejected = true; }
   if (!rejected) throw new Error("Invalid timestamps must be rejected.");
+});
+
+Deno.test("queues a five-minute repeat when the notification is ignored", () => {
+  // No button action is recorded as a dose event, so the reminder stays active.
+  if (!shouldScheduleReminderRepeat(false)) {
+    throw new Error("An ignored notification must be repeated.");
+  }
+});
+
+Deno.test("does not repeat after the user records any dose status", () => {
+  for (const status of ["taken", "skipped", "uncertain"]) {
+    if (shouldScheduleReminderRepeat(true)) {
+      throw new Error(`A recorded ${status} status must stop reminders.`);
+    }
+  }
 });
