@@ -140,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const config = getSupabaseNativeConfig();
     void syncNativeAlarmSession({
+      userId: session.user.id,
       accessToken: session.access_token,
       refreshToken: session.refresh_token,
       expiresAt: session.expires_at ?? Math.floor(Date.now() / 1000) + (session.expires_in ?? 3600),
@@ -157,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const restoreLatestNativeSession = async () => {
       try {
         const stored = (await native.getSession()).session;
-        if (!active || !stored || stored.expiresAt <= (session.expires_at ?? 0) + 1) return;
+        if (!active || !stored || stored.userId !== session.user.id || stored.expiresAt <= (session.expires_at ?? 0) + 1) return;
         const result = await authClient.auth.setSession({
           access_token: stored.accessToken,
           refresh_token: stored.refreshToken,
