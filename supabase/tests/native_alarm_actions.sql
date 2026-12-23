@@ -159,6 +159,44 @@ end;
 $block$;
 reset role;
 
+-- The audit table is owner-readable only; public/anonymous access is denied.
+set local role authenticated;
+set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+do $block$
+begin
+  if not exists (
+    select 1 from public.native_alarm_actions
+    where user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and occurrence_id = '33333333-3333-4333-8333-333333333333'
+  ) then
+    raise exception 'Owner could not read their own native alarm audit row';
+  end if;
+  if exists (
+    select 1 from public.native_alarm_actions
+    where user_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  ) then
+    raise exception 'Owner could read another user native alarm audit row';
+  end if;
+end;
+$block$;
+reset role;
+
+set local role anon;
+do $block$
+begin
+  if has_table_privilege(current_user, 'public.native_alarm_actions', 'SELECT') then
+    raise exception 'anon unexpectedly has SELECT privilege on native alarm audit table';
+  end if;
+  if has_function_privilege(current_user, 'public.record_native_alarm_taken(uuid,uuid)', 'EXECUTE') then
+    raise exception 'anon unexpectedly can execute native taken RPC';
+  end if;
+  if has_function_privilege(current_user, 'public.record_native_alarm_snooze(uuid,uuid)', 'EXECUTE') then
+    raise exception 'anon unexpectedly can execute native snooze RPC';
+  end if;
+end;
+$block$;
+reset role;
+
 -- Archived medication schedules cannot receive another native snooze.
 update public.medications
 set status = 'archived', archived_at = now()
