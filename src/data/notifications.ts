@@ -108,6 +108,20 @@ export async function enablePushNotifications(userId: string): Promise<void> {
 }
 
 
+export async function removeCurrentDevicePushSubscription(userId: string): Promise<void> {
+  if (!isPushSupported()) return;
+  const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return;
+
+  const { error } = await client().from('push_subscriptions')
+    .delete()
+    .eq('user_id', userId)
+    .eq('endpoint', subscription.endpoint);
+  if (error) throw error;
+  await subscription.unsubscribe();
+}
+
 export async function snoozeDoseReminder(occurrenceId: string): Promise<string> {
   const { data, error } = await client().rpc('snooze_reminder', {
     p_occurrence_id: occurrenceId,
