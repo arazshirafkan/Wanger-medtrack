@@ -268,7 +268,7 @@ export default function App() {
           if (action.action === 'prompt') {
             const alreadyCompleted = completedInBatch.has(action.occurrenceId)
               || getDoseStatus(events.filter((event) => event.occurrenceId === action.occurrenceId)) !== 'not_recorded';
-            if (!alreadyCompleted) setReminderPromptId(action.occurrenceId);
+            if (!alreadyCompleted) setReminderPromptId((current) => current ?? action.occurrenceId);
           } else if (action.action === 'taken') {
             try {
               const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
