@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 import { snoozeDoseReminder } from '../data/notifications';
+import { getNativeAlarmAuthorization, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
@@ -74,6 +75,7 @@ export default function App() {
   const [dataError, setDataError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const [reminderPromptId, setReminderPromptId] = useState<string | null>(null);
+  const [nativeAlarmPermissionRevision, setNativeAlarmPermissionRevision] = useState(0);
   const handledNotificationActions = useRef(new Set<string>());
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [editingMedicationId, setEditingMedicationId] = useState<string | null>(null);
@@ -152,6 +154,34 @@ export default function App() {
       }
     })();
   }, [configured, user]);
+
+
+  useEffect(() => {
+    const onNativePermissionChange = () => setNativeAlarmPermissionRevision((value) => value + 1);
+    window.addEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
+    return () => window.removeEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
+  }, []);
+
+  useEffect(() => {
+    if (!configured || !user) return;
+    let active = true;
+    void getNativeAlarmAuthorization().then(async (status) => {
+      if (!active || status !== 'authorized') return;
+      const completed = new Set(doseOccurrences
+        .filter((occurrence) => getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)) !== 'not_recorded')
+        .map((occurrence) => occurrence.id));
+      await syncNativeDoseAlarms(
+        doseOccurrences.map((occurrence) => ({
+          occurrenceId: occurrence.id,
+          scheduledFor: occurrence.scheduledFor,
+        })),
+        completed,
+      );
+    }).catch((error: unknown) => {
+      console.error('Native medication alarm synchronization failed.', error);
+    });
+    return () => { active = false; };
+  }, [configured, user, doseOccurrences, events, nativeAlarmPermissionRevision]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
