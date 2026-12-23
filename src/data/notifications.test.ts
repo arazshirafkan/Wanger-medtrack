@@ -6,7 +6,7 @@ afterEach(() => {
 });
 
 function installSupportedBrowser(permission: NotificationPermission, secure = true) {
-  vi.stubGlobal('window', { isSecureContext: secure });
+  vi.stubGlobal('window', { isSecureContext: secure, Notification: { permission } });
   vi.stubGlobal('navigator', { serviceWorker: {} });
   vi.stubGlobal('Notification', { permission });
   // PushManager is feature-detected on the window object.
