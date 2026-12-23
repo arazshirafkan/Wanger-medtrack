@@ -1,9 +1,9 @@
 # Personal Data Export and Account Deletion
 
 ## Export
-The privacy settings panel lets the signed-in user download a JSON export of their own database records, including medications, schedule versions, dose events, reminders, appointments, measurements, condition records, prescription records, document metadata, owned and incoming access grants, and audit metadata.
+The privacy settings panel lets the signed-in user download a JSON export of their own database records, including medications, schedule versions, dose events, native alarm action audit records, reminders, appointments, measurements, condition records, prescription records, document metadata, owned and incoming access grants, and audit metadata.
 
-The JSON export does not include original medical-document file bytes. Users must download those files individually from the private documents panel before account deletion.
+The JSON export does not include original medical-document file bytes, active push-subscription credentials, Keychain session tokens, or on-device AlarmKit schedules. Users must download medical-document files individually from the private documents panel before account deletion. Native alarm taken/snooze audit records are included.
 
 The export uses the authenticated browser client and RLS. It never uses the service-role key.
 
@@ -13,7 +13,7 @@ The `delete-account` Edge Function:
 2. Requires a recent authentication time (within 15 minutes).
 3. Requires the user to enter their exact account email and the literal confirmation `DELETE`.
 4. Enumerates and removes objects in the user's private `medical-documents/<user-id>/` storage folder.
-5. Deletes the Supabase Auth user through the server-side admin API, allowing database foreign-key cascades to remove the user's records and grants.
+5. Deletes the Supabase Auth user through the server-side admin API, allowing database foreign-key cascades to remove the user's records, native alarm action audit rows, and grants.
 
 The function requires JWT verification and exact `APP_ORIGIN` matching. The service-role key is server-only.
 
