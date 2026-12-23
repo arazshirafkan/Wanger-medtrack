@@ -6,7 +6,7 @@ import SwiftUI
 import UIKit
 import WebKit
 
-@available(iOS 26.0, *)
+@available(iOS 26.1, *)
 final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenticationPresentationContextProviding {
     weak var webView: WKWebView?
     private var authenticationSession: ASWebAuthenticationSession?
@@ -250,7 +250,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
     }
 }
 
-@available(iOS 26.0, *)
+@available(iOS 26.1, *)
 private enum BridgeError: LocalizedError {
     case invalidArguments
     case notAuthorized
