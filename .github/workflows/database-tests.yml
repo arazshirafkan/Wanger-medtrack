@@ -44,3 +44,5 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ai_rate_limit.sql
       - name: Run PostgreSQL DST behavior tests
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/dst_behavior.sql
+      - name: Run medication reminder snooze tests
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/notification_snooze.sql
