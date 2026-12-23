@@ -65,9 +65,7 @@ export default function PrivacyControlsPanel({ userId }: { userId: string }) {
     } catch (reason) {
       // If deletion failed, restore the user's previously enabled native alarm path.
       if (restoreNativeAlarms) {
-        await enableNativeDoseAlarms().catch((restoreError: unknown) => {
-          console.error('Could not restore native alarms after account deletion failed.', restoreError);
-        });
+        enableNativeDoseAlarms();
       }
       setError(reason instanceof Error ? reason.message : 'حذف حساب انجام نشد.');
     } finally {
