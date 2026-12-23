@@ -58,3 +58,11 @@ grant execute on function auth.uid() to public;
 grant execute on function storage.foldername(text) to public;
 alter default privileges in schema public grant all on tables to authenticated;
 alter default privileges in schema storage grant all on tables to authenticated;
+
+
+-- Minimal Vault surface for migration compilation in the vanilla PostgreSQL CI image.
+create schema if not exists vault;
+create table if not exists vault.decrypted_secrets (
+  name text primary key,
+  decrypted_secret text
+);
