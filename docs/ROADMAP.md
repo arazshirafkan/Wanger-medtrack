@@ -37,13 +37,13 @@ Every phase requires implementation, automated tests, documentation, and a phase
 - Safe, non-clinical in-app alerts that distinguish unrecorded events from reported skipped doses and never recommend dose changes.
 - Consent-gated bilingual AI assistant for terminology, selected-context summaries/analysis, and clinician-question preparation.
 - API consumption controls: atomic per-user hourly/daily quotas, a global daily ceiling, input/output limits, and metadata-only token usage audit.
-- Status: implementation is being completed in the Phase 6 smart-capabilities work branch. Existing Web Push delivery and five-minute reminder repeats remain active as a separate notification foundation.
+- Status: implementation merged to `main` in [PR #30](https://github.com/arazshirafkan/wanger-medtrack/pull/30). The Phase 6 database migration is applied (version `20261223212519`); `ai-assistant` Edge Function is active at version 2 with JWT verification enabled. CI quality and PostgreSQL migration/quota suites passed. Existing Web Push delivery and five-minute reminder repeats remain active as a separate notification foundation.
 - Safety boundary: the assistant does not diagnose, prescribe, calculate doses, triage emergencies, or automatically retrieve health records. Provider spend remains subject to a separate account-level monetary budget.
 - Acceptance record: [Phase 6 Smart Capabilities](engineering/PHASE_6_SMART_CAPABILITIES.md).
 
 ## Phase 7 — Health Records Extensions
 - Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
-- Status: next phase after Phase 6 code, database migration, CI, and deployment gates pass. Export/deletion verification remains a production acceptance gate.
+- Status: ready to start. Phase 6 code, database migration, Edge Function deployment, and automated checks are complete. A consented live AI smoke test remains a production acceptance gate, not a blocker to Phase 7 engineering. Export/deletion verification remains a production acceptance gate.
 
 ## Phase 8 — Advanced AI and External Knowledge
 - Future scope: source-attributed external medical references, additional reviewed providers, richer user-controlled context selection, and expanded AI evaluation tooling.
