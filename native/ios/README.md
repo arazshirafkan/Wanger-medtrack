@@ -38,7 +38,7 @@ Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an i
 
 1. After Google sign-in, the web app mirrors the current Supabase session into Keychain through the native bridge.
 2. The user explicitly grants AlarmKit authorization in MedTrack settings.
-3. The web app schedules future, incomplete dose occurrences as fixed-date AlarmKit alarms. It schedules a rolling 14-day window.
+3. The web app schedules future, incomplete dose occurrences as fixed-date AlarmKit alarms. It schedules a rolling 30-day window.
 4. The primary AlarmKit action records the dose as user-reported taken. The secondary action repeats after five minutes and writes an idempotent snooze audit. Neither action claims to prove ingestion.
 5. On network failure, the action is queued locally and retried once the app returns to the foreground.
 6. Completed dose events cancel the corresponding native alarm during the next synchronization.
