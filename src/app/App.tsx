@@ -276,10 +276,12 @@ export default function App() {
     void processPendingActions();
     window.addEventListener('focus', onResume);
     document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('online', onResume);
     return () => {
       active = false;
       window.removeEventListener('focus', onResume);
       document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('online', onResume);
     };
   }, [configured, user]);
 
