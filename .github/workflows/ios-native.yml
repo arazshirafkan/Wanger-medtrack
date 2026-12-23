@@ -42,6 +42,7 @@ permissions:
 jobs:
   ios-simulator-build:
     runs-on: macos-26-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Show Xcode version
@@ -62,6 +63,17 @@ jobs:
         run: |
           cd build/ios-derived/Build/Products/Debug-iphonesimulator
           ditto -c -k --sequesterRsrc --keepParent WangerMedTrack.app "$GITHUB_WORKSPACE/WangerMedTrack-iOS-Simulator.zip"
+      - name: Launch app in iOS Simulator
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
+          test -n "$DEVICE_ID"
+          xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" "$GITHUB_WORKSPACE/build/ios-derived/Build/Products/Debug-iphonesimulator/WangerMedTrack.app"
+          xcrun simctl launch "$DEVICE_ID" com.wanger.medtrack
+          sleep 10
+          xcrun simctl io "$DEVICE_ID" screenshot "$GITHUB_WORKSPACE/medtrack-simulator-smoke.png"
+          test -s "$GITHUB_WORKSPACE/medtrack-simulator-smoke.png"
       - name: Build unsigned iPhone app
         run: |
           xcodebuild \
@@ -69,14 +81,14 @@ jobs:
             -scheme WangerMedTrack \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -configuration Release \
+            -configuration Debug \
             -derivedDataPath build/ios-device-derived \
             CODE_SIGNING_ALLOWED=NO \
             build
       - name: Package unsigned iPhone IPA
         run: |
           mkdir -p "$RUNNER_TEMP/medtrack-ipa/Payload"
-          ditto "$GITHUB_WORKSPACE/build/ios-device-derived/Build/Products/Release-iphoneos/WangerMedTrack.app" "$RUNNER_TEMP/medtrack-ipa/Payload/WangerMedTrack.app"
+          ditto "$GITHUB_WORKSPACE/build/ios-device-derived/Build/Products/Debug-iphoneos/WangerMedTrack.app" "$RUNNER_TEMP/medtrack-ipa/Payload/WangerMedTrack.app"
           cd "$RUNNER_TEMP/medtrack-ipa"
           ditto -c -k --sequesterRsrc --keepParent Payload "$GITHUB_WORKSPACE/WangerMedTrack-unsigned.ipa"
       - uses: actions/upload-artifact@v4
@@ -85,4 +97,5 @@ jobs:
           path: |
             WangerMedTrack-iOS-Simulator.zip
             WangerMedTrack-unsigned.ipa
-          retention-days: 7
+            medtrack-simulator-smoke.png
+          retention-days: 30
