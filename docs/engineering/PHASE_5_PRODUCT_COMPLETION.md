@@ -17,7 +17,7 @@ This phase groups the end-user health workspace into one acceptance boundary:
 - The dose-history screen now queries the full event ledger in pages of 500, then resolves occurrence and medication labels in bounded batches. It is no longer limited to the currently generated 31-day occurrence window.
 - Structured conditions and prescription create/edit flows.
 - Private PDF/JPEG/PNG/WebP documents, 20 MB maximum, per-user storage paths, short-lived signed URLs, and user-owned deletion.
-- Appointment and measurement records persist in the authenticated workspace and are protected by owner RLS.
+- Appointment and measurement records persist in the authenticated workspace and are protected by owner RLS; both now support user-owned update and delete operations.
 - Measurement and dose reports remain descriptive, not diagnostic.
 
 ## Safety and privacy boundaries
@@ -30,6 +30,7 @@ This phase groups the end-user health workspace into one acceptance boundary:
 ## Automated acceptance
 - Run npm ci, npm run lint, npm run typecheck, npm test, and npm run build.
 - Run the PostgreSQL 16 migration/RLS suite.
+- iOS unsigned compile checks are tracked separately and are not a Phase 5 product acceptance gate.
 - Confirm all migrations apply in order, append-only dose history, idempotency, ownership isolation, and timezone/DST behavior.
 - Confirm the full history query paginates without duplicating or omitting events and safely handles users with no records.
 
@@ -43,4 +44,4 @@ These checks cannot be truthfully certified by repository CI:
 - Verify export and account deletion against the live project before real health data is entered.
 
 ## Phase exit rule
-The product implementation is complete only when CI is green and all owner acceptance items are recorded. Production launch is a separate phase and still requires backup/restore, independent security and accessibility reviews, privacy/legal review, and operational monitoring.
+The product implementation is complete only when web CI and PostgreSQL security tests are green, and all owner acceptance items are recorded. Native iOS signing/device acceptance is a separate delivery track. Production launch is a separate phase and still requires backup/restore, independent security and accessibility reviews, privacy/legal review, and operational monitoring.
