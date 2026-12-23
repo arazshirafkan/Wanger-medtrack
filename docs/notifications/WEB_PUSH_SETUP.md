@@ -52,9 +52,26 @@ Browser and operating-system support varies. The implementation requests persist
 - Disabling reminders removes the browser subscription and sets reminder preferences off.
 - The worker uses a server-only service-role key, a Vault-backed scheduler token, and the VAPID private key. None may enter a Vite `VITE_*` variable.
 
-## Remaining device acceptance
+## Browser permission and owner acceptance
 
-The backend scheduler and worker path are active. The owner still needs to grant notification permission and enable reminders on a supported browser/device, then verify subscription, a real test alarm, both requested actions, the five-minute re-alert, and opt-out/revocation. Until that acceptance is complete, do not claim end-to-end delivery to the user's device.
+The settings screen reads the browser's current Notification permission (default, granted, or denied) and separately checks whether this device's PushSubscription is registered to the signed-in account. It refreshes both values when the page regains focus or becomes visible. A denied permission is never treated as a transient app error: the user must change the site permission in browser settings and reload.
+
+The backend scheduler and worker path are active. The owner still needs to grant notification permission and enable reminders on a supported browser/device, then verify subscription, a real test alarm, both requested actions, the five-minute re-alert, and opt-out/revocation. Until that acceptance is complete, do not claim end-to-end delivery to the owner's device.
+
+### Owner test checklist
+
+1. Open the published app in a supported browser over HTTPS and sign in.
+2. Open Settings → Notifications. Confirm the permission state is visible separately from server subscription state.
+3. Select **فعال‌کردن روی این دستگاه** and accept the browser permission prompt.
+4. Reload the page and return to Settings. Confirm permission is **مجاز** and this device's server subscription is **ثبت‌شده**.
+5. Create or use a test medication schedule due soon. Confirm the generic notification appears on this device.
+6. Test **خوردم / الان می‌خورم** and confirm exactly one user-reported taken event appears in the dose log.
+7. Test **۵ دقیقه دیگر** and confirm no taken event is written and a new reminder is queued for five minutes later.
+8. Test clicking the notification body when action buttons are unavailable; confirm the in-app response panel opens.
+9. Disable Web Push on this device and confirm its server subscription is removed. Re-enable and confirm the same browser subscription can be registered again.
+10. If permission is denied, verify the settings screen explains how to restore it through browser site settings; the app must not claim it can override the browser decision.
+
+Browser vendors and operating systems can suppress action buttons, sound, vibration, or background delivery. Record the browser name/version, OS, and observed behavior during acceptance.
 
 ## Native iOS alarms
 
