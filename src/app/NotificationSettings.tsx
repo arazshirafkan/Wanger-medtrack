@@ -6,7 +6,7 @@ import {
   isPushSupported,
   updateQuietHours,
 } from '../data/notifications';
-import { getNativeAlarmAuthorization, isNativeAlarmAvailable, requestNativeAlarmAuthorization } from '../data/native-alarms';
+import { areNativeAlarmsEnabled, disableNativeDoseAlarms, getNativeAlarmAuthorization, isNativeAlarmAvailable, requestNativeAlarmAuthorization } from '../data/native-alarms';
 
 export default function NotificationSettings({ userId }: { userId: string }) {
   const [enabled, setEnabled] = useState(false);
@@ -17,9 +17,11 @@ export default function NotificationSettings({ userId }: { userId: string }) {
   const [message, setMessage] = useState('');
   const [nativeAvailable, setNativeAvailable] = useState(false);
   const [nativeAuthorized, setNativeAuthorized] = useState(false);
+  const [nativeEnabled, setNativeEnabled] = useState(areNativeAlarmsEnabled());
 
   useEffect(() => {
     setNativeAvailable(isNativeAlarmAvailable());
+    setNativeEnabled(areNativeAlarmsEnabled());
     void getNativeAlarmAuthorization().then((status) => setNativeAuthorized(status === 'authorized'));
     let active = true;
     void getReminderPreferences(userId).then((preferences) => {
@@ -61,11 +63,26 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     try {
       const granted = await requestNativeAlarmAuthorization();
       setNativeAuthorized(granted);
+      setNativeEnabled(granted);
       setMessage(granted
         ? 'مجوز آلارم بومی فعال شد؛ نوبت‌های آینده روی دستگاه زمان‌بندی می‌شوند.'
         : 'مجوز آلارم بومی داده نشد. یادآور وب همچنان جداگانه قابل استفاده است.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'فعال‌سازی آلارم بومی انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disableNativeAlarms() {
+    setBusy(true);
+    setMessage('');
+    try {
+      await disableNativeDoseAlarms();
+      setNativeEnabled(false);
+      setMessage('آلارم‌های بومی این دستگاه لغو شدند.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'لغو آلارم‌های بومی انجام نشد.');
     } finally {
       setBusy(false);
     }
@@ -90,7 +107,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
       <h3>یادآوری و آلارم دارو</h3>
       <p className="muted">در نسخه وب از Web Push استفاده می‌شود. در نسخه بومی iOS، آلارم سیستم با مجوز جداگانه فعال می‌شود. نام دارو و جزئیات پزشکی روی صفحه قفل نمایش داده نمی‌شود.</p>
       <div className="reminder-settings-note"><strong>پاسخ به آلارم</strong><span>خوردم / الان می‌خورم · ۵ دقیقه دیگر</span><small>در نسخه وب، رفتار اعلان به مرورگر وابسته است. آلارم بومی iOS به مجوز AlarmKit نیاز دارد.</small></div>
-      {nativeAvailable && <div className="settings-row"><div><strong>آلارم بومی iPhone</strong><small>{nativeAuthorized ? 'مجوز سیستم فعال است' : 'برای آلارم تمام‌صفحه، مجوز سیستم لازم است'}</small></div><button className={nativeAuthorized ? 'secondary-button' : 'primary-button'} onClick={enableNativeAlarms} disabled={busy || loading || nativeAuthorized}>{nativeAuthorized ? 'فعال است' : 'فعال‌کردن آلارم بومی'}</button></div>}
+      {nativeAvailable && <div className="settings-row"><div><strong>آلارم بومی iPhone</strong><small>{nativeEnabled ? 'آلارم‌های بومی فعال‌اند' : nativeAuthorized ? 'مجوز سیستم فعال است؛ زمان‌بندی خاموش است' : 'برای آلارم تمام‌صفحه، مجوز سیستم لازم است'}</small></div>{nativeEnabled ? <button className="secondary-button" onClick={disableNativeAlarms} disabled={busy || loading}>لغو آلارم‌های بومی</button> : <button className="primary-button" onClick={enableNativeAlarms} disabled={busy || loading}>{nativeAuthorized ? 'فعال‌کردن آلارم بومی' : 'دادن مجوز و فعال‌سازی'}</button>}</div>}
       {!nativeAvailable && <p className="settings-note">آلارم بومی فقط پس از نصب نسخه iOS برنامه در دسترس خواهد بود؛ وب‌سایت نمی‌تواند مستقیماً آلارم Clock گوشی را ثبت کند.</p>}
       {!isPushSupported() && <p className="settings-note" role="status">این مرورگر از Web Push پشتیبانی نمی‌کند یا در محیط امن اجرا نشده است.</p>}
       <div className="settings-row">
