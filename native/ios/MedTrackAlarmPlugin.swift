@@ -179,6 +179,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
 
         case "clearSession":
             try NativeAlarmSessionStore.clear()
+            NativeAlarmActionQueue.clear()
             return ["cleared": true]
 
         case "getSession":
