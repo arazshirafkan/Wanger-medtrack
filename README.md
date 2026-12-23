@@ -17,7 +17,7 @@ Personal Health Management Platform for medication routines, personal health rec
 - The medication alarm backend is active: VAPID keys and worker token are in Supabase Vault, the reminder worker is deployed, and Supabase Cron invokes it every 30 seconds.
 - Medication notifications offer exactly two choices: **خوردم / الان می‌خورم** records a user-reported taken event; **۵ دقیقه دیگر** schedules another reminder five minutes later without marking the dose.
 - A standalone SwiftUI/WKWebView iOS app and AlarmKit bridge are implemented on the native-alarm feature branch. The system Stop action opens MedTrack for explicit confirmation; the in-app response panel has the exact two requested Persian choices. The secondary AlarmKit action snoozes for five minutes. Xcode simulator build and physical iPhone acceptance remain release gates.
-- Operational phases 0–3 are closed to their defined scope; operational phase 4 is in progress pending owner device acceptance.
+- Operational phases 0–4 are closed to their defined scope for Web Push/PWA delivery. Native iOS AlarmKit signing and physical-device acceptance remain deferred.
 - Production readiness is not complete. Do not enter real health information until the remaining security findings, live two-user isolation checks, Storage acceptance, backup/restore drill, and privacy/accessibility reviews are complete.
 
 See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for verified evidence and current notification acceptance steps.
@@ -27,7 +27,7 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - Google OAuth PKCE sign-in, persistent session restoration, and explicit sign-out.
 - Medication create/edit/archive and versioned daily schedules.
 - Planned dose occurrences and append-only user-reported dose events.
-- Opt-in Web Push medication reminders repeat every five minutes until the user records a dose status; actionable service-worker notifications provide exactly two actions, secure five-minute snooze, Vault-backed worker secrets, and 30-second Supabase Cron scheduling. Web delivery has been observed on desktop; full end-to-end repeat-and-stop acceptance remains pending.
+- Opt-in Web Push medication reminders repeat every five minutes when no dose status is recorded, including when the user does not press a notification button. Recording taken/skipped/uncertain stops the chain. Actionable service-worker notifications provide exactly two actions, secure five-minute snooze, Vault-backed worker secrets, and 30-second Supabase Cron scheduling. The owner confirmed iPhone Safari/PWA notification delivery; this remains a notification, not an AlarmKit alarm.
 - Native iOS 26.1+ AlarmKit app host with an embedded WidgetKit countdown/paused Live Activity, system alarm scheduling, explicit in-app dose confirmation, authenticated snooze App Intents, Keychain-backed session refresh, offline action reconciliation, and active schedule cleanup. The iOS app loads the shared hosted UI; a physical-device signed build and acceptance remain pending.
 - Health conditions and private medical-document storage.
 - Consent-gated AI assistant for limited informational tasks.
