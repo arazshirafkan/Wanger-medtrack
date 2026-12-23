@@ -151,13 +151,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const native = nativeAlarmPlugin();
-    if (!native || !supabase || !session) return;
+    const authClient = supabase;
+    if (!native || !authClient || !session) return;
     let active = true;
     const restoreLatestNativeSession = async () => {
       try {
         const stored = (await native.getSession()).session;
         if (!active || !stored || stored.expiresAt <= (session.expires_at ?? 0) + 1) return;
-        const result = await supabase.auth.setSession({
+        const result = await authClient.auth.setSession({
           access_token: stored.accessToken,
           refresh_token: stored.refreshToken,
         });
