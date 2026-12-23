@@ -51,7 +51,7 @@ This unsigned IPA is for personal testing, not public distribution. A paid Apple
 
 1. After Google sign-in, the web app mirrors the current Supabase session into Keychain through the native bridge.
 2. The user explicitly grants AlarmKit authorization in MedTrack settings.
-3. The web app removes only this device's Web Push subscription after native alarms have been scheduled successfully, preventing duplicate delivery paths in the same app container. Safari's separately installed PWA has its own storage and subscription; disable its reminders separately if it is also installed on the same iPhone. Other devices remain subscribed.
+3. The web app removes only this device's server-side Web Push subscription row after native alarms have been scheduled successfully, preventing duplicate delivery paths in the same app container. The local PushManager subscription is retained so Web Push can be restored without another permission prompt if native scheduling fails or is disabled. Safari's separately installed PWA has its own storage and subscription; disable its reminders separately if it is also installed on the same iPhone. Other devices remain subscribed.
 4. The web app schedules future, incomplete dose occurrences as fixed-date AlarmKit alarms. It schedules a rolling 30-day window.
 5. The system Stop action opens the app and queues the response prompt. The dose is not marked taken until the user chooses the explicit in-app **خوردم / الان می‌خورم** action.
 6. The in-app **۵ دقیقه دیگر** action schedules a new local alarm five minutes later. The lock-screen secondary action uses AlarmKit's native five-minute countdown.

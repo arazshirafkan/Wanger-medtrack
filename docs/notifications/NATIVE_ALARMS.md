@@ -17,7 +17,7 @@ The native app lives in `native/ios/WangerMedTrack.xcodeproj`. It loads the exis
 - Choosing **۵ دقیقه دیگر** in the in-app prompt cancels any stale instance and schedules a new local AlarmKit alarm five minutes later. The server audit is recorded separately; if the network is unavailable, it is queued locally.
 - Supabase access and refresh tokens are stored in the iOS Keychain. Background alarm actions refresh expired sessions before calling authenticated RPCs.
 - If an App Intent cannot reach Supabase, it queues the action locally. The web app retries the queued action on foreground/resume using the same idempotency key.
-- The current device's Web Push subscription is removed only after its native alarms have been scheduled successfully, preventing duplicate alarms in the same app container. Other registered devices continue to receive Web Push.
+- The current device's server-side Web Push subscription row is removed only after its native alarms have been scheduled successfully. The local PushManager subscription is retained so Web Push can be restored without another permission prompt if native scheduling later fails or is disabled. Other registered devices continue to receive Web Push.
 - Alarm identifiers are reconciled against dose completion, medication status, and schedule-version validity. Snoozed alarms remain active even after their original scheduled time passes.
 
 ## Authentication setup

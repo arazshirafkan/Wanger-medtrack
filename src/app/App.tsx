@@ -246,12 +246,31 @@ export default function App() {
         );
         await removeCurrentDevicePushSubscription(user.id);
       } catch (alarmError) {
-        // Keep alarms that AlarmKit already accepted. Cancelling the entire
-        // schedule after one rejected occurrence could remove valid reminders.
-        console.error('Some native AlarmKit schedules could not be synchronized.', alarmError);
-        setDataError(alarmError instanceof Error
-          ? `بعضی آلارم‌ها زمان‌بندی نشدند؛ آلارم‌های قبلی حفظ شده‌اند. جزئیات: ${alarmError.message}`
-          : 'بعضی آلارم‌ها زمان‌بندی نشدند؛ آلارم‌های قبلی حفظ شده‌اند. تنظیمات AlarmKit را بررسی کن.');
+        console.error('Native AlarmKit scheduling or push-channel handoff failed.', alarmError);
+        let nativeAlarmsCancelled = false;
+        try {
+          await disableNativeDoseAlarms();
+          nativeAlarmsCancelled = true;
+        } catch (cancelError) {
+          console.error('Could not cancel all native alarms after a failed channel handoff.', cancelError);
+        }
+
+        if (!nativeAlarmsCancelled) {
+          setDataError('زمان‌بندی آلارم بومی ناموفق بود و لغو همه آلارم‌های ثبت‌شده هم تأیید نشد؛ برای جلوگیری از اعلان تکراری، مسیر وب را خودکار فعال نکردم. وضعیت آلارم‌های دستگاه را بررسی کن.');
+        } else if (isPushSupported() && Notification.permission === 'granted') {
+          try {
+            await enablePushNotifications(user.id);
+            setDataError(alarmError instanceof Error
+              ? `آلارم بومی فعال نشد؛ آلارم‌های ناقص لغو شدند و یادآوری وب بازگردانده شد. جزئیات: ${alarmError.message}`
+              : 'آلارم بومی فعال نشد؛ آلارم‌های ناقص لغو شدند و یادآوری وب بازگردانده شد.');
+          } catch (fallbackError) {
+            setDataError(fallbackError instanceof Error
+              ? `آلارم‌های بومی لغو شدند، اما بازگرداندن یادآوری وب ناموفق بود: ${fallbackError.message}`
+              : 'آلارم‌های بومی لغو شدند، اما بازگرداندن یادآوری وب ناموفق بود.');
+          }
+        } else {
+          setDataError('زمان‌بندی آلارم بومی کامل نشد؛ آلارم‌های ناقص لغو شدند. برای یادآوری وب باید اعلان مرورگر را جداگانه فعال کنی.');
+        }
       }
     }).catch((error: unknown) => {
       console.error('Native medication alarm synchronization failed.', error);

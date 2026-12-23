@@ -139,7 +139,8 @@ export async function removeCurrentDevicePushSubscription(userId: string): Promi
     .eq('user_id', userId)
     .eq('endpoint', subscription.endpoint);
   if (error) throw error;
-  await subscription.unsubscribe();
+  // Remove server delivery for this device but retain the local subscription object.
+  // This lets the app restore Web Push without prompting for permission if AlarmKit fails.
   dispatchPushSubscriptionChange();
 }
 
