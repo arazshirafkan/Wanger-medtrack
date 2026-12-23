@@ -117,7 +117,7 @@ export default function App() {
       return;
     }
     if (!actionId || handledNotificationActions.current.has(actionId)) return;
-    if (!['taken', 'taking', 'snooze'].includes(action)) return;
+    if (!['taken', 'snooze'].includes(action)) return;
 
     handledNotificationActions.current.add(actionId);
     void (async () => {
@@ -130,7 +130,7 @@ export default function App() {
             occurrenceId,
             'taken',
             actionId,
-            action === 'taking' ? 'notification_action:taking' : 'notification_action:taken',
+            'notification_action:taken',
           );
           setDataError('وضعیت این نوبت در سوابق مصرف ثبت شد.');
         }
@@ -260,7 +260,7 @@ export default function App() {
     window.history.replaceState({}, '', url.pathname + url.search + url.hash);
   }
 
-  async function handleReminderPromptChoice(action: 'taken' | 'taking' | 'snooze') {
+  async function handleReminderPromptChoice(action: 'taken' | 'snooze') {
     if (!reminderPromptId) return;
     if (action === 'snooze') {
       try {
@@ -276,7 +276,7 @@ export default function App() {
     const saved = await recordDose(
       reminderPromptId,
       'taken',
-      action === 'taking' ? 'notification_action:taking' : 'notification_action:taken',
+      'notification_action:taken',
     );
     if (saved) {
       setReminderPromptId(null);
@@ -364,8 +364,7 @@ export default function App() {
             <h2 id="reminder-action-title">برای این نوبت چه اتفاقی افتاد؟</h2>
             <p>{doseOccurrences.find((item) => item.id === reminderPromptId)?.medicationName ?? 'نوبت دارو'} · {doseOccurrences.find((item) => item.id === reminderPromptId) ? formatDate(doseOccurrences.find((item) => item.id === reminderPromptId)!.scheduledFor) : 'نوبت ثبت‌شده'}</p>
             <div className="reminder-action-buttons">
-              <button className="primary-button" onClick={() => void handleReminderPromptChoice('taken')}>خوردم</button>
-              <button className="secondary-button" onClick={() => void handleReminderPromptChoice('taking')}>الان می‌خورم</button>
+              <button className="primary-button" onClick={() => void handleReminderPromptChoice('taken')}>خوردم / الان می‌خورم</button>
               <button className="secondary-button" onClick={() => void handleReminderPromptChoice('snooze')}>۵ دقیقه دیگر</button>
             </div>
           </section>
