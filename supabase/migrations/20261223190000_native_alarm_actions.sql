@@ -36,6 +36,7 @@ as $$
 declare
   v_user_id uuid := auth.uid();
   v_snoozed_until timestamptz;
+  v_existing_occurrence_id uuid;
 begin
   if v_user_id is null then
     raise exception using errcode = '28000', message = 'Authentication required';
@@ -44,7 +45,7 @@ begin
     raise exception using errcode = '22004', message = 'Occurrence and idempotency key are required';
   end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text || ':' || p_occurrence_id::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text || ':native-action:' || p_idempotency_key::text, 0));
 
   if not exists (
     select 1 from public.dose_occurrences
@@ -60,11 +61,15 @@ begin
     raise exception using errcode = '23514', message = 'This dose already has a reported status';
   end if;
 
-  select snoozed_until into v_snoozed_until
+  select occurrence_id, snoozed_until
+    into v_existing_occurrence_id, v_snoozed_until
   from public.native_alarm_actions
   where user_id = v_user_id and idempotency_key = p_idempotency_key;
 
   if v_snoozed_until is not null then
+    if v_existing_occurrence_id <> p_occurrence_id then
+      raise exception using errcode = '23514', message = 'Idempotency key was already used for another dose occurrence';
+    end if;
     return v_snoozed_until;
   end if;
 
