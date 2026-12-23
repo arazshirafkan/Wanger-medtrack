@@ -59,3 +59,12 @@ Every phase requires implementation, automated tests, documentation, and a phase
 ## Phase 11 — Production Readiness
 - Performance, accessibility, security review, backups/restore, privacy/legal review, operational runbooks.
 - Status: user-owned JSON export, confirmed account deletion, and production runbook are implemented. Notifications, AI provider configuration, backups/restore, live export/deletion verification, and independent reviews remain launch blockers.
+
+## Phase 12 — Native iOS Delivery (Deferred)
+
+- Native SwiftUI/WKWebView host, narrow native bridge, AlarmKit scheduling, App Intents, and WidgetKit Live Activity source are present.
+- Credential-free CI compiles generic iPhone-device and iOS Simulator targets and validates the app/widget bundle metadata.
+- Status: **foundation documented; signed distribution and device acceptance are deferred**.
+- Remaining: Apple Developer team and App Store Connect setup, verified capabilities/entitlements, protected signing workflow, signed archive/export, TestFlight upload, and physical iPhone acceptance.
+- Acceptance criteria and release prerequisites: [IOS_NATIVE_DELIVERY.md](IOS_NATIVE_DELIVERY.md).
+- Until phase 12 is completed, the deployed GitHub Pages/PWA experience uses Web Push. Do not describe it as an AlarmKit alarm.
