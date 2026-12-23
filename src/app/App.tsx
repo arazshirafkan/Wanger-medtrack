@@ -234,7 +234,7 @@ export default function App() {
     setPendingOccurrenceIds((current) => [...current, occurrenceId]);
     setDataError('');
     const reportedAt = new Date().toISOString();
-    const requestIdentity = `${occurrenceId}:${status}`;
+    const requestIdentity = `${occurrenceId}:${status}:${note ?? ''}`;
     const idempotencyKey = doseIdempotencyKeys.current.get(requestIdentity) ?? createId();
     doseIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
     try {
