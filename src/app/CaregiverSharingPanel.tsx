@@ -45,7 +45,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
   const refresh = useCallback(async () => {
     if (!supabase) return;
     const { data, error } = await supabase.from('access_grants')
-      .select('id, grantee_label, scopes, expires_at, revoked_at, created_at')
+      .select('id, grantee_label, scopes, expires_at, accepted_at, declined_at, revoked_at, created_at')
       .eq('owner_user_id', userId)
       .order('created_at', { ascending: false });
     if (error) throw error;
@@ -118,7 +118,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
       <p className="muted">فقط حساب‌های تأییدشده می‌توانند دعوت بگیرند. دسترسی تا زمان پذیرش گیرنده غیرفعال است؛ مجوزها فقط خواندنی، محدود به دسته‌های انتخابی و حداکثر یک‌ساله هستند. لغو دسترسی به داده‌ها فوراً اعمال می‌شود. پیوند فایل صادرشده قبلی حداکثر ۳۰ ثانیه اعتبار دارد.</p>
       <form className="entry-form caregiver-form" onSubmit={createGrant}>
         <label>ایمیل حساب گیرنده<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="caregiver@example.com" /></label>
-        <label>تاریخ انقضا<input type="date" required min={new Date().toISOString().slice(0, 10)} value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} /></label>
+        <label>تاریخ انقضا<input type="date" required min={localDateInput(new Date())} value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} /></label>
         <fieldset className="scope-fieldset">
           <legend>دامنه دسترسی</legend>
           <div className="scope-grid">{scopeOptions.map((option) => <label key={option.value}><input type="checkbox" checked={scopes.includes(option.value)} onChange={(event) => toggleScope(option.value, event.target.checked)} />{option.label}</label>)}</div>
