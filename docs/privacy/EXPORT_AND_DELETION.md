@@ -24,3 +24,19 @@ The function requires JWT verification and exact `APP_ORIGIN` matching. The serv
 - The function currently handles the MedTrack private documents bucket. Add cleanup logic if future features create more user-owned buckets.
 - The JSON export contains database records and document metadata, not original file contents.
 - Production activation requires live end-to-end testing, legal/privacy review, and a documented support path.
+
+## Retention schedule
+
+The hosted operational-retention task runs daily at 03:17 UTC when pg_cron is available:
+- Terminal notification jobs (sent, failed, cancelled) and their dependent attempt rows: 30 days.
+- Push subscriptions not seen for 180 days: deleted; the device can register again.
+- AI request metadata audit and security audit events: 365 days.
+- Pending and processing notification jobs are never purged by this task.
+- User health records, dose events, schedules, appointments, prescriptions, and document records are not automatically purged. They remain until the user deletes them or a legal requirement applies.
+- Provider backups, platform logs, and subprocessor copies follow the provider's separate lifecycle and are not guaranteed to disappear immediately after account deletion.
+
+The retention function lives in the non-exposed private schema and is not executable by anon, authenticated, or service_role API roles. Synthetic CI tests verify that expired operational metadata is removed while health records remain.
+
+## Encryption boundary
+
+Supabase-managed transport and at-rest encryption are the platform baseline. Verify SSL enforcement, backup access/retention, and project key-management settings in the dashboard. The application does not implement per-field or end-to-end encryption for health records; privileged database/server access can process plaintext. Do not promise end-to-end encryption.
