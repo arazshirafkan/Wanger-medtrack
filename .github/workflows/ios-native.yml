@@ -3,7 +3,13 @@ name: iOS native build
 on:
   pull_request:
     paths:
-      - "native/ios/**"
+      - "native/ios/**/*.swift"
+      - "native/ios/**/*.plist"
+      - "native/ios/**/*.xcprivacy"
+      - "native/ios/**/*.pbxproj"
+      - "native/ios/**/*.xcscheme"
+      - "native/ios/**/*.entitlements"
+      - "native/ios/**/*.xcassets/**"
       - "src/auth/**"
       - "src/data/native-alarms.ts"
       - "src/app/App.tsx"
@@ -13,7 +19,13 @@ on:
   push:
     branches: [main]
     paths:
-      - "native/ios/**"
+      - "native/ios/**/*.swift"
+      - "native/ios/**/*.plist"
+      - "native/ios/**/*.xcprivacy"
+      - "native/ios/**/*.pbxproj"
+      - "native/ios/**/*.xcscheme"
+      - "native/ios/**/*.entitlements"
+      - "native/ios/**/*.xcassets/**"
       - "src/auth/**"
       - "src/data/native-alarms.ts"
       - "src/app/App.tsx"
