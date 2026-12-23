@@ -292,7 +292,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('online', onResume);
     };
-  }, [configured, user]);
+  }, [configured, user, events]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
