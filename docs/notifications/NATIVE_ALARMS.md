@@ -36,3 +36,11 @@ Android native alarms are not implemented in this change. A future Android host 
 - Test the locked-screen alert, Stop-to-app response flow, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, schedule edits, timezone changes, and duplicate prevention.
 - Test AlarmKit authorization denial and revocation.
 - A simulator build is not proof of physical-device alarm delivery. TestFlight/App Store distribution requires the user's Apple Developer signing team.
+
+
+## Platform caveats
+
+- The system-owned Stop control cannot be relabeled as “خوردم / الان می‌خورم”. It opens MedTrack, where the two requested Persian choices are presented. The system secondary action is labeled “۵ دقیقه دیگر”.
+- AlarmKit alarms are managed by iOS, not entries written into the Clock app's personal alarm list. They require the user's explicit AlarmKit authorization and the app must not be hidden or locked in a way that prevents its alarm presentation.
+- After a device restart, the user must unlock the iPhone once before app intents can access the Keychain session and synchronize actions.
+- The native app schedules a rolling 30-day window and replenishes it when the app is opened or resumed. Schedule changes made on another device are picked up the next time this app resumes; remote cancellation while the app is fully closed is not guaranteed in this version.
