@@ -4,9 +4,9 @@ This directory contains a standalone SwiftUI + WKWebView iOS application host fo
 
 ## Native capabilities
 
-- AlarmKit system alarms (iOS 26+), including the requested two actions:
-  - **خوردم / الان می‌خورم** runs a background App Intent that records `record_dose_event`.
-  - **۵ دقیقه دیگر** uses AlarmKit's native five-minute countdown repeat and records a server-side snooze audit through `record_native_alarm_snooze`.
+- AlarmKit system alarms (iOS 26+), including the two behaviors:
+  - The system-provided **Stop** control runs a background App Intent that records `record_dose_event` as user-reported taken.
+  - **۵ دقیقه دیگر** is the custom secondary action; it uses AlarmKit's native five-minute countdown repeat and records a server-side snooze audit through `record_native_alarm_snooze`.
 - Supabase access/refresh tokens are stored in the iOS Keychain for background App Intent actions. The native action client refreshes expired access tokens and writes rotated tokens back to Keychain.
 - If an alarm action cannot reach Supabase, it is persisted locally and retried by the web app when it resumes. Stable idempotency keys prevent duplicate dose events.
 - The web app remains hosted at GitHub Pages; this iOS shell loads the production URL and injects a narrow native bridge.
@@ -46,7 +46,7 @@ Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an i
 
 ## Important limits
 
-- AlarmKit requires iOS 26+. Older iOS versions use the existing Web Push/PWA route.
+- AlarmKit requires iOS 26+. Older iOS versions use the existing Web Push/PWA route. Apple's current AlarmKit API owns the primary Stop control and does not let apps customize its label; the secondary action text is customizable. MedTrack maps Stop to the taken event and the secondary action to five-minute snooze. The web reminder panel and Web Push retain the exact two requested Persian labels.
 - The app must be installed and AlarmKit authorization must be granted. A web page cannot register AlarmKit alarms.
 - The app uses generic lock-screen text and does not place medication names or health details in AlarmKit metadata.
 - Xcode simulator CI is not a substitute for physical iPhone acceptance. Test the actual lock-screen alarm, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, timezone changes, and duplicate prevention on a physical iPhone before using real medication schedules.
