@@ -15,7 +15,8 @@ public class MedTrackAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getAuthorizationStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "schedule", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelAll", returnType: CAPPluginReturnPromise)
     ]
 
     @objc public func getAuthorizationStatus(_ call: CAPPluginCall) {
@@ -102,6 +103,17 @@ public class MedTrackAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["cancelled": true])
         } catch {
             call.reject("Could not cancel native medication alarm: \(error.localizedDescription)")
+        }
+    }
+
+    @objc public func cancelAll(_ call: CAPPluginCall) {
+        do {
+            for alarm in AlarmManager.shared.alarms {
+                try AlarmManager.shared.cancel(id: alarm.id)
+            }
+            call.resolve(["cancelled": true])
+        } catch {
+            call.reject("Could not cancel native medication alarms: \(error.localizedDescription)")
         }
     }
 
