@@ -6,7 +6,8 @@ insert into auth.users (id, aud, role, email, encrypted_password, email_confirme
 values
   ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'medtrack-a@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'medtrack-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-  ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'unverified@example.invalid', '', null, '{}'::jsonb, '{}'::jsonb, now(), now())
+  ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'unverified@example.invalid', '', null, '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'medtrack-c@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
 
 insert into public.medications (id, user_id, display_name)
@@ -236,18 +237,39 @@ begin
   if not found then raise exception 'Measurement CRUD failure: owner could not delete measurement'; end if;
 end; $phase5$;
 
-do $phase5$
-declare v_grant_id uuid;
+do $phase7$
+declare
+  v_grant_id uuid;
+  v_decline_grant_id uuid;
 begin
   begin
-    perform public.create_caregiver_access(
-      'unverified@example.invalid',
-      array['medications:read'],
-      now() + interval '30 days'
-    );
+    perform public.create_caregiver_access('unverified@example.invalid', array['medications:read'], now() + interval '30 days');
     raise exception 'Caregiver verification failure: unverified recipient unexpectedly received access';
-  exception when check_violation then
-    null;
+  exception when check_violation then null;
+  end;
+
+  begin
+    perform public.create_caregiver_access('medtrack-b@example.invalid', array['admin:write'], now() + interval '30 days');
+    raise exception 'Caregiver scope failure: unsupported scope unexpectedly accepted';
+  exception when check_violation then null;
+  end;
+
+  begin
+    perform public.create_caregiver_access('medtrack-b@example.invalid', array['medications:read'], now() - interval '1 minute');
+    raise exception 'Caregiver expiry failure: past expiry unexpectedly accepted';
+  exception when check_violation then null;
+  end;
+
+  begin
+    perform public.create_caregiver_access('medtrack-b@example.invalid', array['medications:read'], now() + interval '366 days');
+    raise exception 'Caregiver expiry failure: expiry beyond one year unexpectedly accepted';
+  exception when check_violation then null;
+  end;
+
+  begin
+    perform public.create_caregiver_access('medtrack-a@example.invalid', array['medications:read'], now() + interval '30 days');
+    raise exception 'Caregiver identity failure: self-sharing unexpectedly accepted';
+  exception when check_violation then null;
   end;
 
   select public.create_caregiver_access(
@@ -256,16 +278,37 @@ begin
     now() + interval '30 days'
   ) into v_grant_id;
   perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
-end; $phase5$;
+
+  select public.create_caregiver_access(
+    'medtrack-c@example.invalid',
+    array['appointments:read'],
+    now() + interval '30 days'
+  ) into v_decline_grant_id;
+  perform set_config('test.caregiver_decline_grant_id', v_decline_grant_id::text, true);
+end; $phase7$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
-do $$
+do $phase7$
 declare visible_count integer;
 begin
+  -- A pending invitation is visible to its recipient but grants no record access.
+  select count(*) into visible_count from public.medications;
+  if visible_count <> 1 then
+    raise exception 'Caregiver consent failure: pending invitation exposed owner data before acceptance';
+  end if;
+  if (select count(*) from public.medical_documents where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
+    raise exception 'Caregiver consent failure: pending invitation exposed documents before acceptance';
+  end if;
+  if (select count(*) from public.access_grants where id = current_setting('test.caregiver_grant_id')::uuid and accepted_at is null) <> 1 then
+    raise exception 'Caregiver invitation failure: recipient cannot see their pending invitation';
+  end if;
+
+  perform public.accept_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
+
   select count(*) into visible_count from public.medications;
   if visible_count <> 2 then
-    raise exception 'Caregiver RLS failure: medication read scope should expose exactly one shared row plus own row, got %', visible_count;
+    raise exception 'Caregiver RLS failure: accepted medication scope should expose exactly one shared row plus own row, got %', visible_count;
   end if;
   if (select count(*) from public.dose_events where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
     raise exception 'Caregiver scope failure: grant exposed dose history without that scope';
@@ -276,6 +319,23 @@ begin
   if (select count(*) from storage.objects where name like '10000000-0000-4000-8000-000000000001/%') <> 1 then
     raise exception 'Caregiver scope failure: document read scope did not expose the private object';
   end if;
+  if (select count(*) from public.medical_conditions where user_id = '10000000-0000-4000-8000-000000000001') <> 0
+      or (select count(*) from public.prescriptions where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
+    raise exception 'Caregiver scope failure: unselected health-record scopes became visible';
+  end if;
+
+  begin
+    perform public.accept_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
+    raise exception 'Caregiver decision failure: an invitation was accepted twice';
+  exception when check_violation then null;
+  end;
+
+  begin
+    update public.access_grants set scopes = array['dose_history:read']
+     where id = current_setting('test.caregiver_grant_id')::uuid;
+    raise exception 'Caregiver integrity failure: grantee changed the owner's permission scopes';
+  exception when insufficient_privilege then null;
+  end;
 
   update public.medications
      set display_name = 'Unauthorized caregiver edit'
@@ -283,7 +343,16 @@ begin
   if found then
     raise exception 'Caregiver permission failure: read-only grant allowed a medication update';
   end if;
-end; $$;
+
+  if not exists (
+    select 1 from public.security_audit_events
+     where user_id = '10000000-0000-4000-8000-000000000002'
+       and event_type = 'caregiver_access_accepted'
+       and resource_id = current_setting('test.caregiver_grant_id')::uuid
+  ) then
+    raise exception 'Caregiver audit failure: recipient acceptance was not recorded';
+  end if;
+end; $phase7$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
@@ -302,6 +371,60 @@ begin
     raise exception 'Revocation failure: shared access remained after revocation, got % medication rows', visible_count;
   end if;
 end; $$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
+
+do $phase7$
+begin
+  if (select count(*) from public.appointments where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
+    raise exception 'Caregiver consent failure: pending appointment invitation exposed owner data';
+  end if;
+  perform public.decline_caregiver_access(current_setting('test.caregiver_decline_grant_id')::uuid);
+  if (select count(*) from public.appointments where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
+    raise exception 'Caregiver decline failure: declined invitation exposed owner data';
+  end if;
+  if not exists (
+    select 1 from public.security_audit_events
+     where user_id = '10000000-0000-4000-8000-000000000004'
+       and event_type = 'caregiver_access_declined'
+       and resource_id = current_setting('test.caregiver_decline_grant_id')::uuid
+  ) then
+    raise exception 'Caregiver audit failure: recipient decline was not recorded';
+  end if;
+end; $phase7$;
+
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+update public.access_grants set revoked_at = now()
+ where id = current_setting('test.caregiver_decline_grant_id')::uuid;
+insert into public.access_grants (
+  id, owner_user_id, grantee_user_id, grantee_label, scopes, expires_at, created_at
+) values (
+  '60000000-0000-4000-8000-000000000004',
+  '10000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000004',
+  'medtrack-c@example.invalid',
+  array['appointments:read'],
+  now() - interval '1 day',
+  now() - interval '2 days'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
+
+do $phase7$
+begin
+  if (select count(*) from public.appointments where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
+    raise exception 'Caregiver expiry failure: expired accepted grant exposed owner data';
+  end if;
+  begin
+    perform public.accept_caregiver_access('60000000-0000-4000-8000-000000000004');
+    raise exception 'Caregiver expiry failure: expired invitation was accepted';
+  exception when check_violation then null;
+  end;
+end; $phase7$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
 reset role;
 rollback;
