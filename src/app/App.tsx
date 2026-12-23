@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 import { snoozeDoseReminder } from '../data/notifications';
-import { getNativeAlarmAuthorization, syncNativeDoseAlarms } from '../data/native-alarms';
+import { disableNativeDoseAlarms, getNativeAlarmAuthorization, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
@@ -197,6 +197,12 @@ export default function App() {
     if (error) {
       setDataError(`خروج انجام نشد: ${error}`);
       setSigningOut(false);
+      return;
+    }
+    try {
+      await disableNativeDoseAlarms();
+    } catch (alarmError) {
+      console.error('Could not cancel native alarms during sign-out.', alarmError);
     }
   }
 
