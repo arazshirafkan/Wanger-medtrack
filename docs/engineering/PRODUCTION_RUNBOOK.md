@@ -2,31 +2,34 @@
 
 ## Provisioned infrastructure
 - Dedicated Supabase project: `wanger-medtrack` (`qjuqhticwgpmpcibtxam`), active in `eu-central-1`.
-- Seven committed database migrations are applied.
+- Nine committed database migrations are applied.
 - All 18 application tables in `public` have RLS enabled.
 - Private `medical-documents` Storage bucket is provisioned with a 20 MiB limit and PDF/JPEG/PNG/WebP allowlist.
 - Google OAuth provider is enabled.
 - GitHub Pages is owner-confirmed to use GitHub Actions; the latest deployment passed.
-- Google sign-in, session persistence after refresh, sign-out, and remaining signed out after refresh were all confirmed by the owner on the published site on 2026-12-23.
-- See [Operational Phase 1–4 Record](PHASE_1_3_CLOSURE.md) for phase evidence and notification handoff.
+- Google sign-in, session persistence after refresh, sign-out, and remaining signed out after refresh were confirmed by the owner on the published site on 2026-12-23.
+- The reminder worker is active as Edge Function version 3. Supabase Cron invokes it every minute through `pg_net`.
+- Worker bearer token and VAPID private/public keys are stored in Supabase Vault. The configuration RPC is restricted to `service_role`.
+- A live Cron-to-Edge-Function request returned HTTP 200.
+- See [Operational Phase 1–4 Record](PHASE_1_3_CLOSURE.md) for phase evidence and notification device acceptance.
 
 ## Remaining account-level configuration
 - Confirm Google OAuth consent-screen publishing status remains **In production** and keep branding/contact details current.
 - Verify Supabase Auth URL Configuration contains the production Site URL and exact production redirect allowlist; keep localhost only for local development.
-- Add GitHub repository variable `VITE_VAPID_PUBLIC_KEY` for the Pages build. The VAPID public key is browser-visible; its private counterpart is server-only.
-- Set Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `REMINDER_WORKER_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `APP_ORIGIN`, and `APP_BASE_URL`.
-- Deploy `process-reminders` with gateway JWT verification disabled only because it validates the separate `REMINDER_WORKER_SECRET` itself.
-- Configure a trusted scheduler to invoke `process-reminders` every minute with `Authorization: Bearer <REMINDER_WORKER_SECRET>`. Do not reuse the Supabase service-role key as the scheduler credential.
+- The production VAPID public key is already available in the frontend source as a browser-safe fallback. `VITE_VAPID_PUBLIC_KEY` remains an optional override for rotation.
+- Keep the VAPID private key and worker token only in Vault. Do not copy them into GitHub variables, browser code, or repository files.
+- Keep the Supabase service-role key server-side. The Edge Function uses the platform-provided `SUPABASE_SERVICE_ROLE_KEY` runtime variable to read the restricted Vault configuration RPC.
+- Do not disable the `wanger-medtrack-reminder-worker` Cron job; it is required for due reminders and five-minute snoozes.
 
 ## Notification acceptance
-1. Generate a VAPID key pair using a trusted Web Push tool.
-2. Store the private key and worker secret only in Supabase Edge Function secrets.
-3. Add the public VAPID key to the GitHub Pages build environment and redeploy.
-4. Deploy the reminder worker and configure the recurring scheduler.
-5. On a supported browser/device, grant notification permission and subscribe.
-6. Verify the subscription is stored for the authenticated user and cannot be read by another user.
-7. Trigger a controlled test reminder and verify delivery, retry behavior, quiet-hours deferral, and expired-endpoint cleanup.
-8. Disable reminders and verify subscription removal and that no further reminders are sent.
+1. Sign in to the published app on a supported browser/device.
+2. In Settings, enable browser notifications and grant the operating-system permission.
+3. Verify the push subscription is stored for the authenticated user and cannot be read by another user.
+4. Trigger a controlled test reminder and verify it appears while the app is in the background.
+5. Test the **خوردم** and **الان می‌خورم** actions; each should mark the corresponding dose occurrence as user-reported taken.
+6. Test **۵ دقیقه دیگر**; it must not record a dose event and should create another alarm about five minutes later.
+7. Test quiet-hours deferral, transient retries, expired endpoint cleanup, and opt-out/revocation.
+8. Remember that Web Push cannot guarantee full-screen native alarms, custom tones, bypassing Do Not Disturb, or the same action-button count across platforms.
 
 ## Pre-launch validation
 1. Run user A/user B isolation checks against the live database.
@@ -39,4 +42,4 @@
 8. Complete independent security, accessibility, and privacy/legal reviews.
 
 ## Release gate
-Do not invite users to enter real health information until the live two-user RLS and Storage acceptance tests pass, notification delivery is verified, backup/restore is tested, and the production privacy/legal review is complete.
+Do not invite users to enter real health information until the live two-user RLS and Storage acceptance tests pass, end-to-end notification delivery is verified on real devices, backup/restore is tested, and the production privacy/legal review is complete.
