@@ -35,7 +35,13 @@ export default function AiAssistantPanel({ userId, onOpenSettings }: { userId: s
     setBusy(true);
     setError('');
     try {
-      const history = messages.slice(-4).map(({ role, text }) => ({ role, text }));
+      const history: Array<{ role: 'user' | 'assistant'; text: string }> = [];
+      let historyCharacters = 0;
+      for (const item of messages.slice(-4).reverse()) {
+        if (historyCharacters + item.text.length > 4000) break;
+        history.unshift({ role: item.role, text: item.text });
+        historyCharacters += item.text.length;
+      }
       const reply = await askAiAssistant({
         task,
         message: prompt,
