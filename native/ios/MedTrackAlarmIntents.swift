@@ -54,9 +54,11 @@ public struct MedTrackSnoozeIntent: LiveActivityIntent {
         } catch {
             if NativeAlarmActionClient.isTerminalDoseActionError(error) {
                 if let id = UUID(uuidString: occurrenceId) {
-                    try? AlarmManager.shared.cancel(id: id)
+                    await MainActor.run {
+                        try? AlarmManager.shared.cancel(id: id)
+                        NativeAlarmScheduleStore.remove(occurrenceId)
+                    }
                 }
-                NativeAlarmScheduleStore.remove(occurrenceId)
                 return .result()
             }
             let key = NativeAlarmActionClient.stableIdempotencyKey(occurrenceId: occurrenceId, action: "snoozed")
