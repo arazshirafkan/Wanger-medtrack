@@ -3,7 +3,7 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } 
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
-import { recordNativeAlarmSnooze, snoozeDoseReminder } from '../data/notifications';
+import { enablePushNotifications, recordNativeAlarmSnooze, removeCurrentDevicePushSubscription, snoozeDoseReminder } from '../data/notifications';
 import { acknowledgeNativeAlarmAction, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
@@ -181,16 +181,34 @@ export default function App() {
           .filter((occurrence) => getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)) !== 'not_recorded')
           .map((occurrence) => occurrence.id),
       ]);
-      await syncNativeDoseAlarms(
-        doseOccurrences
-          .filter((occurrence) => activeIds.has(occurrence.id))
-          .map((occurrence) => ({
-            occurrenceId: occurrence.id,
-            scheduledFor: occurrence.scheduledFor,
-          })),
-        completed,
-        new Set(nativeState.activeOccurrenceIds.filter((id) => scheduledIds.includes(id))),
-      );
+      try {
+        await syncNativeDoseAlarms(
+          doseOccurrences
+            .filter((occurrence) => activeIds.has(occurrence.id))
+            .map((occurrence) => ({
+              occurrenceId: occurrence.id,
+              scheduledFor: occurrence.scheduledFor,
+            })),
+          completed,
+          new Set(nativeState.activeOccurrenceIds.filter((id) => scheduledIds.includes(id))),
+        );
+        await removeCurrentDevicePushSubscription(user.id);
+      } catch (alarmError) {
+        console.error('Native AlarmKit scheduling failed; restoring Web Push fallback.', alarmError);
+        try {
+          await disableNativeDoseAlarms();
+        } catch (cancelError) {
+          console.error('Could not roll back partially scheduled native alarms.', cancelError);
+        }
+        try {
+          await enablePushNotifications(user.id);
+          setDataError('زمان‌بندی آلارم بومی انجام نشد؛ یادآوری وب برای این دستگاه دوباره فعال شد.');
+        } catch (pushError) {
+          setDataError(pushError instanceof Error
+            ? `آلارم بومی و یادآوری وب هر دو نیاز به بررسی دارند: ${pushError.message}`
+            : 'آلارم بومی و یادآوری وب هر دو نیاز به بررسی دارند.');
+        }
+      }
     }).catch((error: unknown) => {
       console.error('Native medication alarm synchronization failed.', error);
     });
