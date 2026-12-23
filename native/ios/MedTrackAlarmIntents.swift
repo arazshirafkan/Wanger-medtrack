@@ -59,7 +59,7 @@ public struct MedTrackPromptIntent: LiveActivityIntent {
                 try await AlarmManager.shared.schedule(id: alarmId, configuration: backup)
             }
             do {
-                try await backupTask.value
+                _ = try await backupTask.value
                 NativeAlarmScheduleStore.insert(occurrenceId)
             } catch {
                 // The in-app response remains available even if a backup alarm cannot be scheduled.
