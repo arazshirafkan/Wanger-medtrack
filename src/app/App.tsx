@@ -40,6 +40,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'shared', label: 'اشتراک با من', icon: '♧' },
   { id: 'reports', label: 'گزارش‌ها', icon: '▥' },
   { id: 'assistant', label: 'دستیار هوشمند', icon: '✳' },
+  { id: 'settings', label: 'تنظیمات', icon: '⚙' },
 ];
 
 const NotificationSettings = lazy(() => import('./NotificationSettings'));
@@ -344,10 +345,6 @@ export default function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className={section === 'settings' ? 'nav-item active' : 'nav-item'} onClick={() => setSection('settings')}>
-            <span className="nav-icon" aria-hidden="true">⚙</span>
-            <span>تنظیمات</span>
-          </button>
           <div className="profile-placeholder"><span className="avatar">؟</span><span><strong>{user?.email ?? 'حساب پیش‌نمایش'}</strong><small>{user ? 'ورود امن فعال است' : 'بدون اتصال حساب'}</small></span></div>
         </div>
       </aside>
