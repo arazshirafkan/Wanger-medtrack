@@ -35,7 +35,7 @@ Requirements:
 - A signed-in Apple development team for installation on a physical iPhone.
 - The Supabase redirect URI above added before testing Google sign-in.
 
-Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds an unsigned simulator app; it cannot sign an app for a user's device or publish to TestFlight. The native build job uses the macOS 26 hosted image with Xcode 26.
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds an unsigned simulator app; it cannot sign an app for a user's device or publish to TestFlight. The native build job uses the macOS 15 Intel hosted image with Xcode 26.3.
 
 ## Alarm lifecycle
 
@@ -53,8 +53,9 @@ Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an i
 ## Important limits
 
 - AlarmKit requires iOS 26.1+. Older iOS versions use the existing Web Push/PWA route. Apple's current AlarmKit API owns the primary Stop control and does not let apps customize its label. MedTrack uses Stop to open the app; the app then presents the exact two requested Persian choices. The secondary lock-screen action is customizable as **۵ دقیقه دیگر**.
-- The app must be installed and AlarmKit authorization must be granted. A web page cannot register AlarmKit alarms.
+- The app must be installed and AlarmKit authorization must be granted. A web page cannot register AlarmKit alarms. AlarmKit alarms are managed by iOS but do not appear in Apple's Clock app alarm list.
+- Do not hide MedTrack or enable iOS's Hide and Require Face ID protection for it. Apple's AlarmKit behavior does not support alarms from hidden or passcode/biometric-locked apps.
 - The app uses generic lock-screen text and does not place medication names or health details in AlarmKit metadata.
 - Xcode simulator CI is not a substitute for physical iPhone acceptance. Test the actual lock-screen alarm, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, timezone changes, schedule edits, and duplicate prevention on a physical iPhone before using real medication schedules.
 - A physical-device build/TestFlight release requires the user's Apple Developer signing team and provisioning. These credentials must never be committed to this repository.
-- The app loads the shared web UI from GitHub Pages. Initial UI load and Google sign-in require network access; AlarmKit alarms themselves are system-managed and can fire while the app is not running.
+- The app loads the shared web UI from GitHub Pages. Initial UI load and Google sign-in require network access; if the WebView's initial navigation fails offline, it retries when network connectivity returns. AlarmKit alarms themselves are system-managed and can fire while the app is not running. The five-minute safety re-alert remains scheduled if the user stops an alarm before the web UI is available.
