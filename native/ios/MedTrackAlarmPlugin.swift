@@ -1,136 +1,117 @@
 import AlarmKit
-import AppIntents
-import Capacitor
+import AuthenticationServices
+import Foundation
+import Security
 import SwiftUI
+import UIKit
+import WebKit
 
 @available(iOS 26.0, *)
 struct MedTrackAlarmMetadata: AlarmMetadata {
     let occurrenceId: String
 }
 
-@objc(MedTrackAlarmPlugin)
 @available(iOS 26.0, *)
-public class MedTrackAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
-    public let identifier = "MedTrackAlarmPlugin"
-    public let jsName = "MedTrackAlarm"
-    public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "getAuthorizationStatus", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "schedule", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "cancelAll", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setSession", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "clearSession", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "getPendingActions", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "acknowledgePendingAction", returnType: CAPPluginReturnPromise)
-    ]
+final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenticationPresentationContextProviding {
+    weak var webView: WKWebView?
+    private var authenticationSession: ASWebAuthenticationSession?
 
-    @objc public func getAuthorizationStatus(_ call: CAPPluginCall) {
-        call.resolve(["status": Self.statusName(AlarmManager.shared.authorizationState)])
-    }
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let payload = message.body as? [String: Any],
+              let callId = payload["id"] as? String,
+              let method = payload["method"] as? String,
+              let args = payload["args"] as? [String: Any] else { return }
 
-    @objc public func requestAuthorization(_ call: CAPPluginCall) {
-        Task {
+        Task { @MainActor in
             do {
-                let state = try await AlarmManager.shared.requestAuthorization()
-                call.resolve(["status": Self.statusName(state)])
+                let result = try await handle(method: method, args: args)
+                resolve(callId, result: result)
             } catch {
-                call.reject("Alarm permission request failed: \(error.localizedDescription)")
+                reject(callId, message: error.localizedDescription)
             }
         }
     }
 
-    @objc public func schedule(_ call: CAPPluginCall) {
-        guard let occurrenceId = call.getString("occurrenceId"),
-              let fireAtString = call.getString("fireAt"),
-              let occurrenceUUID = UUID(uuidString: occurrenceId),
-              let fireAt = ISO8601DateFormatter().date(from: fireAtString) else {
-            call.reject("A valid occurrenceId and ISO-8601 fireAt are required.")
-            return
-        }
-
-        Task {
-            do {
-                guard AlarmManager.shared.authorizationState == .authorized else {
-                    throw NativeAlarmError.notAuthorized
-                }
-                guard fireAt.timeIntervalSinceNow > 2 else { throw NativeAlarmError.invalidDate }
-
-                let stopButton = AlarmButton(
-                    text: "خوردم / الان می‌خورم",
-                    textColor: .white,
-                    systemImageName: "checkmark.circle.fill"
-                )
-                let snoozeButton = AlarmButton(
-                    text: "۵ دقیقه دیگر",
-                    textColor: .white,
-                    systemImageName: "repeat"
-                )
-                let alert = AlarmPresentation.Alert(
-                    title: "وقت دارو",
-                    stopButton: stopButton,
-                    secondaryButton: snoozeButton,
-                    secondaryButtonBehavior: .countdown
-                )
-                let attributes = AlarmAttributes<MedTrackAlarmMetadata>(
-                    presentation: AlarmPresentation(alert: alert),
-                    metadata: MedTrackAlarmMetadata(occurrenceId: occurrenceId),
-                    tintColor: Color.blue
-                )
-                let configuration = AlarmManager.AlarmConfiguration(
-                    countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: 5 * 60),
-                    schedule: .fixed(fireAt),
-                    attributes: attributes,
-                    stopIntent: MedTrackTakenIntent(occurrenceId: occurrenceId),
-                    secondaryIntent: MedTrackSnoozeIntent(occurrenceId: occurrenceId),
-                    sound: .default
-                )
-                if AlarmManager.shared.alarms.contains(where: { $0.id == occurrenceUUID }) {
-                    try AlarmManager.shared.cancel(id: occurrenceUUID)
-                }
-                try await AlarmManager.shared.schedule(id: occurrenceUUID, configuration: configuration)
-                call.resolve(["scheduled": true, "occurrenceId": occurrenceId])
-            } catch {
-                call.reject("Could not schedule native medication alarm: \(error.localizedDescription)")
-            }
-        }
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        webView?.window ?? UIWindow()
     }
 
-    @objc public func cancel(_ call: CAPPluginCall) {
-        guard let occurrenceId = call.getString("occurrenceId"),
-              let id = UUID(uuidString: occurrenceId) else {
-            call.reject("A valid occurrenceId is required.")
-            return
-        }
-        do {
+    @MainActor
+    private func handle(method: String, args: [String: Any]) async throws -> [String: Any] {
+        switch method {
+        case "getAuthorizationStatus":
+            return ["status": Self.statusName(AlarmManager.shared.authorizationState)]
+        case "requestAuthorization":
+            let state = try await AlarmManager.shared.requestAuthorization()
+            return ["status": Self.statusName(state)]
+        case "schedule":
+            guard let occurrenceId = args["occurrenceId"] as? String,
+                  let id = UUID(uuidString: occurrenceId),
+                  let fireAtString = args["fireAt"] as? String,
+                  let fireAt = ISO8601DateFormatter().date(from: fireAtString) else {
+                throw BridgeError.invalidArguments
+            }
+            guard AlarmManager.shared.authorizationState == .authorized else {
+                throw BridgeError.notAuthorized
+            }
+            guard fireAt.timeIntervalSinceNow > 2 else { throw BridgeError.invalidDate }
+
+            let stopButton = AlarmButton(
+                text: "خوردم / الان می‌خورم",
+                textColor: .white,
+                systemImageName: "checkmark.circle.fill"
+            )
+            let snoozeButton = AlarmButton(
+                text: "۵ دقیقه دیگر",
+                textColor: .white,
+                systemImageName: "repeat"
+            )
+            let alert = AlarmPresentation.Alert(
+                title: "وقت دارو",
+                stopButton: stopButton,
+                secondaryButton: snoozeButton,
+                secondaryButtonBehavior: .countdown
+            )
+            let attributes = AlarmAttributes<MedTrackAlarmMetadata>(
+                presentation: AlarmPresentation(alert: alert),
+                metadata: MedTrackAlarmMetadata(occurrenceId: occurrenceId),
+                tintColor: Color.blue
+            )
+            let configuration = AlarmManager.AlarmConfiguration(
+                countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: 5 * 60),
+                schedule: .fixed(fireAt),
+                attributes: attributes,
+                stopIntent: MedTrackTakenIntent(occurrenceId: occurrenceId),
+                secondaryIntent: MedTrackSnoozeIntent(occurrenceId: occurrenceId),
+                sound: .default
+            )
+            if try AlarmManager.shared.alarms.contains(where: { $0.id == id }) {
+                try AlarmManager.shared.cancel(id: id)
+            }
+            try await AlarmManager.shared.schedule(id: id, configuration: configuration)
+            return ["scheduled": true, "occurrenceId": occurrenceId]
+
+        case "cancel":
+            guard let value = args["occurrenceId"] as? String, let id = UUID(uuidString: value) else {
+                throw BridgeError.invalidArguments
+            }
             try AlarmManager.shared.cancel(id: id)
-            call.resolve(["cancelled": true])
-        } catch {
-            call.reject("Could not cancel native medication alarm: \(error.localizedDescription)")
-        }
-    }
+            return ["cancelled": true]
 
-    @objc public func cancelAll(_ call: CAPPluginCall) {
-        do {
-            for alarm in AlarmManager.shared.alarms {
+        case "cancelAll":
+            for alarm in try AlarmManager.shared.alarms {
                 try AlarmManager.shared.cancel(id: alarm.id)
             }
-            call.resolve(["cancelled": true])
-        } catch {
-            call.reject("Could not cancel native medication alarms: \(error.localizedDescription)")
-        }
-    }
+            return ["cancelled": true]
 
-    @objc public func setSession(_ call: CAPPluginCall) {
-        guard let accessToken = call.getString("accessToken"),
-              let refreshToken = call.getString("refreshToken"),
-              let expiresAt = call.getDouble("expiresAt"),
-              let supabaseURL = call.getString("supabaseURL"),
-              let publishableKey = call.getString("publishableKey") else {
-            call.reject("Incomplete Supabase session data.")
-            return
-        }
-        do {
+        case "setSession":
+            guard let accessToken = args["accessToken"] as? String,
+                  let refreshToken = args["refreshToken"] as? String,
+                  let expiresAt = args["expiresAt"] as? Double,
+                  let supabaseURL = args["supabaseURL"] as? String,
+                  let publishableKey = args["publishableKey"] as? String else {
+                throw BridgeError.invalidArguments
+            }
             try NativeAlarmSessionStore.save(MedTrackSession(
                 accessToken: accessToken,
                 refreshToken: refreshToken,
@@ -138,40 +119,83 @@ public class MedTrackAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
                 supabaseURL: supabaseURL,
                 publishableKey: publishableKey
             ))
-            call.resolve(["saved": true])
-        } catch {
-            call.reject("Could not securely store the session: \(error.localizedDescription)")
-        }
-    }
+            return ["saved": true]
 
-    @objc public func clearSession(_ call: CAPPluginCall) {
-        do {
+        case "clearSession":
             try NativeAlarmSessionStore.clear()
-            call.resolve(["cleared": true])
-        } catch {
-            call.reject("Could not clear the native session: \(error.localizedDescription)")
+            return ["cleared": true]
+
+        case "getPendingActions":
+            return ["actions": NativeAlarmActionQueue.load().map {
+                [
+                    "id": $0.id,
+                    "occurrenceId": $0.occurrenceId,
+                    "action": $0.action,
+                    "idempotencyKey": $0.idempotencyKey
+                ]
+            }]
+
+        case "acknowledgePendingAction":
+            guard let id = args["id"] as? String else { throw BridgeError.invalidArguments }
+            NativeAlarmActionQueue.acknowledge(id)
+            return ["acknowledged": true]
+
+        case "authenticate":
+            guard let rawURL = args["url"] as? String, let url = URL(string: rawURL) else {
+                throw BridgeError.invalidArguments
+            }
+            return try await authenticate(url: url)
+
+        default:
+            throw BridgeError.unknownMethod(method)
         }
     }
 
-    @objc public func getPendingActions(_ call: CAPPluginCall) {
-        let actions = NativeAlarmActionQueue.load().map {
-            [
-                "id": $0.id,
-                "occurrenceId": $0.occurrenceId,
-                "action": $0.action,
-                "idempotencyKey": $0.idempotencyKey
-            ]
+    @MainActor
+    private func authenticate(url: URL) async throws -> [String: Any] {
+        try await withCheckedThrowingContinuation { continuation in
+            let session = ASWebAuthenticationSession(
+                url: url,
+                callbackURLScheme: "wanger-medtrack"
+            ) { callbackURL, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let callbackURL {
+                    continuation.resume(returning: ["url": callbackURL.absoluteString])
+                } else {
+                    continuation.resume(throwing: BridgeError.authenticationCancelled)
+                }
+                self.authenticationSession = nil
+            }
+            session.presentationContextProvider = self
+            session.prefersEphemeralWebBrowserSession = false
+            self.authenticationSession = session
+            if !session.start() {
+                self.authenticationSession = nil
+                continuation.resume(throwing: BridgeError.authenticationCouldNotStart)
+            }
         }
-        call.resolve(["actions": actions])
     }
 
-    @objc public func acknowledgePendingAction(_ call: CAPPluginCall) {
-        guard let id = call.getString("id") else {
-            call.reject("Pending action ID is required.")
+    @MainActor
+    private func resolve(_ id: String, result: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: result),
+              let json = String(data: data, encoding: .utf8) else {
+            reject(id, message: "Could not serialize native result.")
             return
         }
-        NativeAlarmActionQueue.acknowledge(id)
-        call.resolve(["acknowledged": true])
+        webView?.evaluateJavaScript("window.__medtrackAlarmResolve && window.__medtrackAlarmResolve(\(Self.jsString(id)), \(json));")
+    }
+
+    @MainActor
+    private func reject(_ id: String, message: String) {
+        webView?.evaluateJavaScript("window.__medtrackAlarmReject && window.__medtrackAlarmReject(\(Self.jsString(id)), \(Self.jsString(message)));")
+    }
+
+    private static func jsString(_ value: String) -> String {
+        let data = try? JSONSerialization.data(withJSONObject: [value])
+        let array = data.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+        return String(array.dropFirst().dropLast())
     }
 
     private static func statusName(_ state: AlarmManager.AuthorizationState) -> String {
@@ -185,14 +209,22 @@ public class MedTrackAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 @available(iOS 26.0, *)
-private enum NativeAlarmError: LocalizedError {
+private enum BridgeError: LocalizedError {
+    case invalidArguments
     case notAuthorized
     case invalidDate
+    case unknownMethod(String)
+    case authenticationCancelled
+    case authenticationCouldNotStart
 
     var errorDescription: String? {
         switch self {
+        case .invalidArguments: return "Native bridge arguments are invalid."
         case .notAuthorized: return "AlarmKit permission has not been granted."
         case .invalidDate: return "The alarm time must be in the future."
+        case .unknownMethod(let method): return "Unknown native bridge method: \(method)"
+        case .authenticationCancelled: return "Google sign-in was cancelled."
+        case .authenticationCouldNotStart: return "Secure sign-in session could not be started."
         }
     }
 }
