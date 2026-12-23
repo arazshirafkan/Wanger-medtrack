@@ -2,36 +2,35 @@
 
 This repository contains the client subscription flow and the server-side `process-reminders` Edge Function. Medication reminders are opt-in. The lock-screen notification intentionally omits medication names and health details; the signed-in app can show the relevant medication after the user opens the alert.
 
-## Required configuration
+## Live infrastructure status
 
-### Browser build variables
-- `VITE_VAPID_PUBLIC_KEY`: VAPID public key only.
-- `VITE_SUPABASE_URL`: dedicated MedTrack Supabase URL.
-- `VITE_SUPABASE_PUBLISHABLE_KEY`: public publishable key.
+- The dedicated Supabase project has the `pg_cron` and `pg_net` extensions enabled.
+- An active Cron job named `wanger-medtrack-reminder-worker` invokes the Edge Function every minute.
+- The worker is deployed as Edge Function version 3 with gateway JWT verification disabled and its own Vault-backed bearer check.
+- VAPID public/private keys, the worker bearer token, VAPID subject, and project URL are stored in Supabase Vault.
+- `get_reminder_worker_config()` is executable only by `service_role`; its ACL was checked. The function returns secrets to the server-side worker only.
+- A live scheduled invocation returned HTTP 200 with zero jobs processed, confirming the scheduler-to-function path. This does not yet prove delivery to a real browser/device.
 
-Add these as GitHub repository variables for the Pages build. They are public browser configuration, not secrets.
+## Browser configuration
 
-### Supabase Edge Function secrets
-Set these through Supabase Function Secrets, never in Git:
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `REMINDER_WORKER_SECRET` (a separate high-entropy secret, not the service-role key)
-- `VAPID_PUBLIC_KEY`
-- `VAPID_PRIVATE_KEY`
-- `VAPID_SUBJECT` (a mailto: contact or HTTPS origin)
-- `APP_BASE_URL` (the exact deployed app URL, including its repository subpath)
-- `REMINDER_WORKER_SECRET` (a separate high-entropy cron secret)
+- `VITE_VAPID_PUBLIC_KEY` is an optional public-key override. The production public VAPID key is already configured as a browser-safe fallback in `src/data/notifications.ts`.
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` may be overridden for other deployments.
+- Never put a VAPID private key, worker bearer token, or service-role key in browser code or GitHub Pages variables.
 
-Generate a VAPID key pair with a trusted Web Push tooling installation. The public key may be used by the browser; the private key must remain server-side.
+## Server and scheduling architecture
 
-## Deploy and schedule
+The Edge Function uses the built-in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` runtime values to call `get_reminder_worker_config()`. The function is in the exposed `public` schema but has execution revoked from `public`, `anon`, and `authenticated`; only `service_role` can execute it.
 
-1. Apply all SQL migrations to the dedicated MedTrack project.
-2. Deploy `supabase/functions/process-reminders/index.ts` as an Edge Function named `process-reminders` with JWT verification disabled and the separate worker-secret check enabled.
-3. Set the five Edge Function secrets listed above.
-4. Configure a trusted scheduler (Supabase Cron/pg_cron or an external scheduler) to POST to the function every minute.
-5. The scheduler must send `Authorization: Bearer <REMINDER_WORKER_SECRET>`. Do not reuse the Supabase service-role key as the scheduler credential, and never put either secret in GitHub Pages variables or browser code.
-6. Confirm the function returns counts for processed, sent, deferred, failed, and cancelled jobs.
+The encrypted Vault entries are named:
+- `wanger_medtrack_project_url`
+- `wanger_medtrack_worker_secret`
+- `wanger_medtrack_vapid_public`
+- `wanger_medtrack_vapid_private`
+- `wanger_medtrack_vapid_subject`
+
+The Cron job sends `Authorization: Bearer <worker-secret-from-Vault>` every minute. The Edge Function compares the token in constant time by exact bearer value before processing jobs. Do not reuse the Supabase service-role key as the scheduler credential.
+
+To rotate the worker token or VAPID keys, update the corresponding Vault entries and keep the client public key synchronized. Do not store secret values in migrations or repository files.
 
 ## Medication alarm interaction
 
@@ -49,11 +48,11 @@ Browser and operating-system support varies. The implementation requests persist
 - The queue is generated from planned dose occurrences, not from evidence of ingestion.
 - Delivery is best effort. A provider accepting a push request does not prove that the browser displayed or the person read it.
 - Push content is generic and excludes medicine names, dose details, diagnoses, and other health information. The occurrence identifier is an opaque internal ID used only to route the user's response.
-- Quiet hours are checked in the user's IANA timezone. While quiet, jobs are deferred in 15-minute increments; the scheduler should run at least every minute.
+- Quiet hours are checked in the user's IANA timezone. While quiet, jobs are deferred in 15-minute increments; the scheduler runs every minute.
 - Expired endpoints (HTTP 404/410) are removed. Transient errors use bounded retries and then become failed jobs.
 - Disabling reminders removes the browser subscription and sets reminder preferences off.
-- The worker uses a server-only service-role key, a separate scheduler secret, and the VAPID private key. Neither may enter a Vite `VITE_*` variable.
+- The worker uses a server-only service-role key, a Vault-backed scheduler token, and the VAPID private key. None may enter a Vite `VITE_*` variable.
 
-## Not yet live-verified
+## Remaining device acceptance
 
-The dedicated MedTrack Supabase project is provisioned and active. The five-minute snooze RPC is applied to the live database and its execution ACL has been checked. The updated client/service-worker/worker code is committed, but live push delivery still needs VAPID keys, server-side secrets, deployment of the updated Edge Function, a recurring scheduler, and end-to-end browser/device acceptance. Do not treat the presence of the subscription UI or worker source code as proof that reminders are being delivered.
+The backend scheduler and worker path are active. The owner still needs to grant notification permission and enable reminders on a supported browser/device, then verify subscription, a real test alarm, each of the three actions, the five-minute re-alert, and opt-out/revocation. Until that acceptance is complete, do not claim end-to-end delivery to the user's device.
