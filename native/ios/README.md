@@ -35,7 +35,7 @@ Requirements:
 - A signed-in Apple development team for installation on a physical iPhone.
 - The Supabase redirect URI above added before testing Google sign-in.
 
-Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds, launches, and screenshots an unsigned simulator app, and builds an unsigned device IPA. It cannot sign an app for a user's device or publish to TestFlight. The primary native build uses the macOS 26 hosted image and runs the simulator smoke test; an independent macOS 15 Intel fallback selects Xcode 26.3 and builds a Debug-configured unsigned device IPA if the primary runner pool is unavailable.
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI selects Xcode 26.3 on a macOS 15 Intel runner, builds the full iPhone device target, packages an unsigned IPA, and verifies the archive structure and app metadata. This is a compile/package check, not a simulator launch or physical-device acceptance. CI cannot sign an app for a user's device or publish to TestFlight.
 
 ### Install on an iPhone from Windows (test build)
 
