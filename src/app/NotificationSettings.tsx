@@ -6,6 +6,7 @@ import {
   isPushSupported,
   updateQuietHours,
 } from '../data/notifications';
+import { getNativeAlarmAuthorization, isNativeAlarmAvailable, requestNativeAlarmAuthorization } from '../data/native-alarms';
 
 export default function NotificationSettings({ userId }: { userId: string }) {
   const [enabled, setEnabled] = useState(false);
@@ -14,8 +15,12 @@ export default function NotificationSettings({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [nativeAvailable, setNativeAvailable] = useState(false);
+  const [nativeAuthorized, setNativeAuthorized] = useState(false);
 
   useEffect(() => {
+    setNativeAvailable(isNativeAlarmAvailable());
+    void getNativeAlarmAuthorization().then((status) => setNativeAuthorized(status === 'authorized'));
     let active = true;
     void getReminderPreferences(userId).then((preferences) => {
       if (!active) return;
@@ -50,6 +55,22 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     }
   }
 
+  async function enableNativeAlarms() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const granted = await requestNativeAlarmAuthorization();
+      setNativeAuthorized(granted);
+      setMessage(granted
+        ? 'مجوز آلارم بومی فعال شد؛ نوبت‌های آینده روی دستگاه زمان‌بندی می‌شوند.'
+        : 'مجوز آلارم بومی داده نشد. یادآور وب همچنان جداگانه قابل استفاده است.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'فعال‌سازی آلارم بومی انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveQuietHours() {
     setBusy(true);
     setMessage('');
@@ -66,9 +87,11 @@ export default function NotificationSettings({ userId }: { userId: string }) {
   return (
     <section className="panel full-panel notification-settings">
       <span className="eyebrow">کنترل اعلان‌ها</span>
-      <h3>یادآوری‌های وب</h3>
-      <p className="muted">آلارم هر نوبت با لرزش و اعلان ماندگار (در مرورگرهای پشتیبانی‌شده) نمایش داده می‌شود. برای حفظ حریم خصوصی، نام دارو و جزئیات پزشکی روی صفحه قفل نشان داده نمی‌شود.</p>
-      <div className="reminder-settings-note"><strong>پاسخ به آلارم</strong><span>خوردم · الان می‌خورم · ۵ دقیقه دیگر</span><small>اگر سیستم‌عامل همه دکمه‌ها را نمایش ندهد، با لمس خود اعلان صفحه‌ای با هر سه گزینه باز می‌شود. صدای اعلان و تعداد دکمه‌ها به مرورگر و تنظیمات دستگاه وابسته است.</small></div>
+      <h3>یادآوری و آلارم دارو</h3>
+      <p className="muted">در نسخه وب از Web Push استفاده می‌شود. در نسخه بومی iOS، آلارم سیستم با مجوز جداگانه فعال می‌شود. نام دارو و جزئیات پزشکی روی صفحه قفل نمایش داده نمی‌شود.</p>
+      <div className="reminder-settings-note"><strong>پاسخ به آلارم</strong><span>خوردم / الان می‌خورم · ۵ دقیقه دیگر</span><small>در نسخه وب، رفتار اعلان به مرورگر وابسته است. آلارم بومی iOS به مجوز AlarmKit نیاز دارد.</small></div>
+      {nativeAvailable && <div className="settings-row"><div><strong>آلارم بومی iPhone</strong><small>{nativeAuthorized ? 'مجوز سیستم فعال است' : 'برای آلارم تمام‌صفحه، مجوز سیستم لازم است'}</small></div><button className={nativeAuthorized ? 'secondary-button' : 'primary-button'} onClick={enableNativeAlarms} disabled={busy || loading || nativeAuthorized}>{nativeAuthorized ? 'فعال است' : 'فعال‌کردن آلارم بومی'}</button></div>}
+      {!nativeAvailable && <p className="settings-note">آلارم بومی فقط پس از نصب نسخه iOS برنامه در دسترس خواهد بود؛ وب‌سایت نمی‌تواند مستقیماً آلارم Clock گوشی را ثبت کند.</p>}
       {!isPushSupported() && <p className="settings-note" role="status">این مرورگر از Web Push پشتیبانی نمی‌کند یا در محیط امن اجرا نشده است.</p>}
       <div className="settings-row">
         <div><strong>اعلان‌های مرورگر</strong><small>{enabled ? 'فعال' : 'غیرفعال'}</small></div>
@@ -86,7 +109,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
         </div>
       </div>
       {message && <p className="settings-message" role="status">{message}</p>}
-      <small className="settings-footnote">برای دریافت آلارم، مجوز مرورگر و اشتراک اعلان همین دستگاه باید فعال باشد.</small>
+      <small className="settings-footnote">اعلان وب و آلارم بومی دو مجوز مستقل دارند. فعال‌کردن یکی، دیگری را فعال نمی‌کند.</small>
     </section>
   );
 }
