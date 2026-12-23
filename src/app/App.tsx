@@ -226,23 +226,30 @@ export default function App() {
     let active = true;
     const processPendingActions = async () => {
       const actions = await getPendingNativeAlarmActions();
+      const completedInBatch = new Set<string>();
       let changed = false;
       for (const action of actions) {
         if (!active || handledNativeAlarmActions.current.has(action.id)) continue;
         handledNativeAlarmActions.current.add(action.id);
         try {
           if (action.action === 'prompt') {
-            setReminderPromptId(action.occurrenceId);
+            const alreadyCompleted = completedInBatch.has(action.occurrenceId)
+              || getDoseStatus(events.filter((event) => event.occurrenceId === action.occurrenceId)) !== 'not_recorded';
+            if (!alreadyCompleted) setReminderPromptId(action.occurrenceId);
           } else if (action.action === 'taken') {
             try {
               const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
               if (!recorded) {
                 setDataError('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
               }
+              completedInBatch.add(action.occurrenceId);
               changed = true;
             } catch (error) {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
+              completedInBatch.add(action.occurrenceId);
+              await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
               setDataError('این نوبت دیگر فعال نیست؛ پاسخ قدیمی آلارم ثبت نشد.');
+              changed = true;
             }
           } else {
             try {
@@ -250,7 +257,9 @@ export default function App() {
               changed = true;
             } catch (error) {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
+              await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
               setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ تعویق قدیمی آلارم حذف شد.');
+              changed = true;
             }
           }
           await acknowledgeNativeAlarmAction(action.id);
