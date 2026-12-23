@@ -6,11 +6,11 @@
   objects = {
     A00000000000000000000001 = { isa = PBXProject; attributes = { BuildIndependentTargetsIn parallel = 1; LastUpgradeCheck = 2600; TargetAttributes = { A00000000000000000000002 = { CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = A00000000000000000000010; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, fa); mainGroup = A00000000000000000000003; productRefGroup = A00000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (A00000000000000000000002,); };
     A00000000000000000000002 = { isa = PBXNativeTarget; buildConfigurationList = A00000000000000000000011; buildPhases = (A00000000000000000000020, A00000000000000000000021, A00000000000000000000022,); buildRules = (); dependencies = (); name = WangerMedTrack; productName = WangerMedTrack; productReference = A00000000000000000000005; productType = "com.apple.product-type.application"; };
-    A00000000000000000000003 = { isa = PBXGroup; children = (A00000000000000000000006, A00000000000000000000007, A00000000000000000000005,); sourceTree = "<group>"; };
+    A00000000000000000000003 = { isa = PBXGroup; children = (A00000000000000000000006, A00000000000000000000007, A00000000000000000000004,); sourceTree = "<group>"; };
     A00000000000000000000004 = { isa = PBXGroup; children = (A00000000000000000000005,); name = Products; sourceTree = "<group>"; };
     A00000000000000000000005 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WangerMedTrack.app; sourceTree = BUILT_PRODUCTS_DIR; };
     A00000000000000000000006 = { isa = PBXGroup; children = (A00000000000000000000030, A00000000000000000000031, A00000000000000000000032, A00000000000000000000033,); path = .; sourceTree = "<group>"; };
-    A00000000000000000000007 = { isa = PBXGroup; children = (A00000000000000000000033,); name = Frameworks; sourceTree = "<group>"; };
+    A00000000000000000000007 = { isa = PBXGroup; children = (); name = Frameworks; sourceTree = "<group>"; };
     A00000000000000000000020 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000040, A00000000000000000000041, A00000000000000000000042, A00000000000000000000043,); runOnlyForDeploymentPostprocessing = 0; };
     A00000000000000000000021 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A00000000000000000000022 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -27,7 +27,7 @@
     A00000000000000000000050 = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; }; name = Debug; };
     A00000000000000000000051 = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; }; name = Release; };
     A00000000000000000000052 = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGNING_ALLOWED = NO; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = com.wanger.medtrack; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
-    A00000000000000000000053 = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGNING_ALLOWED = NO; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = native/ios/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = com.wanger.medtrack; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; }; name = Release; };
+    A00000000000000000000053 = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGNING_ALLOWED = NO; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = com.wanger.medtrack; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; }; name = Release; };
   };
   rootObject = A00000000000000000000001;
 }
