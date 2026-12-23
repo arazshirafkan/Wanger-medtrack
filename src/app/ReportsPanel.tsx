@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadDoseReport, type DoseReport } from '../data/reports';
+import { buildHealthInsights } from '../domain/health-insights';
 
 function csvCell(value: string): string {
   return `"${value.replaceAll('"', '""')}"`;
@@ -57,6 +58,7 @@ export default function ReportsPanel({ userId }: { userId: string }) {
   if (!report) return null;
 
   const percent = report.total ? Math.round((report.taken / report.total) * 100) : 0;
+  const insights = buildHealthInsights(report);
   const counts = [
     { label: 'گزارش مصرف شد', value: report.taken, className: 'report-taken' },
     { label: 'گزارش مصرف نشد', value: report.skipped, className: 'report-skipped' },
@@ -83,6 +85,18 @@ export default function ReportsPanel({ userId }: { userId: string }) {
             <div className="report-track"><i className={item.className} style={{ width: `${report.total ? (item.value / report.total) * 100 : 0}%` }} /></div>
           </div>)}
         </div>
+      </section>
+      <section className="panel full-panel health-insights-panel" aria-labelledby="health-insights-heading">
+        <div className="panel-heading"><div><span className="eyebrow">تحلیل توصیفی و هشدارهای ایمن</span><h3 id="health-insights-heading">نکته‌های حاصل از سوابق ثبت‌شده</h3></div></div>
+        <p className="muted">این نکته‌ها فقط از رویدادهایی ساخته می‌شوند که خودت ثبت کرده‌ای. هیچ تشخیص، ارزیابی بالینی یا توصیه‌ای برای تغییر دارو انجام نمی‌شود.</p>
+        {insights.length === 0 ? <div className="empty-state"><strong>هنوز داده کافی وجود ندارد</strong><p>پس از ثبت نوبت‌ها، خلاصه توصیفی و هشدارهای مرتبط در این بخش نمایش داده می‌شوند.</p></div> : (
+          <div className="health-insights-list">
+            {insights.map((insight) => <article className={`health-insight ${insight.severity === 'attention' ? 'health-insight-attention' : 'health-insight-info'}`} key={insight.id}>
+              <strong>{insight.title}</strong>
+              <p>{insight.description}</p>
+            </article>)}
+          </div>
+        )}
       </section>
       <section className="panel full-panel">
         <div className="panel-heading"><div><span className="eyebrow">جزئیات</span><h3>نوبت‌های ثبت‌شده در بازه</h3></div></div>
