@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -15,6 +15,17 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+let pendingCallbackCode: string | null = null;
+let pendingCallbackExchange: ReturnType<NonNullable<typeof supabase>['auth']['exchangeCodeForSession']> | null = null;
+
+function exchangeCallbackCode(code: string) {
+  if (pendingCallbackCode !== code || !pendingCallbackExchange) {
+    pendingCallbackCode = code;
+    pendingCallbackExchange = supabase!.auth.exchangeCodeForSession(code);
+  }
+  return pendingCallbackExchange;
+}
 
 function getOAuthRedirectUrl() {
   // Keep local PKCE verification on the same origin that created its verifier.
@@ -35,7 +46,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [authError, setAuthError] = useState('');
-  const callbackStarted = useRef(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -56,10 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
 
-    if (callbackCode && !callbackStarted.current) {
-      callbackStarted.current = true;
+    if (callbackCode) {
       setLoading(true);
-      void supabase.auth.exchangeCodeForSession(callbackCode).then(({ data, error }) => {
+      void exchangeCallbackCode(callbackCode).then(({ data, error }) => {
         if (!mounted) return;
         if (error) {
           setSession(null);
