@@ -369,7 +369,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('online', onResume);
     };
-  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events]);
+  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, reminderPromptQueue]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
