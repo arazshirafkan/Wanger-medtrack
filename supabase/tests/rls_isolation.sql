@@ -237,6 +237,9 @@ begin
   if not found then raise exception 'Measurement CRUD failure: owner could not delete measurement'; end if;
 end; $phase5$;
 
+insert into public.appointments (user_id, title, clinician, starts_at, timezone)
+values ('10000000-0000-4000-8000-000000000001', 'Caregiver scope appointment A', 'Synthetic clinic', now() + interval '5 days', 'UTC');
+
 do $phase7$
 declare
   v_grant_id uuid;
