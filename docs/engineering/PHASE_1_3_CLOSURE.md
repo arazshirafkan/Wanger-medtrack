@@ -60,7 +60,7 @@ The service worker requests persistent notification interaction and vibration wh
 Live backend activation completed:
 - The secure `snooze_reminder` RPC is applied to the live database. It checks user ownership, prevents snoozing an already-reported dose, requires active reminder preferences and a push subscription, and is idempotent for repeated taps.
 - Regression tests for five-minute timing, duplicate taps, already-reported doses, and cross-user access passed against the live database inside a rollback transaction.
-- `pg_cron` and `pg_net` are enabled. The active `wanger-medtrack-reminder-worker` job runs every minute.
+- `pg_cron` and `pg_net` are enabled. The active `wanger-medtrack-reminder-worker` job runs every 30 seconds.
 - VAPID keys, worker bearer token, project URL, and VAPID subject are stored encrypted in Supabase Vault.
 - The `get_reminder_worker_config()` function is executable only by `service_role`; its ACL was checked.
 - The `process-reminders` Edge Function is deployed as version 3 with gateway JWT verification disabled and its own Vault-backed bearer-token validation.
