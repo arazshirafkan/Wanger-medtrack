@@ -130,6 +130,19 @@ export async function snoozeDoseReminder(occurrenceId: string): Promise<string> 
   return data as string;
 }
 
+export async function recordNativeAlarmTaken(
+  occurrenceId: string,
+  idempotencyKey: string,
+): Promise<boolean> {
+  const { error } = await client().rpc('record_native_alarm_taken', {
+    p_occurrence_id: occurrenceId,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error?.code === '23514' || error?.code === '42501') return false;
+  if (error) throw error;
+  return true;
+}
+
 export async function recordNativeAlarmSnooze(
   occurrenceId: string,
   idempotencyKey: string,
