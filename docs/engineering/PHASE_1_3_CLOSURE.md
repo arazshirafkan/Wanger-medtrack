@@ -48,7 +48,7 @@ The Sign out action was added to the responsive page header so it is available o
 
 ## Phase 4 — Notifications
 
-**Status: IMPLEMENTATION COMPLETE IN THE FEATURE BRANCH; physical-device acceptance remains.**
+**Status: CLOSED for the Web Push/PWA notification scope. Native AlarmKit delivery is tracked separately as deferred native iOS work.**
 
 The web and native reminder paths both preserve exactly two user choices:
 - **خوردم / الان می‌خورم** explicitly records a user-reported taken event.
@@ -58,7 +58,10 @@ The web and native reminder paths both preserve exactly two user choices:
 - The service worker displays exactly two action buttons where supported.
 - If the operating system hides the buttons, tapping the notification opens the in-app response panel with the same two choices.
 - Push content omits medication names and health details from the lock screen.
-- A real Web Push notification has been observed on desktop. Full two-action and five-minute retry acceptance remains device-dependent.
+- The owner confirmed that Web Push notifications arrive on iPhone Safari/PWA. This is a browser notification, not an AlarmKit full-screen alarm.
+- If the user does not press an action, dismisses the notification, or opens it without recording a dose status, the server queues one follow-up five minutes after the accepted delivery. The worker checks for a recorded dose event before every repeat.
+- Recording **taken**, **skipped**, or **uncertain** stops the repeat chain. The explicit five-minute snooze reuses an already queued follow-up when one exists, avoiding a second reminder for the same occurrence.
+- Deterministic Deno tests cover ignored notifications, the five-minute interval, delayed worker execution, invalid timestamps, and stopping after a recorded status.
 
 ### Native iOS AlarmKit
 - A standalone SwiftUI + WKWebView iOS app and WidgetKit Live Activity extension are implemented under `native/ios`.
@@ -77,21 +80,24 @@ The web and native reminder paths both preserve exactly two user choices:
 - Live ACL verification confirmed `record_native_alarm_snooze` and `record_native_alarm_taken` are SECURITY DEFINER, deny `anon`, and allow `authenticated`.
 - Regression tests cover snooze timing/idempotency, completed-dose rejection, archived schedule rejection, cross-user access, and taken-action idempotency.
 
-### Remaining owner/device acceptance
+### Deferred native iOS acceptance (not a blocker for closing Web Push Phase 4)
 1. Add `wanger-medtrack://auth-callback` to Supabase Authentication → URL Configuration → Redirect URLs. Google's authorized redirect URI remains unchanged.
-2. Build/sign the iOS app with the owner's Apple Developer Team.
-3. Test on a physical iPhone running iOS 26.1+: lock-screen alarm, Stop-to-app prompt, both Persian choices, repeated five-minute snooze, Silent/Focus, force-quit, reboot, token refresh, offline retry, schedule edits, timezone changes, and permission revocation.
+2. Build and sign the native iOS app with the owner's Apple Developer Team.
+3. Test on a physical iPhone running iOS 26.1+: lock-screen AlarmKit presentation, Stop-to-app prompt, both Persian choices, repeated five-minute snooze, Silent/Focus, force-quit, reboot, token refresh, offline retry, schedule edits, timezone changes, and permission revocation.
 4. Verify the 30-day scheduling window is replenished when the app is opened.
 5. Keep Web Push as fallback on devices that do not use the native app.
 
-The iOS simulator workflow and physical-device acceptance are still release gates. A syntax check is not a substitute for an Xcode build, and a simulator build is not proof of real-device alarm delivery.
+The Web Push/PWA Phase 4 is closed. Native AlarmKit is explicitly deferred and must not be described as tested or available through Safari/PWA.
+
+The Web Push/PWA notification phase is closed to its defined scope. Native iOS simulator compilation, signing, and physical-device AlarmKit acceptance remain separate deferred release gates. A syntax check is not a substitute for an Xcode build, and a simulator build is not proof of real-device alarm delivery.
 
 ## Current release gates
 
 - Live two-user RLS and Storage acceptance.
 - Backup/restore drill.
 - Broader security and privacy review.
-- End-to-end reminder delivery and failure/retry testing on real devices, including the native iOS alarm path.
+- A manual five-minute wait-and-ignore check on iPhone Safari/PWA remains useful confirmation of the already-tested server repeat chain.
+- Native iOS AlarmKit signed-build and physical-device acceptance remain deferred release gates.
 - AI provider configuration and safety/privacy review.
 - Export/deletion acceptance and accessibility review.
 
@@ -102,7 +108,7 @@ The application remains unsuitable for real health data until the applicable pro
 - Sign-out UI implementation: https://github.com/arazshirafkan/wanger-medtrack/commit/b4142b2e6ab87d79f6e0f31663ead998e906f316
 - Latest reminder snooze migration: `20261223112028_reminder_snooze_and_alarm_actions`
 - Vault-backed worker/scheduler migration: `20261223112426_vault_backed_reminder_worker_schedule`
-- `process-reminders` Edge Function version: 3 (active)
+- `process-reminders` Edge Function version: 6 (active)
 - Cron job: `wanger-medtrack-reminder-worker` (every 30 seconds)
 - Supabase project: `qjuqhticwgpmpcibtxam`
 
