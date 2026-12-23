@@ -166,7 +166,11 @@ export default function App() {
   useEffect(() => {
     const onNativePermissionChange = () => setNativeAlarmPermissionRevision((value) => value + 1);
     window.addEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
-    return () => window.removeEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
+    window.addEventListener('online', onNativePermissionChange);
+    return () => {
+      window.removeEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
+      window.removeEventListener('online', onNativePermissionChange);
+    };
   }, []);
 
   useEffect(() => {
