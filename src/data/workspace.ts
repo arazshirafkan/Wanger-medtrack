@@ -60,7 +60,7 @@ export async function loadWorkspace(userId: string) {
   const generationStart = new Date(now);
   generationStart.setDate(generationStart.getDate() - 1);
   const end = new Date(now);
-  end.setDate(end.getDate() + 14);
+  end.setDate(end.getDate() + 29);
 
   const profile = await db.from('profiles').upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
   if (profile.error) throw profile.error;
@@ -279,4 +279,57 @@ export async function archiveMedication(userId: string, medicationId: string): P
   }).eq('id', medicationId).eq('user_id', userId);
 
   if (error) throw error;
+}
+
+
+export async function loadNativeAlarmState(occurrenceIds: readonly string[]): Promise<{
+  activeOccurrenceIds: string[];
+  completedOccurrenceIds: string[];
+}> {
+  const ids = [...new Set(occurrenceIds)];
+  if (ids.length === 0) return { activeOccurrenceIds: [], completedOccurrenceIds: [] };
+
+  const db = client();
+  const [occurrences, events] = await Promise.all([
+    db.from('dose_occurrences')
+      .select('id, medication_id, schedule_version_id, scheduled_for')
+      .in('id', ids),
+    db.from('dose_events')
+      .select('occurrence_id')
+      .in('occurrence_id', ids),
+  ]);
+  if (occurrences.error) throw occurrences.error;
+  if (events.error) throw events.error;
+
+  const rows = occurrences.data ?? [];
+  const medicationIds = [...new Set(rows.map((row) => row.medication_id))];
+  const scheduleIds = [...new Set(rows.map((row) => row.schedule_version_id))];
+  const [medications, schedules] = await Promise.all([
+    medicationIds.length
+      ? db.from('medications').select('id, status').in('id', medicationIds)
+      : Promise.resolve({ data: [], error: null }),
+    scheduleIds.length
+      ? db.from('medication_schedule_versions')
+        .select('id, medication_id, effective_until')
+        .in('id', scheduleIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (medications.error) throw medications.error;
+  if (schedules.error) throw schedules.error;
+
+  const medicationStatus = new Map((medications.data ?? []).map((row) => [row.id, row.status]));
+  const scheduleById = new Map((schedules.data ?? []).map((row) => [row.id, row]));
+  const completed = new Set((events.data ?? []).map((row) => row.occurrence_id));
+  const active = rows.filter((row) => {
+    if (completed.has(row.id) || medicationStatus.get(row.medication_id) !== 'active') return false;
+    const schedule = scheduleById.get(row.schedule_version_id);
+    if (!schedule || schedule.medication_id !== row.medication_id) return false;
+    return !schedule.effective_until
+      || new Date(row.scheduled_for).getTime() < new Date(schedule.effective_until).getTime();
+  }).map((row) => row.id);
+
+  return {
+    activeOccurrenceIds: active,
+    completedOccurrenceIds: [...completed],
+  };
 }

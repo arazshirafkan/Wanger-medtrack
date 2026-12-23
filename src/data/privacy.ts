@@ -33,6 +33,7 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
     ['medication_schedule_versions', 'medication_schedule_versions', 'user_id'],
     ['dose_occurrences', 'dose_occurrences', 'user_id'],
     ['dose_events', 'dose_events', 'user_id'],
+    ['native_alarm_actions', 'native_alarm_actions', 'user_id'],
     ['reminder_preferences', 'reminder_preferences', 'user_id'],
     ['notification_jobs', 'notification_jobs', 'user_id'],
     ['notification_attempts', 'notification_attempts', 'user_id'],
@@ -67,7 +68,7 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
     exportVersion: 1,
     exportedAt: new Date().toISOString(),
     userId,
-    notice: 'This JSON contains database records and document metadata. Original file bytes and active push-subscription credentials are not included.',
+    notice: 'This JSON contains database records, native alarm action audit records, and document metadata. Original file bytes, active push-subscription credentials, Keychain session tokens, and on-device AlarmKit schedules are not included.',
     records: Object.fromEntries(results),
     incomingAccessGrants: incomingGrants,
   };

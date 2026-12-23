@@ -5,6 +5,10 @@ on:
   push:
     branches: [main, 'fix/**']
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -33,3 +37,26 @@ jobs:
           deno test supabase/functions/process-reminders/policy.test.ts
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/ai-assistant/index.ts supabase/functions/process-reminders/index.ts supabase/functions/delete-account/index.ts
+
+  native-swift-syntax:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.2.1"
+      - name: Parse native iOS Swift sources
+        run: swiftc -frontend -parse native/ios/MedTrackApp.swift native/ios/MedTrackAlarmPlugin.swift native/ios/NativeAlarmSession.swift native/ios/MedTrackAlarmIntents.swift native/ios/MedTrackAlarmAttributes.swift native/ios/MedTrackAlarmWidget.swift
+      - name: Test AlarmKit ISO-8601 date parsing
+        run: swift native/ios/Tests/DateParserSmoke.swift
+      - name: Validate Xcode project structure
+        run: plutil -lint native/ios/WangerMedTrack.xcodeproj/project.pbxproj
+      - name: Validate native property lists
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          for path in ("native/ios/Info.plist", "native/ios/Widget-Info.plist", "native/ios/PrivacyInfo.xcprivacy"):
+              with open(path, "rb") as file:
+                  plistlib.load(file)
+              print(f"valid: {path}")
+          PY

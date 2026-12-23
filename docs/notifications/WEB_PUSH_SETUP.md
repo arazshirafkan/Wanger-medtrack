@@ -34,14 +34,13 @@ To rotate the worker token or VAPID keys, update the corresponding Vault entries
 
 ## Medication alarm interaction
 
-Each due dose reminder is sent as a persistent notification with these actions:
-- **خوردم** — records a user-reported `taken` event.
-- **الان می‌خورم** — also records a user-reported `taken` event, with a distinct audit note identifying the selected action.
+Each due dose reminder is sent as a persistent notification with exactly two actions:
+- **خوردم / الان می‌خورم** — records a user-reported `taken` event.
 - **۵ دقیقه دیگر** — does not record a dose event; it queues a new reminder for five minutes later.
 
-The snooze RPC validates the signed-in owner, confirms that no dose event already exists, checks that reminders and a push subscription are active, and makes repeated taps idempotent while a five-minute reminder is already queued. A normal notification-body tap opens an in-app response panel with all three choices, covering platforms that hide action buttons.
+The snooze RPC validates the signed-in owner, confirms that no dose event already exists, checks that reminders and a push subscription are active, and makes repeated taps idempotent while a five-minute reminder is already queued. A normal notification-body tap opens an in-app response panel with the same two choices.
 
-Browser and operating-system support varies. The implementation requests persistent interaction and vibration where supported, but Web Push cannot guarantee a full-screen native alarm, a custom alarm tone, bypassing Do Not Disturb, or that all three action buttons appear on every device. Device settings and browser capabilities control sound and action count. A successful provider response is not proof the alert was displayed or heard.
+Browser and operating-system support varies. The implementation requests persistent interaction and vibration where supported, but Web Push cannot guarantee a full-screen native alarm, a custom alarm tone, bypassing Do Not Disturb, or that all two action buttons appear on every device. Device settings and browser capabilities control sound and action count. A successful provider response is not proof the alert was displayed or heard.
 
 ## Delivery semantics and privacy
 
@@ -55,4 +54,10 @@ Browser and operating-system support varies. The implementation requests persist
 
 ## Remaining device acceptance
 
-The backend scheduler and worker path are active. The owner still needs to grant notification permission and enable reminders on a supported browser/device, then verify subscription, a real test alarm, each of the three actions, the five-minute re-alert, and opt-out/revocation. Until that acceptance is complete, do not claim end-to-end delivery to the user's device.
+The backend scheduler and worker path are active. The owner still needs to grant notification permission and enable reminders on a supported browser/device, then verify subscription, a real test alarm, both requested actions, the five-minute re-alert, and opt-out/revocation. Until that acceptance is complete, do not claim end-to-end delivery to the user's device.
+
+## Native iOS alarms
+
+See [Native medication alarms](NATIVE_ALARMS.md). The native iOS app is a separate SwiftUI host with an AlarmKit bridge and WidgetKit extension. On iOS 26.1+, the system Stop control opens the app for explicit confirmation; the app then shows the two requested Persian choices. The lock-screen secondary action snoozes natively for five minutes. The native path removes only the server-side row for the subscription visible inside its own WKWebView after native alarms are scheduled successfully. The local PushManager subscription remains available for fallback; other registered devices are unaffected. Safari's separately installed PWA has a separate service-worker store; if the same user also enabled push there, that subscription must be disabled from Safari to avoid duplicate alerts.
+
+The native app requires a signed physical-device build and an owner-supplied Supabase redirect allow-list entry before Google OAuth can be tested on-device. Xcode simulator CI does not prove physical alarm delivery.
