@@ -3,6 +3,7 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } 
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
+import { snoozeDoseReminder } from '../data/notifications';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
@@ -71,6 +72,8 @@ export default function App() {
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [dataError, setDataError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
+  const [reminderPromptId, setReminderPromptId] = useState<string | null>(null);
+  const handledNotificationActions = useRef(new Set<string>());
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [editingMedicationId, setEditingMedicationId] = useState<string | null>(null);
   const [medicationEditDraft, setMedicationEditDraft] = useState({ name: '', strength: '', instructions: '', schedule: '' });
@@ -98,6 +101,55 @@ export default function App() {
       if (active) setWorkspaceLoading(false);
     });
     return () => { active = false; };
+  }, [configured, user]);
+
+  useEffect(() => {
+    if (!configured || !user || typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const occurrenceId = url.searchParams.get('occurrence_id');
+    const action = url.searchParams.get('medtrack_action');
+    const actionId = url.searchParams.get('action_id');
+    if (!occurrenceId) return;
+
+    if (!action) {
+      if (url.searchParams.get('medtrack_prompt') === '1') setReminderPromptId(occurrenceId);
+      return;
+    }
+    if (!actionId || handledNotificationActions.current.has(actionId)) return;
+    if (!['taken', 'taking', 'snooze'].includes(action)) return;
+
+    handledNotificationActions.current.add(actionId);
+    void (async () => {
+      try {
+        if (action === 'snooze') {
+          const scheduledFor = await snoozeDoseReminder(occurrenceId);
+          setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
+        } else {
+          await saveDoseEvent(
+            occurrenceId,
+            'taken',
+            actionId,
+            action === 'taking' ? 'notification_action:taking' : 'notification_action:taken',
+          );
+          setDataError('وضعیت این نوبت در سوابق مصرف ثبت شد.');
+        }
+
+        const workspace = await loadWorkspace(user.id);
+        setMedications(workspace.medications);
+        setAppointments(workspace.appointments);
+        setMeasurements(workspace.measurements);
+        setDoseOccurrences(workspace.doseOccurrences);
+        setEvents(workspace.doseEvents);
+        setReminderPromptId(null);
+        url.searchParams.delete('medtrack_action');
+        url.searchParams.delete('occurrence_id');
+        url.searchParams.delete('action_id');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      } catch (error) {
+        handledNotificationActions.current.delete(actionId);
+        setDataError(error instanceof Error ? error.message : 'ثبت پاسخ آلارم انجام نشد. صفحه را دوباره باز کن و تلاش کن.');
+      }
+    })();
   }, [configured, user]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
@@ -177,8 +229,8 @@ export default function App() {
     }
   }
 
-  async function recordDose(occurrenceId: string, status: DoseEventStatus) {
-    if (pendingOccurrenceIds.includes(occurrenceId)) return;
+  async function recordDose(occurrenceId: string, status: DoseEventStatus, note: string | null = null): Promise<boolean> {
+    if (pendingOccurrenceIds.includes(occurrenceId)) return false;
     setPendingOccurrenceIds((current) => [...current, occurrenceId]);
     setDataError('');
     const reportedAt = new Date().toISOString();
@@ -187,15 +239,37 @@ export default function App() {
     doseIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
     try {
       const id = configured && user
-        ? await saveDoseEvent(occurrenceId, status, idempotencyKey)
+        ? await saveDoseEvent(occurrenceId, status, idempotencyKey, note)
         : idempotencyKey;
       doseIdempotencyKeys.current.delete(requestIdentity);
       setEvents((current) => [...current, { id, occurrenceId, status, reportedAt }]);
+      return true;
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'ثبت رویداد انجام نشد.');
+      return false;
     } finally {
       setPendingOccurrenceIds((current) => current.filter((id) => id !== occurrenceId));
     }
+  }
+
+  async function handleReminderPromptChoice(action: 'taken' | 'taking' | 'snooze') {
+    if (!reminderPromptId) return;
+    if (action === 'snooze') {
+      try {
+        const scheduledFor = await snoozeDoseReminder(reminderPromptId);
+        setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
+        setReminderPromptId(null);
+      } catch (error) {
+        setDataError(error instanceof Error ? error.message : 'تعویق آلارم انجام نشد.');
+      }
+      return;
+    }
+    const saved = await recordDose(
+      reminderPromptId,
+      'taken',
+      action === 'taking' ? 'notification_action:taking' : 'notification_action:taken',
+    );
+    if (saved) setReminderPromptId(null);
   }
 
   async function addAppointment(event: FormEvent<HTMLFormElement>) {
@@ -276,11 +350,23 @@ export default function App() {
           </div>
         </header>
 
+        {reminderPromptId && (
+          <section className="panel full-panel reminder-action-panel" role="dialog" aria-labelledby="reminder-action-title">
+            <span className="eyebrow">پاسخ به آلارم دارو</span>
+            <h2 id="reminder-action-title">برای این نوبت چه اتفاقی افتاد؟</h2>
+            <p>{doseOccurrences.find((item) => item.id === reminderPromptId)?.medicationName ?? 'نوبت دارو'} · {doseOccurrences.find((item) => item.id === reminderPromptId) ? formatDate(doseOccurrences.find((item) => item.id === reminderPromptId)!.scheduledFor) : 'نوبت ثبت‌شده'}</p>
+            <div className="reminder-action-buttons">
+              <button className="primary-button" onClick={() => void handleReminderPromptChoice('taken')}>خوردم</button>
+              <button className="secondary-button" onClick={() => void handleReminderPromptChoice('taking')}>الان می‌خورم</button>
+              <button className="secondary-button" onClick={() => void handleReminderPromptChoice('snooze')}>۵ دقیقه دیگر</button>
+            </div>
+          </section>
+        )}
         {dataError && <div className="data-error" role="alert">{dataError}</div>}
         {workspaceLoading && <div className="loading-note" role="status">در حال بارگذاری اطلاعات حساب…</div>}
         <div className="preview-warning" role="status">
           <span className="warning-icon">!</span>
-          <p><strong>حالت پیش‌نمایش:</strong> در حالت پیش‌نمایش، داده‌ها فقط در حافظه صفحه می‌مانند. پس از ورود، داروها، قرارها و اندازه‌گیری‌ها در حساب امن ذخیره می‌شوند؛ ثبت سوابق مصرف تا تکمیل فاز بعدی همچنان پیش‌نمایش است.</p>
+          <p><strong>یادآوری:</strong> ثبت وضعیت مصرف فقط گزارش خود کاربر است و اثبات مصرف دارو محسوب نمی‌شود. اعلان‌ها نیز باید از تنظیمات فعال و روی دستگاه مجاز شوند.</p>
         </div>
 
         {section === 'overview' && (
