@@ -37,9 +37,6 @@
     A00000000000000000000054 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000045, A00000000000000000000046,); runOnlyForDeploymentPostprocessing = 0; };
     A00000000000000000000055 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A00000000000000000000056 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-    A00000000000000000000060 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000090, A00000000000000000000091,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-    A00000000000000000000061 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000092, A00000000000000000000093,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-    A00000000000000000000062 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000094, A00000000000000000000095,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     A00000000000000000000070 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000090, A00000000000000000000091,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     A00000000000000000000071 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000092, A00000000000000000000093,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     A00000000000000000000072 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000094, A00000000000000000000095,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
