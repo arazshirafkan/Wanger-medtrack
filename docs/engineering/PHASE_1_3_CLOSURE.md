@@ -50,12 +50,11 @@ The Sign out action was added to the responsive page header so it is available o
 
 **Status: IN PROGRESS — backend delivery infrastructure active; device acceptance remains.**
 
-The product implements the requested medication alarm actions:
-- **خوردم** records a user-reported `taken` event.
-- **الان می‌خورم** also records a user-reported `taken` event with a distinct audit note.
+The product implements exactly two medication reminder actions:
+- **خوردم / الان می‌خورم** records a user-reported `taken` event.
 - **۵ دقیقه دیگر** does not mark the dose as taken; it creates a follow-up reminder five minutes later.
 
-The service worker requests persistent notification interaction and vibration where supported. It offers all three action buttons; if the operating system hides some or all buttons, tapping the notification opens an in-app response panel with all three choices. Push content intentionally omits medicine names and health details from the lock screen.
+The service worker requests persistent notification interaction and vibration where supported. It offers exactly two action buttons; if the operating system hides them, tapping the notification opens an in-app response panel with the same two choices. Push content intentionally omits medicine names and health details from the lock screen.
 
 Live backend activation completed:
 - The secure `snooze_reminder` RPC is applied to the live database. It checks user ownership, prevents snoozing an already-reported dose, requires active reminder preferences and a push subscription, and is idempotent for repeated taps.
@@ -96,3 +95,6 @@ The application remains unsuitable for real health data until the applicable pro
 - `process-reminders` Edge Function version: 3 (active)
 - Cron job: `wanger-medtrack-reminder-worker` (`* * * * *`)
 - Supabase project: `qjuqhticwgpmpcibtxam`
+
+
+Native iOS AlarmKit implementation is tracked separately in [NATIVE_ALARMS.md](../notifications/NATIVE_ALARMS.md). The native source scaffold is not yet a signed or device-tested app, and its actions still require Supabase reconciliation.
