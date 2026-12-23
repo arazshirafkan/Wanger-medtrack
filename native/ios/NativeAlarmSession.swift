@@ -243,6 +243,7 @@ enum NativeAlarmActionClient {
         }
         let payload = try JSONDecoder().decode(RefreshPayload.self, from: data)
         return MedTrackSession(
+            userId: session.userId,
             accessToken: payload.accessToken,
             refreshToken: payload.refreshToken,
             expiresAt: Date().timeIntervalSince1970 + TimeInterval(payload.expiresIn),
