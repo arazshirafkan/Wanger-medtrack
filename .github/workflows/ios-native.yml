@@ -19,7 +19,6 @@ on:
       - "src/app/App.tsx"
       - "src/data/notifications.ts"
       - "supabase/migrations/*native_alarm*"
-      - ".github/workflows/ios-native.yml"
 
 concurrency:
   group: ios-native-${{ github.event.pull_request.number || github.ref }}
