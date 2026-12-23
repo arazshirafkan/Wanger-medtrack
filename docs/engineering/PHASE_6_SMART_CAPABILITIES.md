@@ -32,7 +32,7 @@ Deliver useful, bounded intelligence without turning the product into a medical 
 - 15 requests per user per rolling hour.
 - 50 requests per user per UTC day.
 - 500 requests globally per UTC day.
-- 5,000 characters for the message and 5,000 for selected context.
+- 2,000 characters for the current message, 5,000 for selected context, and up to four prior messages totalling 4,000 characters.
 - Maximum 700 output tokens per request.
 - PostgreSQL advisory transaction locks serialize reservations before calling the provider.
 - Input character count and provider-reported input/output token counts are stored as metadata.
