@@ -32,7 +32,7 @@ Provide informational assistance while keeping AI optional, replaceable, auditab
 Define a stable internal interface for request, response, usage metadata, timeout, and error handling. Provider-specific SDKs remain server-side. Product modules must not depend directly on one vendor.
 
 ## Privacy
-AI use with sensitive health context is opt-in. Explain what data is sent, to whom, and why. Provide a no-AI path for core tracking. The current assistant sends only the user's message and optional context entered in that request. It does not automatically retrieve medication lists, dose history, documents, appointments, or measurements. Do not use health data for model training without separate explicit informed consent and legal review.
+AI use with sensitive health context is opt-in. Explain what data is sent, to whom, and why. Provide a no-AI path for core tracking. The current assistant sends the user's current message, up to four previous messages from the current browser session, and optional context entered for that request. Conversation history is bounded to 4,000 characters and treated as untrusted input. It does not automatically retrieve medication lists, dose history, documents, appointments, or measurements. Do not use health data for model training without separate explicit informed consent and legal review.
 
 ## Consumption controls
 - 15 requests per user per rolling hour.
