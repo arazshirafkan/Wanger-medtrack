@@ -5,7 +5,7 @@ This repository contains the client subscription flow and the server-side `proce
 ## Live infrastructure status
 
 - The dedicated Supabase project has the `pg_cron` and `pg_net` extensions enabled.
-- An active Cron job named `wanger-medtrack-reminder-worker` invokes the Edge Function every minute.
+- An active Cron job named `wanger-medtrack-reminder-worker` invokes the Edge Function every 30 seconds.
 - The worker is deployed as Edge Function version 3 with gateway JWT verification disabled and its own Vault-backed bearer check.
 - VAPID public/private keys, the worker bearer token, VAPID subject, and project URL are stored in Supabase Vault.
 - `get_reminder_worker_config()` is executable only by `service_role`; its ACL was checked. The function returns secrets to the server-side worker only.
@@ -28,7 +28,7 @@ The encrypted Vault entries are named:
 - `wanger_medtrack_vapid_private`
 - `wanger_medtrack_vapid_subject`
 
-The Cron job sends `Authorization: Bearer <worker-secret-from-Vault>` every minute. The Edge Function compares the token in constant time by exact bearer value before processing jobs. Do not reuse the Supabase service-role key as the scheduler credential.
+The Cron job sends `Authorization: Bearer <worker-secret-from-Vault>` every 30 seconds. The Edge Function compares the token in constant time by exact bearer value before processing jobs. Do not reuse the Supabase service-role key as the scheduler credential.
 
 To rotate the worker token or VAPID keys, update the corresponding Vault entries and keep the client public key synchronized. Do not store secret values in migrations or repository files.
 
@@ -48,7 +48,7 @@ Browser and operating-system support varies. The implementation requests persist
 - The queue is generated from planned dose occurrences, not from evidence of ingestion.
 - Delivery is best effort. A provider accepting a push request does not prove that the browser displayed or the person read it.
 - Push content is generic and excludes medicine names, dose details, diagnoses, and other health information. The occurrence identifier is an opaque internal ID used only to route the user's response.
-- Quiet hours are checked in the user's IANA timezone. While quiet, jobs are deferred in 15-minute increments; the scheduler runs every minute.
+- Quiet hours are checked in the user's IANA timezone. While quiet, jobs are deferred in 15-minute increments; the scheduler runs every 30 seconds.
 - Expired endpoints (HTTP 404/410) are removed. Transient errors use bounded retries and then become failed jobs.
 - Disabling reminders removes the browser subscription and sets reminder preferences off.
 - The worker uses a server-only service-role key, a Vault-backed scheduler token, and the VAPID private key. None may enter a Vite `VITE_*` variable.
