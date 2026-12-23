@@ -284,6 +284,15 @@ Deno.serve(async (request: Request) => {
 
         accepted = true;
         await recordAttempt(job, "accepted", "web_push_accepted");
+        // Refresh the subscription's retention clock only after the push
+        // provider accepted delivery; stale subscriptions can then expire safely.
+        const { error: seenError } = await db.from("push_subscriptions")
+          .update({ last_seen_at: now.toISOString() })
+          .eq("id", subscription.id)
+          .eq("user_id", job.user_id);
+        if (seenError) {
+          await recordAttempt(job, "error", "subscription_last_seen_update_failed");
+        }
       } catch (error) {
         const statusCode = Number((error as { statusCode?: number }).statusCode ?? 0);
         const expired = statusCode === 404 || statusCode === 410;
