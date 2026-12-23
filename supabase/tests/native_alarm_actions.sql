@@ -24,7 +24,8 @@ insert into public.medication_schedule_versions (
 insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
 values
   ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '1 minute', 'UTC'),
-  ('44444444-4444-4444-8444-444444444444', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '2 minutes', 'UTC');
+  ('44444444-4444-4444-8444-444444444444', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '2 minutes', 'UTC'),
+  ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '3 minutes', 'UTC');
 
 set local role authenticated;
 set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -57,6 +58,24 @@ begin
   if action_count <> 1 then
     raise exception 'Expected one native snooze audit row, got %', action_count;
   end if;
+end;
+$block$;
+reset role;
+
+-- Reusing the same key for another occurrence is rejected.
+set local role authenticated;
+set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+do $block$
+begin
+  begin
+    perform public.record_native_alarm_snooze(
+      '55555555-5555-4555-8555-555555555555',
+      '55555555-5555-4555-8555-555555555555'
+    );
+    raise exception 'An idempotency key was reused for another occurrence';
+  exception when check_violation then
+    null;
+  end;
 end;
 $block$;
 reset role;
