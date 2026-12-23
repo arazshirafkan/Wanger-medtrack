@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
-import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateAppointment, deleteAppointment, updateMeasurement, deleteMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
+import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateAppointment, deleteAppointment, updateMeasurement, deleteMeasurement, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 import { enablePushNotifications, isPushSupported, recordNativeAlarmSnooze, recordNativeAlarmTaken, removeCurrentDevicePushSubscription, snoozeDoseReminder } from '../data/notifications';
 import { acknowledgeNativeAlarmAction, areNativeAlarmsEnabled, cancelNativeDoseAlarm, disableNativeDoseAlarms, enableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, isNativeAlarmAvailable, queueNativeAlarmAction, scheduleNativeDoseAlarm, syncNativeDoseAlarms } from '../data/native-alarms';
 
@@ -611,7 +611,9 @@ export default function App() {
   }
 
   function beginAppointmentEdit(item: Appointment) {
-    setAppointmentDraft({ title: item.title, clinician: item.clinician, startsAt: new Date(item.startsAt).toISOString().slice(0, 16) });
+    const startsAt = new Date(item.startsAt);
+    const localStartsAt = `${startsAt.getFullYear()}-${String(startsAt.getMonth() + 1).padStart(2, '0')}-${String(startsAt.getDate()).padStart(2, '0')}T${String(startsAt.getHours()).padStart(2, '0')}:${String(startsAt.getMinutes()).padStart(2, '0')}`;
+    setAppointmentDraft({ title: item.title, clinician: item.clinician, startsAt: localStartsAt });
     setEditingAppointmentId(item.id);
     setShowAppointmentForm(true);
   }
