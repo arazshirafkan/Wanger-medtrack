@@ -28,8 +28,9 @@ Every phase requires implementation, automated tests, documentation, and a phase
 ## Phase 5 — Product Completion
 - Medication records and schedules; planned occurrences and dose status capture; complete dose history and corrections.
 - Health conditions and prescription records; private medical documents; appointments; user-entered measurements.
-- Status: core flows are implemented. The current phase branch adds complete paginated dose history plus appointment and measurement update/delete operations.
-- Acceptance gates: CI, full cross-user isolation, live private Storage upload/open/delete, persistence after reload, schedule-version preservation, and full-history pagination.
+- Status: implementation merged to `main` in [PR #29](https://github.com/arazshirafkan/wanger-medtrack/pull/29). Web CI, PostgreSQL migration/RLS suite, and GitHub Pages deployment succeeded. Complete paginated dose history and appointment/measurement update/delete are included.
+- External acceptance still required: two-account live isolation and real private Storage upload/open/delete, plus owner device/reload checks. No real medical data should be entered until these are verified.
+- Phase 6 readiness: the existing Web Push notification engine is active and repeats ignored medication reminders every five minutes until a dose status is recorded.
 - Product-scope acceptance record: [Phase 5 Product Completion](engineering/PHASE_5_PRODUCT_COMPLETION.md).
 - Safety: statuses are user reports, not proof of ingestion; no dose advice or diagnosis.
 
