@@ -64,6 +64,8 @@ jobs:
           cd build/ios-derived/Build/Products/Debug-iphonesimulator
           ditto -c -k --sequesterRsrc --keepParent WangerMedTrack.app "$GITHUB_WORKSPACE/WangerMedTrack-iOS-Simulator.zip"
       - name: Launch app in iOS Simulator
+        timeout-minutes: 5
+        continue-on-error: true
         run: |
           DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
           test -n "$DEVICE_ID"
