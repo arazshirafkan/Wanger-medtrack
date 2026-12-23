@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getSupabaseNativeConfig, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { nativeAlarmPlugin, syncNativeAlarmSession } from '../data/native-alarms';
 
 const PRODUCTION_APP_URL = 'https://arazshirafkan.github.io/wanger-medtrack/';
 
@@ -28,6 +29,7 @@ function exchangeCallbackCode(code: string) {
 }
 
 function getOAuthRedirectUrl() {
+  if (window.Capacitor?.isNativePlatform?.()) return 'wanger-medtrack://auth-callback';
   // Keep local PKCE verification on the same origin that created its verifier.
   // Production always returns to the canonical GitHub Pages deployment.
   if (['localhost', '127.0.0.1'].includes(window.location.hostname)) {
@@ -114,6 +116,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (loading) return;
+    const plugin = nativeAlarmPlugin();
+    if (!plugin) return;
+    if (!session) {
+      void syncNativeAlarmSession(null).catch((error: unknown) => {
+        console.error('Could not clear the native alarm session.', error);
+      });
+      return;
+    }
+    const config = getSupabaseNativeConfig();
+    void syncNativeAlarmSession({
+      accessToken: session.access_token,
+      refreshToken: session.refresh_token,
+      expiresAt: session.expires_at ?? Math.floor(Date.now() / 1000) + (session.expires_in ?? 3600),
+      ...config,
+    }).catch((error: unknown) => {
+      console.error('Could not securely sync the native alarm session.', error);
+    });
+  }, [loading, session]);
+
   const value = useMemo<AuthContextValue>(() => ({
     configured: isSupabaseConfigured,
     loading,
@@ -123,6 +146,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signInWithGoogle: async () => {
       if (!supabase) return 'اتصال پایگاه هویت پیکربندی نشده است.';
       setAuthError('');
+      const native = nativeAlarmPlugin();
+      if (native) {
+        try {
+          const { data, error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: getOAuthRedirectUrl(), skipBrowserRedirect: true },
+          });
+          if (error) return error.message;
+          if (!data.url) return 'لینک ورود گوگل ساخته نشد.';
+          const callback = await native.authenticate({ url: data.url });
+          const code = new URL(callback.url).searchParams.get('code');
+          if (!code) return 'گوگل کد بازگشت ورود را ارسال نکرد.';
+          const { data: exchanged, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+          if (exchangeError) return exchangeError.message;
+          setSession(exchanged.session);
+          return null;
+        } catch (error) {
+          return error instanceof Error ? error.message : 'ورود امن گوگل در نسخه بومی ناموفق بود.';
+        }
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: getOAuthRedirectUrl() },
