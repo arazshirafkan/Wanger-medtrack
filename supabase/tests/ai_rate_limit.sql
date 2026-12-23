@@ -1,48 +1,77 @@
 begin;
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-values ('60000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'ai-limit@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
+values
+  ('60000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'ai-limit@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('60000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'ai-global-limit@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
 
 set local role service_role;
-do $$
+do $phase6$
 declare
   reservation_id uuid;
   request_number integer;
 begin
+  -- Per-user hourly limit: request 16 must be rejected.
   for request_number in 1..15 loop
     reservation_id := public.reserve_ai_request(
       '60000000-0000-4000-8000-000000000001',
-      'explain_term',
-      'openai',
-      'test-model',
-      15
+      'explain_term', 'openai', 'test-model', 15, 50, 5000
     );
     if reservation_id is null then
-      raise exception 'AI rate-limit failure: request % was rejected before the configured limit', request_number;
+      raise exception 'AI rate-limit failure: request % was rejected before the hourly limit', request_number;
     end if;
   end loop;
 
   reservation_id := public.reserve_ai_request(
     '60000000-0000-4000-8000-000000000001',
-    'explain_term',
-    'openai',
-    'test-model',
-    15
+    'explain_term', 'openai', 'test-model', 15, 50, 5000
   );
   if reservation_id is not null then
     raise exception 'AI rate-limit failure: request 16 exceeded the hourly limit';
   end if;
 
-end;
-$$;
+  -- Daily limit: the same user may reserve up to 50 in one UTC day.
+  for request_number in 16..50 loop
+    reservation_id := public.reserve_ai_request(
+      '60000000-0000-4000-8000-000000000001',
+      'explain_term', 'openai', 'test-model', 100, 50, 5000
+    );
+    if reservation_id is null then
+      raise exception 'AI daily-limit failure: request % was rejected before the daily limit', request_number;
+    end if;
+  end loop;
 
-reset role;
-do $$
-begin
-  if (select count(*) from public.ai_request_audit where user_id = '60000000-0000-4000-8000-000000000001') <> 15 then
-    raise exception 'AI audit failure: every reserved request must create one metadata-only audit row';
+  reservation_id := public.reserve_ai_request(
+    '60000000-0000-4000-8000-000000000001',
+    'explain_term', 'openai', 'test-model', 100, 50, 5000
+  );
+  if reservation_id is not null then
+    raise exception 'AI daily-limit failure: request 51 exceeded the daily limit';
+  end if;
+
+  -- Global daily limit applies across different users.
+  reservation_id := public.reserve_ai_request(
+    '60000000-0000-4000-8000-000000000002',
+    'explain_term', 'openai', 'test-model', 15, 50, 50
+  );
+  if reservation_id is not null then
+    raise exception 'AI global-limit failure: a second user exceeded the global daily limit';
   end if;
 end;
-$$;
+$phase6$;
+
+reset role;
+do $phase6_audit$
+begin
+  if (select count(*) from public.ai_request_audit where user_id = '60000000-0000-4000-8000-000000000001' and outcome = 'started') <> 50 then
+    raise exception 'AI audit failure: every reserved request must create one metadata-only audit row';
+  end if;
+  if has_function_privilege('authenticated', 'public.reserve_ai_request(uuid,text,text,text,integer,integer,integer)', 'execute')
+    or has_function_privilege('anon', 'public.reserve_ai_request(uuid,text,text,text,integer,integer,integer)', 'execute') then
+    raise exception 'AI security failure: browser roles must not execute the quota reservation function';
+  end if;
+end;
+$phase6_audit$;
+
 rollback;
