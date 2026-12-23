@@ -19,10 +19,18 @@ begin
   -- Pre-provider safety refusals are audited but must not consume API quota.
   reservation_id := public.reserve_ai_request(
     '60000000-0000-4000-8000-000000000002',
-    'explain_term', 'openai', 'test-model', 15, 50, 1
+    'explain_term', 'openai', 'test-model', 15, 1, 1
   );
   if reservation_id is null then
     raise exception 'AI global-limit failure: pre-provider refusals incorrectly consumed API quota';
+  end if;
+
+  reservation_id := public.reserve_ai_request(
+    '60000000-0000-4000-8000-000000000002',
+    'explain_term', 'openai', 'test-model', 15, 1, 5000
+  );
+  if reservation_id is not null then
+    raise exception 'AI daily-limit failure: a second provider reservation bypassed the daily limit';
   end if;
 
   -- Per-user hourly limit: request 16 must be rejected.
