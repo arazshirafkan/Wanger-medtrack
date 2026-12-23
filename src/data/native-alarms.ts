@@ -8,6 +8,7 @@ interface NativeAlarmPlugin {
   requestAuthorization(): Promise<{ status: 'authorized' | 'denied' | 'unsupported' }>;
   schedule(options: { occurrenceId: string; fireAt: string }): Promise<void>;
   cancel(options: { occurrenceId: string }): Promise<void>;
+  cancelAll(): Promise<void>;
 }
 
 declare global {
@@ -22,6 +23,10 @@ declare global {
 export function nativeAlarmPlugin(): NativeAlarmPlugin | null {
   if (typeof window === 'undefined' || !window.Capacitor?.isNativePlatform?.()) return null;
   return window.Capacitor.Plugins?.MedTrackAlarm ?? null;
+}
+
+export function areNativeAlarmsEnabled(): boolean {
+  return typeof localStorage !== 'undefined' && localStorage.getItem('medtrack.nativeAlarms.enabled') === 'true';
 }
 
 export function isNativeAlarmAvailable(): boolean {
@@ -44,9 +49,17 @@ export async function requestNativeAlarmAuthorization(): Promise<boolean> {
   const result = await plugin.requestAuthorization();
   const enabled = result.status === 'authorized';
   if (enabled && typeof window !== 'undefined') {
+    localStorage.setItem('medtrack.nativeAlarms.enabled', 'true');
     window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
   }
   return enabled;
+}
+
+export async function disableNativeDoseAlarms(): Promise<void> {
+  const plugin = nativeAlarmPlugin();
+  if (plugin) await plugin.cancelAll();
+  if (typeof localStorage !== 'undefined') localStorage.removeItem('medtrack.nativeAlarms.enabled');
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
 }
 
 export async function syncNativeDoseAlarms(
@@ -54,7 +67,7 @@ export async function syncNativeDoseAlarms(
   completedOccurrenceIds: ReadonlySet<string>,
 ): Promise<void> {
   const plugin = nativeAlarmPlugin();
-  if (!plugin) return;
+  if (!plugin || !areNativeAlarmsEnabled()) return;
 
   const now = Date.now();
   const horizon = now + 14 * 24 * 60 * 60 * 1000;
