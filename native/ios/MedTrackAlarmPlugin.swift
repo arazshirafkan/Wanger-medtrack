@@ -72,7 +72,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: 5 * 60),
                 schedule: .fixed(fireAt),
                 attributes: attributes,
-                stopIntent: MedTrackTakenIntent(occurrenceId: occurrenceId),
+                stopIntent: MedTrackPromptIntent(occurrenceId: occurrenceId),
                 secondaryIntent: MedTrackSnoozeIntent(occurrenceId: occurrenceId),
                 sound: .default
             )
