@@ -433,6 +433,10 @@ export default function App() {
 
   async function handleReminderPromptChoice(action: 'taken' | 'snooze') {
     if (!reminderPromptId || savingReminderAction) return;
+    if (!user) {
+      setDataError('برای ثبت پاسخ آلارم باید وارد حساب شوی.');
+      return;
+    }
     const occurrenceId = reminderPromptId;
     setSavingReminderAction(true);
     setDataError('');
