@@ -147,6 +147,12 @@ enum NativeAlarmActionQueue {
             UserDefaults.standard.set(data, forKey: key)
         }
     }
+
+    static func clear() {
+        lock.lock()
+        defer { lock.unlock() }
+        UserDefaults.standard.removeObject(forKey: key)
+    }
 }
 
 enum NativeAlarmActionClient {
