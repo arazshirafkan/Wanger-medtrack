@@ -35,11 +35,11 @@ Requirements:
 - A signed-in Apple development team for installation on a physical iPhone.
 - The Supabase redirect URI above added before testing Google sign-in.
 
-Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds, launches, and screenshots an unsigned simulator app, and builds an unsigned device IPA. It cannot sign an app for a user's device or publish to TestFlight. The native build job uses the macOS 26 hosted image with its default Xcode 26 toolchain and produces a Debug-configured unsigned test IPA.
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds, launches, and screenshots an unsigned simulator app, and builds an unsigned device IPA. It cannot sign an app for a user's device or publish to TestFlight. The primary native build uses the macOS 26 hosted image and runs the simulator smoke test; an independent macOS 15 Intel fallback selects Xcode 26.3 and builds a Debug-configured unsigned device IPA if the primary runner pool is unavailable.
 
 ### Install on an iPhone from Windows (test build)
 
-1. Download `WangerMedTrack-unsigned.ipa` from the `wanger-medtrack-ios-builds` artifact of the successful **iOS native build** GitHub Actions run.
+1. Download `WangerMedTrack-unsigned.ipa` from `wanger-medtrack-ios-builds` (macOS 26) or `WangerMedTrack-unsigned-intel.ipa` from `wanger-medtrack-ios-builds-intel` (macOS 15 Intel), whichever artifact completed successfully in the **iOS native build** GitHub Actions run.
 2. Install Sideloadly for Windows from [sideloadly.io](https://sideloadly.io/), connect and unlock the iPhone by USB, and tap **Trust** on the iPhone.
 3. Drop the IPA into Sideloadly, sign it with an Apple ID you control, and install it. The Apple ID is entered only in Sideloadly; never send it or its password to ChatGPT or commit it to GitHub.
 4. On the iPhone, trust the developer profile if iOS asks. Free Apple IDs create a temporary development signature: the app expires after 7 days unless it is refreshed. Sideloadly can refresh it while the phone is reachable by USB or configured Wi-Fi. Free accounts also have Apple's limit of three simultaneously sideloaded apps.
