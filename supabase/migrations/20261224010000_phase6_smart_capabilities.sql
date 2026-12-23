@@ -98,3 +98,7 @@ revoke all on function public.reserve_ai_request(uuid, text, text, text, integer
   from public, anon, authenticated;
 grant execute on function public.reserve_ai_request(uuid, text, text, text, integer, integer, integer)
   to service_role;
+
+-- The Edge Function uses the service role for consent checks and metadata-only audit updates.
+grant select on public.user_preferences to service_role;
+grant select, insert, update on public.ai_request_audit to service_role;
