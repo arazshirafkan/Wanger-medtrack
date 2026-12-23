@@ -64,12 +64,13 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         if let window = webView?.window { return window }
-        guard let scene = UIApplication.shared.connectedScenes
+        if let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
-            .first else {
-            fatalError("MedTrack requires an active window scene for secure sign-in.")
+            .first {
+            return scene.windows.first ?? UIWindow(windowScene: scene)
         }
-        return scene.windows.first ?? UIWindow(windowScene: scene)
+        // Fail the sign-in attempt gracefully if the app has no active presentation scene.
+        return UIWindow()
     }
 
     @MainActor
