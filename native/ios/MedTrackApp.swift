@@ -10,6 +10,7 @@ struct WangerMedTrackApp: App {
         let marker = "medtrack.native.installMarker"
         if !UserDefaults.standard.bool(forKey: marker) {
             try? NativeAlarmSessionStore.clear()
+            NativeAlarmActionQueue.clear()
             NativeAlarmScheduleStore.clear()
             UserDefaults.standard.set(true, forKey: marker)
         }
