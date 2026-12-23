@@ -3,6 +3,7 @@ import Foundation
 import Security
 
 struct MedTrackSession: Codable {
+    var userId: String
     var accessToken: String
     var refreshToken: String
     var expiresAt: TimeInterval
