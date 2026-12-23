@@ -4,9 +4,12 @@ This directory contains a standalone SwiftUI + WKWebView iOS application host an
 
 ## Native capabilities
 
-- AlarmKit system alarms (iOS 26+), including the two behaviors:
-  - The system-provided **Stop** control runs a background App Intent that records `record_dose_event` as user-reported taken.
-  - **۵ دقیقه دیگر** is the custom secondary action; it uses AlarmKit's native five-minute countdown repeat and records a server-side snooze audit through `record_native_alarm_snooze`.
+- AlarmKit system alarms (iOS 26+), including the requested medication response flow:
+  - The system-owned **Stop** control opens MedTrack through a foreground App Intent and queues a response prompt. It does **not** silently mark the dose as taken.
+  - MedTrack then displays exactly two in-app choices: **خوردم / الان می‌خورم** or **۵ دقیقه دیگر**.
+  - The custom secondary **۵ دقیقه دیگر** AlarmKit control uses the system's native five-minute countdown repeat and records a server-side snooze audit through `record_native_alarm_snooze`.
+  - Choosing **خوردم / الان می‌خورم** in the app calls `record_native_alarm_taken`, an atomic, idempotent RPC that refuses duplicate or inactive dose events.
+  - Choosing **۵ دقیقه دیگر** in the app schedules a new local AlarmKit alarm five minutes later and records the snooze audit. If the network is unavailable, the audit action is queued locally.
 - Supabase access/refresh tokens are stored in the iOS Keychain for background App Intent actions. The native action client refreshes expired access tokens and writes rotated tokens back to Keychain.
 - If an alarm action cannot reach Supabase, it is persisted locally and retried by the web app when it resumes. Stable idempotency keys prevent duplicate dose events.
 - The web app remains hosted at GitHub Pages; this iOS shell loads the production URL and injects a narrow native bridge.
@@ -38,16 +41,20 @@ Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an i
 
 1. After Google sign-in, the web app mirrors the current Supabase session into Keychain through the native bridge.
 2. The user explicitly grants AlarmKit authorization in MedTrack settings.
-3. The web app schedules future, incomplete dose occurrences as fixed-date AlarmKit alarms. It schedules a rolling 30-day window.
-4. The primary AlarmKit action records the dose as user-reported taken. The secondary action repeats after five minutes and writes an idempotent snooze audit. Neither action claims to prove ingestion.
-5. On network failure, the action is queued locally and retried once the app returns to the foreground.
-6. Completed dose events cancel the corresponding native alarm during the next synchronization.
-7. Signing out clears the Keychain session and cancels native alarms.
+3. The web app removes only this device's Web Push subscription after native permission succeeds, preventing duplicate delivery paths on the same phone. Other devices remain subscribed.
+4. The web app schedules future, incomplete dose occurrences as fixed-date AlarmKit alarms. It schedules a rolling 30-day window.
+5. The system Stop action opens the app and queues the response prompt. The dose is not marked taken until the user chooses the explicit in-app **خوردم / الان می‌خورم** action.
+6. The in-app **۵ دقیقه دیگر** action schedules a new local alarm five minutes later. The lock-screen secondary action uses AlarmKit's native five-minute countdown.
+7. Native action RPCs validate ownership, active medication/schedule state, and duplicate status. Dose-event writes and native snoozes serialize on the occurrence row.
+8. On network failure, actions are queued locally and retried when the app returns to the foreground.
+9. Completed dose events cancel the corresponding native alarm during the next synchronization.
+10. Signing out clears the Keychain session and cancels native alarms.
 
 ## Important limits
 
-- AlarmKit requires iOS 26+. Older iOS versions use the existing Web Push/PWA route. Apple's current AlarmKit API owns the primary Stop control and does not let apps customize its label; the secondary action text is customizable. MedTrack maps Stop to the taken event and the secondary action to five-minute snooze. The web reminder panel and Web Push retain the exact two requested Persian labels.
+- AlarmKit requires iOS 26+. Older iOS versions use the existing Web Push/PWA route. Apple's current AlarmKit API owns the primary Stop control and does not let apps customize its label. MedTrack uses Stop to open the app; the app then presents the exact two requested Persian choices. The secondary lock-screen action is customizable as **۵ دقیقه دیگر**.
 - The app must be installed and AlarmKit authorization must be granted. A web page cannot register AlarmKit alarms.
 - The app uses generic lock-screen text and does not place medication names or health details in AlarmKit metadata.
-- Xcode simulator CI is not a substitute for physical iPhone acceptance. Test the actual lock-screen alarm, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, timezone changes, and duplicate prevention on a physical iPhone before using real medication schedules.
+- Xcode simulator CI is not a substitute for physical iPhone acceptance. Test the actual lock-screen alarm, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, timezone changes, schedule edits, and duplicate prevention on a physical iPhone before using real medication schedules.
 - A physical-device build/TestFlight release requires the user's Apple Developer signing team and provisioning. These credentials must never be committed to this repository.
+- The app loads the shared web UI from GitHub Pages. Initial UI load and Google sign-in require network access; AlarmKit alarms themselves are system-managed and can fire while the app is not running.
