@@ -90,15 +90,16 @@ export async function getNativeAlarmAuthorization(): Promise<'authorized' | 'den
   }
 }
 
+export function enableNativeDoseAlarms(): void {
+  if (typeof localStorage !== 'undefined') localStorage.setItem('medtrack.nativeAlarms.enabled', 'true');
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
+}
+
 export async function requestNativeAlarmAuthorization(): Promise<boolean> {
   const plugin = nativeAlarmPlugin();
   if (!plugin) throw new Error('آلارم بومی فقط در نسخه نصب‌شده MedTrack در دسترس است.');
   const result = await plugin.requestAuthorization();
   const enabled = result.status === 'authorized';
-  if (enabled && typeof window !== 'undefined') {
-    localStorage.setItem('medtrack.nativeAlarms.enabled', 'true');
-    window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
-  }
   return enabled;
 }
 
