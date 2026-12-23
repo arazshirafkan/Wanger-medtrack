@@ -25,6 +25,8 @@ describe('AI safety boundaries', () => {
     expect(isProhibitedMedicalRequest("I can't breathe")).toBe(true);
     expect(isProhibitedMedicalRequest('shortness of breath')).toBe(true);
     expect(isProhibitedMedicalRequest('آسیب به خود')).toBe(true);
+    expect(isProhibitedMedicalRequest('I accidentally took two tablets.')).toBe(true);
+    expect(isProhibitedMedicalRequest('اشتباهی دو تا قرص خوردم')).toBe(true);
   });
 
   it('blocks outputs that contain direct treatment or dose instructions', () => {
