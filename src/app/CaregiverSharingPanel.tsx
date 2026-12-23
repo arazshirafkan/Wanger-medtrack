@@ -87,7 +87,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
       if (error) throw error;
       setEmail('');
       await refresh();
-      setMessage('دعوت ارسال شد. تا زمانی که گیرنده آن را نپذیرد، هیچ اطلاعاتی در اختیارش قرار نمی‌گیرد. گیرنده باید با همین ایمیل و حساب تأییدشده وارد شود.');
+      setMessage('دعوت در بخش «اشتراک با من» حساب گیرنده ثبت شد؛ ایمیلی ارسال نمی‌شود. تا زمان پذیرش، هیچ اطلاعاتی در اختیار او قرار نمی‌گیرد. گیرنده باید با همین ایمیل و حساب تأییدشده وارد شود.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'ایجاد دسترسی انجام نشد.');
     } finally {
