@@ -54,7 +54,7 @@ export function buildHealthInsights(report: InsightReport): HealthInsight[] {
       id: 'unrecorded',
       severity: 'info',
       title: 'چند نوبت هنوز ثبت نشده‌اند',
-      description: `${report.notRecorded.toLocaleString('fa-IR')} نوبت وضعیت ثبت‌شده ندارند. اگر می‌خواهی سوابق دقیق بمانند، وضعیت هر مورد را در برنامه ثبت کن؛ این سامانه درباره مصرف واقعی حدس نمی‌زند.`,
+      description: `${report.notRecorded.toLocaleString('fa-IR')} نوبت وضعیت ثبت‌شده ندارند. این موارد به معنی مصرف‌نشدن دارو نیستند. اگر می‌خواهی سوابق دقیق بمانند، وضعیت هر مورد را در برنامه ثبت کن؛ این سامانه درباره مصرف واقعی حدس نمی‌زند.`,
     });
   }
 
