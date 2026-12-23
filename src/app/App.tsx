@@ -184,6 +184,10 @@ export default function App() {
         if (areNativeAlarmsEnabled()) {
           try {
             await disableNativeDoseAlarms();
+          } catch (cancelError) {
+            console.error('Could not cancel alarms after AlarmKit permission was revoked.', cancelError);
+          }
+          try {
             await enablePushNotifications(user.id);
             setDataError('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.');
           } catch (fallbackError) {
