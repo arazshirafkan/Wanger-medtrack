@@ -33,7 +33,7 @@ on:
       - "supabase/migrations/*native_alarm*"
 
 concurrency:
-  group: ios-native-${{ github.event.pull_request.number || github.ref }}
+  group: ios-native-v2-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
