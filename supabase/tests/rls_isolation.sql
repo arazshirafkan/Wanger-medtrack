@@ -124,7 +124,7 @@ begin
       'skipped',
       '50000000-0000-4000-8000-000000000001'
     );
-  exception when raise_exception then
+  exception when raise_exception or check_violation then
     v_conflict_rejected := true;
   end;
   if not v_conflict_rejected then
