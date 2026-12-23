@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   enablePushNotifications,
   getReminderPreferences,
+  getPushPermissionState,
   hasCurrentDevicePushSubscription,
   isPushSupported,
   removeCurrentDevicePushSubscription,
@@ -11,6 +12,7 @@ import { areNativeAlarmsEnabled, disableNativeDoseAlarms, enableNativeDoseAlarms
 
 export default function NotificationSettings({ userId }: { userId: string }) {
   const [devicePushEnabled, setDevicePushEnabled] = useState(false);
+  const [pushPermission, setPushPermission] = useState(getPushPermissionState());
   const [remindersEnabled, setRemindersEnabled] = useState(false);
   const [quietStart, setQuietStart] = useState('');
   const [quietEnd, setQuietEnd] = useState('');
@@ -39,6 +41,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
       setQuietStart(preferences.quietHoursStart);
       setQuietEnd(preferences.quietHoursEnd);
       setDevicePushEnabled(hasSubscription);
+      setPushPermission(getPushPermissionState());
     }).catch((error: unknown) => {
       if (active) setMessage(error instanceof Error ? error.message : 'تنظیمات اعلان بارگذاری نشد.');
     }).finally(() => {
@@ -52,6 +55,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
       });
     };
     const refreshPushState = () => {
+      setPushPermission(getPushPermissionState());
       void hasCurrentDevicePushSubscription(userId).then((hasSubscription) => {
         if (active) setDevicePushEnabled(hasSubscription);
       }).catch((error: unknown) => {
@@ -84,6 +88,9 @@ export default function NotificationSettings({ userId }: { userId: string }) {
         setDevicePushEnabled(false);
         setMessage('اعلان وب فقط روی این دستگاه غیرفعال شد؛ دستگاه‌های دیگر تغییری نکردند.');
       } else {
+        if (pushPermission === 'denied') {
+          throw new Error('مجوز اعلان در تنظیمات مرورگر مسدود شده است. از تنظیمات سایت، Notifications را روی Allow قرار بده و صفحه را دوباره باز کن.');
+        }
         if (nativeAvailable && nativeEnabled) {
           await disableNativeDoseAlarms();
           setNativeEnabled(false);
@@ -91,6 +98,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
         await enablePushNotifications(userId);
         setDevicePushEnabled(true);
         setRemindersEnabled(true);
+        setPushPermission(getPushPermissionState());
         setMessage('اشتراک اعلان وب این دستگاه فعال شد؛ آلارم بومی همین برنامه برای جلوگیری از اعلان تکراری خاموش شد.');
       }
     } catch (error) {
@@ -145,6 +153,8 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     }
   }
 
+  const permissionLabel = ({ unsupported: 'پشتیبانی نمی‌شود', insecure: 'نیازمند HTTPS', default: 'هنوز درخواست نشده', granted: 'مجاز', denied: 'مسدودشده' } as const)[pushPermission];
+
   return (
     <section className="panel full-panel notification-settings">
       <span className="eyebrow">کنترل اعلان‌ها</span>
@@ -155,7 +165,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
       {!nativeAvailable && <p className="settings-note">آلارم بومی فقط پس از نصب نسخه iOS برنامه در دسترس خواهد بود؛ وب‌سایت نمی‌تواند مستقیماً آلارم Clock گوشی را ثبت کند. آلارم‌های AlarmKit توسط MedTrack مدیریت می‌شوند و در فهرست آلارم‌های اپ Clock اپل ظاهر نمی‌شوند. برنامه را Hide یا با Face ID قفل نکن؛ iOS ممکن است آلارم برنامه‌های مخفی یا قفل‌شده را اجرا نکند.</p>}
       {!isPushSupported() && <p className="settings-note" role="status">این مرورگر از Web Push پشتیبانی نمی‌کند یا در محیط امن اجرا نشده است.</p>}
       <div className="settings-row">
-        <div><strong>اعلان وب روی این دستگاه</strong><small>{devicePushEnabled ? 'فعال' : 'غیرفعال'}</small></div>
+        <div><strong>اعلان وب روی این دستگاه</strong><small>مجوز مرورگر: {permissionLabel} · اشتراک سرور: {devicePushEnabled ? 'ثبت‌شده' : 'ثبت‌نشده'}</small></div>
         <button className={devicePushEnabled ? 'secondary-button' : 'primary-button'} onClick={toggleNotifications} disabled={busy || loading || !isPushSupported()}>
           {busy ? 'در حال ذخیره…' : devicePushEnabled ? 'غیرفعال‌کردن روی این دستگاه' : 'فعال‌کردن روی این دستگاه'}
         </button>
@@ -169,6 +179,8 @@ export default function NotificationSettings({ userId }: { userId: string }) {
           <button className="secondary-button" onClick={saveQuietHours} disabled={busy || loading}>ذخیره ساعات سکوت</button>
         </div>
       </div>
+      {pushPermission === 'denied' && <p className="settings-note" role="status">مرورگر قبلاً اعلان را مسدود کرده است. دکمه فعال‌سازی نمی‌تواند این تصمیم را دور بزند؛ مجوز را از تنظیمات سایت در مرورگر به Allow تغییر بده، سپس صفحه را تازه‌سازی کن.</p>}
+      {pushPermission === 'default' && <p className="settings-note" role="status">با انتخاب فعال‌سازی، مرورگر درخواست مجوز نمایش اعلان می‌کند. تا وقتی مجوز را تأیید نکنی، اشتراک اعلان ساخته نمی‌شود.</p>}
       {message && <p className="settings-message" role="status">{message}</p>}
       <small className="settings-footnote">اعلان وب و آلارم بومی دو مجوز مستقل دارند. فعال‌کردن یکی، دیگری را فعال نمی‌کند.</small>
     </section>
