@@ -75,7 +75,7 @@ begin
     null;
   end;
 end;
-$block$block$;
+$block$;
 
 -- Another authenticated user cannot snooze someone else's occurrence.
 set local role authenticated;
