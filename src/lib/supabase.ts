@@ -13,7 +13,7 @@ export const supabase = isSupabaseConfigured
       auth: {
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: true,
+        detectSessionInUrl: false,
         flowType: 'pkce',
         // Use the SDK's persistent browser storage so the PKCE verifier survives
         // provider redirects and browser tab hand-offs.
