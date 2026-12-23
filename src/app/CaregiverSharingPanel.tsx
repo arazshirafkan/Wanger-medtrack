@@ -115,7 +115,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
     <section className="panel full-panel caregiver-panel">
       <span className="eyebrow">اشتراک‌گذاری کنترل‌شده</span>
       <h3>دسترسی مراقب یا همراه</h3>
-      <p className="muted">فقط حساب‌های تأییدشده می‌توانند دعوت بگیرند. دسترسی تا زمان پذیرش گیرنده غیرفعال است؛ مجوزها فقط خواندنی، محدود به دسته‌های انتخابی و حداکثر یک‌ساله هستند. لغو دسترسی به داده‌ها فوراً اعمال می‌شود. پیوند فایل صادرشده قبلی حداکثر ۳۰ ثانیه اعتبار دارد.</p>
+      <p className="muted">فقط حساب‌های تأییدشده می‌توانند دعوت بگیرند. دسترسی تا زمان پذیرش گیرنده غیرفعال است؛ مجوزها فقط خواندنی، محدود به دسته‌های انتخابی و حداکثر یک‌ساله هستند. لغو دسترسی، دریافت دوباره داده‌ها را فوراً می‌بندد؛ اطلاعاتی که قبلاً دیده یا ذخیره شده قابل پس‌گرفتن نیست. پیوند فایل صادرشده قبلی حداکثر ۳۰ ثانیه اعتبار دارد.</p>
       <form className="entry-form caregiver-form" onSubmit={createGrant}>
         <label>ایمیل حساب گیرنده<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="caregiver@example.com" /></label>
         <label>تاریخ انقضا<input type="date" required min={localDateInput(new Date())} value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} /></label>
