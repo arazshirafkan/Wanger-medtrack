@@ -1,4 +1,4 @@
-name: iOS native build
+name: iOS native compile
 
 on:
   pull_request:
@@ -9,6 +9,7 @@ on:
       - "src/app/App.tsx"
       - "src/data/notifications.ts"
       - "supabase/**"
+      - "docs/IOS_NATIVE_DELIVERY.md"
       - ".github/workflows/ios-native.yml"
   push:
     branches: [main]
@@ -19,21 +20,22 @@ on:
       - "src/app/App.tsx"
       - "src/data/notifications.ts"
       - "supabase/**"
+      - "docs/IOS_NATIVE_DELIVERY.md"
+      - ".github/workflows/ios-native.yml"
 
 concurrency:
-  group: ios-native-device-${{ github.event.pull_request.number || github.ref }}
+  group: ios-native-compile-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  ios-device-build:
-    # Xcode 26.3 is installed on this runner image. The previous macOS 26
-    # simulator pool was capacity-constrained; the iPhone device build is
-    # the release-relevant compile and is kept as the required job.
+  ios-compile:
+    # Keep this job credential-free. It validates source compilation only;
+    # signing and TestFlight distribution are intentionally deferred.
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode 26.3
@@ -41,9 +43,11 @@ jobs:
           export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphonesimulator --show-sdk-version
       - name: Validate project and scheme
         run: xcodebuild -list -project native/ios/WangerMedTrack.xcodeproj
-      - name: Build unsigned iPhone debug app
+      - name: Build unsigned iPhone device target
         run: |
           xcodebuild \
             -project native/ios/WangerMedTrack.xcodeproj \
@@ -54,31 +58,48 @@ jobs:
             -derivedDataPath build/ios-device-derived \
             CODE_SIGNING_ALLOWED=NO \
             build
-      - name: Package unsigned iPhone IPA
+      - name: Build unsigned iOS Simulator target
+        run: |
+          xcodebuild \
+            -project native/ios/WangerMedTrack.xcodeproj \
+            -scheme WangerMedTrack \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            -derivedDataPath build/ios-simulator-derived \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package unsigned device build container
         run: |
           mkdir -p "$RUNNER_TEMP/medtrack-ipa/Payload"
           ditto "$GITHUB_WORKSPACE/build/ios-device-derived/Build/Products/Debug-iphoneos/WangerMedTrack.app" "$RUNNER_TEMP/medtrack-ipa/Payload/WangerMedTrack.app"
           cd "$RUNNER_TEMP/medtrack-ipa"
           ditto -c -k --sequesterRsrc --keepParent Payload "$GITHUB_WORKSPACE/WangerMedTrack-unsigned.ipa"
-      - name: Verify IPA structure and app metadata
+      - name: Verify app and embedded extension metadata
         run: |
           python3 - <<'PY'
           import plistlib
           import zipfile
+
           with zipfile.ZipFile("WangerMedTrack-unsigned.ipa") as archive:
               names = set(archive.namelist())
               app = "Payload/WangerMedTrack.app/"
-              assert app + "WangerMedTrack" in names
-              assert app + "Info.plist" in names
+              assert app + "WangerMedTrack" in names, "Missing app executable"
+              assert app + "Info.plist" in names, "Missing app Info.plist"
               info = plistlib.loads(archive.read(app + "Info.plist"))
               assert info["CFBundleIdentifier"] == "com.wanger.medtrack"
               assert info["MinimumOSVersion"] == "26.1"
-              widget = app + "PlugIns/WangerMedTrackWidgetExtension.appex/Info.plist"
-              assert widget in names
-              print("IPA structure verified:", info["CFBundleIdentifier"], info["MinimumOSVersion"])
+              widget = app + "PlugIns/WangerMedTrackWidgetExtension.appex/"
+              assert widget + "Info.plist" in names, "Missing embedded widget extension"
+              widget_info = plistlib.loads(archive.read(widget + "Info.plist"))
+              assert widget_info["CFBundleIdentifier"] == "com.wanger.medtrack.widget"
+              print("Unsigned app container verified:")
+              print("  app:", info["CFBundleIdentifier"])
+              print("  widget:", widget_info["CFBundleIdentifier"])
+              print("  minimum iOS:", info["MinimumOSVersion"])
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: wanger-medtrack-ios-builds
+          name: wanger-medtrack-ios-unsigned-device-build
           path: WangerMedTrack-unsigned.ipa
           retention-days: 30
