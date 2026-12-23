@@ -53,7 +53,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import plistlib
-          for path in ("native/ios/Info.plist", "native/ios/Widget-Info.plist"):
+          for path in ("native/ios/Info.plist", "native/ios/Widget-Info.plist", "native/ios/PrivacyInfo.xcprivacy"):
               with open(path, "rb") as file:
                   plistlib.load(file)
               print(f"valid: {path}")
