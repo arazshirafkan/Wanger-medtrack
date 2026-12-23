@@ -12,6 +12,12 @@ function applicationServerKey(value: string): Uint8Array {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
+function dispatchPushSubscriptionChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('medtrack-webpush-subscription-changed'));
+  }
+}
+
 export function isPushSupported(): boolean {
   return typeof window !== 'undefined'
     && 'Notification' in window
@@ -105,8 +111,22 @@ export async function enablePushNotifications(userId: string): Promise<void> {
     p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   });
   if (preferenceError) throw preferenceError;
+  dispatchPushSubscriptionChange();
 }
 
+export async function hasCurrentDevicePushSubscription(userId: string): Promise<boolean> {
+  if (!isPushSupported()) return false;
+  const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return false;
+  const { data, error } = await client().from('push_subscriptions')
+    .select('endpoint')
+    .eq('user_id', userId)
+    .eq('endpoint', subscription.endpoint)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
 
 export async function removeCurrentDevicePushSubscription(userId: string): Promise<void> {
   if (!isPushSupported()) return;
@@ -120,6 +140,7 @@ export async function removeCurrentDevicePushSubscription(userId: string): Promi
     .eq('endpoint', subscription.endpoint);
   if (error) throw error;
   await subscription.unsubscribe();
+  dispatchPushSubscriptionChange();
 }
 
 export async function snoozeDoseReminder(occurrenceId: string): Promise<string> {
@@ -180,4 +201,5 @@ export async function disablePushNotifications(userId: string): Promise<void> {
   }
 
   // The RPC has already disabled delivery and cancelled pending jobs atomically.
+  dispatchPushSubscriptionChange();
 }
