@@ -1,6 +1,6 @@
 # Development Roadmap
 
-Every phase requires implementation, automated tests, documentation, and a phase report. Code existing is not sufficient for completion. Operational activation phases 1–3 are tracked separately in [PHASE_1_3_CLOSURE.md](engineering/PHASE_1_3_CLOSURE.md).
+Every phase requires implementation, automated tests, documentation, and a phase report. Operational activation phases 1–3 are tracked separately in [PHASE_1_3_CLOSURE.md](engineering/PHASE_1_3_CLOSURE.md).
 
 ## Phase 0 — Product and Architecture Definition
 - Product requirements, system architecture, database design, security model, AI architecture, roadmap, acceptance criteria.
@@ -30,27 +30,28 @@ Every phase requires implementation, automated tests, documentation, and a phase
 - Health conditions and prescription records; private medical documents; appointments; user-entered measurements.
 - Status: implementation merged to `main` in [PR #29](https://github.com/arazshirafkan/wanger-medtrack/pull/29). Web CI, PostgreSQL migration/RLS suite, and GitHub Pages deployment succeeded. Complete paginated dose history and appointment/measurement update/delete are included.
 - External acceptance still required: two-account live isolation and real private Storage upload/open/delete, plus owner device/reload checks. No real medical data should be entered until these are verified.
-- Phase 6 readiness: the existing Web Push notification engine is active and repeats ignored medication reminders every five minutes until a dose status is recorded.
-- Product-scope acceptance record: [Phase 5 Product Completion](engineering/PHASE_5_PRODUCT_COMPLETION.md).
 - Safety: statuses are user reports, not proof of ingestion; no dose advice or diagnosis.
 
-## Phase 6 — Notification Engine
-- Opt-in Web Push subscriptions, reminder queue, delivery attempts, retries, expired endpoint cleanup, quiet hours.
-- Status: Web Push is live with Vault-backed worker secrets, a 30-second scheduler, per-device subscriptions, quiet hours, delivery retries, and five-minute repeats until a dose status is recorded. An ignored notification is repeated even when no notification action is pressed; a recorded taken/skipped/uncertain status stops the chain.
-- Native iOS AlarmKit remains a separate deferred delivery path requiring signing and physical-device acceptance.
+## Phase 6 — Smart Capabilities
+- Descriptive analysis of user-reported dose history, coverage, skipped/uncertain events, and cautious period-over-period patterns.
+- Safe, non-clinical in-app alerts that distinguish unrecorded events from reported skipped doses and never recommend dose changes.
+- Consent-gated bilingual AI assistant for terminology, selected-context summaries/analysis, and clinician-question preparation.
+- API consumption controls: atomic per-user hourly/daily quotas, a global daily ceiling, input/output limits, and metadata-only token usage audit.
+- Status: implementation is being completed in the Phase 6 smart-capabilities work branch. Existing Web Push delivery and five-minute reminder repeats remain active as a separate notification foundation.
+- Safety boundary: the assistant does not diagnose, prescribe, calculate doses, triage emergencies, or automatically retrieve health records. Provider spend remains subject to a separate account-level monetary budget.
+- Acceptance record: [Phase 6 Smart Capabilities](engineering/PHASE_6_SMART_CAPABILITIES.md).
 
 ## Phase 7 — Health Records Extensions
 - Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
-- Status: Phase 5 delivers the core conditions, prescriptions, documents, appointments, and measurements. Export/deletion verification remains a production acceptance gate.
+- Status: next phase after Phase 6 code, database migration, CI, and deployment gates pass. Export/deletion verification remains a production acceptance gate.
 
-## Phase 8 — AI Foundation and Assistant
-- Provider abstraction, explicit consent, context minimization, safety filters, metadata audit, evaluation suite.
-- Status: consent-gated OpenAI Responses adapter and bounded assistant UI implemented; safety/domain tests pass.
-- Blocker: provider secrets/model, live Edge Function deployment, and clinical/privacy/legal review.
+## Phase 8 — Advanced AI and External Knowledge
+- Future scope: source-attributed external medical references, additional reviewed providers, richer user-controlled context selection, and expanded AI evaluation tooling.
+- Status: not started. Any external medical content requires source freshness, attribution, privacy, and clinical safety review.
 
 ## Phase 9 — Analytics and Reports
 - Descriptive reports, charts, CSV export, print/PDF.
-- Status: 30-day descriptive dose report and CSV/print export implemented.
+- Status: 30-day descriptive dose report and CSV/print export implemented; Phase 6 adds cautious local insights to this report.
 - Safety: reports are based on user-reported events, not proof of ingestion.
 
 ## Phase 10 — Sharing and Care

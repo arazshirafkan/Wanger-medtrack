@@ -300,3 +300,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
     margin-inline-start: 45px;
   }
 }
+
+
+.health-insights-list{display:grid;gap:10px;margin-top:14px}
+.health-insight{padding:13px 15px;border-radius:11px;background:#f7faf7;border:1px solid #e8efea}
+.health-insight strong{display:block;font-size:11px;color:#365847}
+.health-insight p{font-size:10px;line-height:1.9;color:#64796c;margin:6px 0 0}
+.health-insight-attention{background:#fffaf7;border-color:#f0e2d9}
+.health-insight-attention strong{color:#8a5848}

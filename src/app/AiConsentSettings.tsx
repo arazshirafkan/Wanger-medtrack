@@ -20,7 +20,7 @@ export default function AiConsentSettings({ userId }: { userId: string }) {
   }, [userId]);
 
   async function toggle() {
-    if (!enabled && !window.confirm('با فعال‌سازی، فقط متن درخواستی و زمینه‌ای که خودت انتخاب می‌کنی برای پردازش به OpenAI ارسال می‌شود. هیچ سابقه‌ای خودکار واکشی نمی‌شود. ادامه می‌دهی؟')) return;
+    if (!enabled && !window.confirm('با فعال‌سازی، متن درخواست، حداکثر ۴ پیام قبلی همین صفحه و زمینه‌ای که خودت انتخاب می‌کنی برای پردازش به OpenAI ارسال می‌شوند. هیچ سابقه سلامت خودکار واکشی نمی‌شود. ادامه می‌دهی؟')) return;
     setBusy(true);
     setMessage('');
     try {
@@ -38,7 +38,7 @@ export default function AiConsentSettings({ userId }: { userId: string }) {
     <section className="panel full-panel ai-consent-panel">
       <span className="eyebrow">حریم خصوصی هوش مصنوعی</span>
       <h3>پردازش درخواست با AI</h3>
-      <p className="muted">در صورت فعال‌سازی، فقط پیام و زمینه‌ای که خودت در همان درخواست وارد می‌کنی به OpenAI ارسال می‌شود. سوابق سلامت به‌صورت خودکار خوانده نمی‌شوند. متن گفتگو در این برنامه ذخیره نمی‌شود؛ فقط فراداده فنی درخواست برای امنیت و محدودیت نرخ ثبت می‌شود. پردازش تابع شرایط و سیاست داده API ارائه‌دهنده نیز هست.</p>
+      <p className="muted">در صورت فعال‌سازی، پیام فعلی، حداکثر ۴ پیام قبلی همین صفحه و زمینه‌ای که خودت وارد می‌کنی به OpenAI ارسال می‌شوند. سوابق سلامت به‌صورت خودکار خوانده نمی‌شوند. متن گفتگو در این برنامه ذخیره نمی‌شود؛ فقط فراداده فنی درخواست برای امنیت و محدودیت نرخ ثبت می‌شود. پردازش تابع شرایط و سیاست داده API ارائه‌دهنده نیز هست. محدودیت مصرف: ۱۵ درخواست در ساعت و ۵۰ درخواست در روز برای هر حساب، به‌علاوه سقف سراسری ۵۰۰ درخواست در روز؛ پاسخ نیز حداکثر ۷۰۰ توکن خروجی دارد.</p>
       <div className="settings-row">
         <div><strong>رضایت پردازش AI</strong><small>{enabled ? 'فعال' : 'غیرفعال'}</small></div>
         <button className={enabled ? 'secondary-button' : 'primary-button'} onClick={() => void toggle()} disabled={busy || loading}>
