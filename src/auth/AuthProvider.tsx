@@ -50,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     user: session?.user ?? null,
     signInWithGoogle: async () => {
-      if (!supabase) return 'اتصال پایگاه هویت هنوز پیکربندی نشده است.';
+      if (!supabase) return 'اتصال پایگاه هویت پیکربندی نشده است.';
       const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
