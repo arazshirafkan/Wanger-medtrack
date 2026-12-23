@@ -257,6 +257,26 @@ export async function saveAppointment(userId: string, input: AppointmentInput): 
   return { id: data.id, title: data.title, clinician: data.clinician ?? '', startsAt: data.starts_at };
 }
 
+export async function updateAppointment(
+  userId: string,
+  appointmentId: string,
+  input: AppointmentInput,
+): Promise<void> {
+  const { error } = await client().from('appointments').update({
+    title: input.title.trim(),
+    clinician: input.clinician.trim() || null,
+    starts_at: new Date(input.startsAt).toISOString(),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  }).eq('id', appointmentId).eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function deleteAppointment(userId: string, appointmentId: string): Promise<void> {
+  const { error } = await client().from('appointments').delete()
+    .eq('id', appointmentId).eq('user_id', userId);
+  if (error) throw error;
+}
+
 export async function saveMeasurement(userId: string, input: MeasurementInput): Promise<MeasurementRecord> {
   const db = client();
   const { data, error } = await db.from('health_measurements').insert({
@@ -270,6 +290,28 @@ export async function saveMeasurement(userId: string, input: MeasurementInput): 
 
   if (error) throw error;
   return { id: data.id, kind: data.measurement_type, value: String(data.value), unit: data.unit, measuredAt: data.measured_at };
+}
+
+export async function updateMeasurement(
+  userId: string,
+  measurementId: string,
+  input: MeasurementInput,
+): Promise<void> {
+  const value = Number(input.value);
+  if (!Number.isFinite(value)) throw new Error('Measurement value must be a finite number.');
+  const { error } = await client().from('health_measurements').update({
+    measurement_type: input.kind.trim(),
+    value,
+    unit: input.unit.trim(),
+    measured_at: new Date().toISOString(),
+  }).eq('id', measurementId).eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function deleteMeasurement(userId: string, measurementId: string): Promise<void> {
+  const { error } = await client().from('health_measurements').delete()
+    .eq('id', measurementId).eq('user_id', userId);
+  if (error) throw error;
 }
 
 export async function archiveMedication(userId: string, medicationId: string): Promise<void> {
