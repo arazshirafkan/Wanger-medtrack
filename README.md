@@ -14,7 +14,7 @@ Personal Health Management Platform for medication routines, personal health rec
 - All 9 committed database migrations are applied to the live project; all 18 application tables have RLS enabled.
 - Google OAuth is enabled. The owner confirmed successful Google sign-in, session persistence after refresh, sign-out, and remaining signed out after refresh on the published site on 2026-12-23.
 - GitHub Pages is configured by the repository owner to use GitHub Actions; the latest production deployment completed successfully.
-- The medication alarm backend is active: VAPID keys and worker token are in Supabase Vault, the reminder worker is deployed, and Supabase Cron invokes it every minute.
+- The medication alarm backend is active: VAPID keys and worker token are in Supabase Vault, the reminder worker is deployed, and Supabase Cron invokes it every 30 seconds.
 - Medication notifications offer **خوردم**, **الان می‌خورم**, and **۵ دقیقه دیگر**. The first two record a user-reported taken event; the third schedules another reminder five minutes later without marking the dose.
 - Operational phases 0–3 are closed to their defined scope; operational phase 4 is in progress pending owner device acceptance.
 - Production readiness is not complete. Do not enter real health information until the remaining security findings, live two-user isolation checks, Storage acceptance, backup/restore drill, and privacy/accessibility reviews are complete.
