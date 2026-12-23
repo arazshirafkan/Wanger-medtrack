@@ -10,9 +10,9 @@ interface NativeAlarmPlugin {
   cancel(options: { occurrenceId: string }): Promise<void>;
   cancelAll(): Promise<void>;
   listScheduled(): Promise<{ occurrenceIds: string[] }>;
-  setSession(options: { accessToken: string; refreshToken: string; expiresAt: number; supabaseURL: string; publishableKey: string }): Promise<void>;
+  setSession(options: { userId: string; accessToken: string; refreshToken: string; expiresAt: number; supabaseURL: string; publishableKey: string }): Promise<void>;
   clearSession(): Promise<void>;
-  getSession(): Promise<{ session: { accessToken: string; refreshToken: string; expiresAt: number } | null }>;
+  getSession(): Promise<{ session: { userId: string; accessToken: string; refreshToken: string; expiresAt: number } | null }>;
   getPendingActions(): Promise<{ actions: NativePendingAlarmAction[] }>;
   queuePendingAction(options: { occurrenceId: string; action: 'taken' | 'snooze' | 'prompt'; idempotencyKey: string }): Promise<void>;
   acknowledgePendingAction(options: { id: string }): Promise<void>;
@@ -92,6 +92,7 @@ export async function acknowledgeNativeAlarmAction(id: string): Promise<void> {
 }
 
 export async function syncNativeAlarmSession(session: {
+  userId: string;
   accessToken: string;
   refreshToken: string;
   expiresAt: number;
