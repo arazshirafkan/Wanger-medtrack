@@ -34,6 +34,7 @@ values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'https://fcm.googleapis.com/fcm/
 
 -- A snooze creates exactly one pending follow-up, and repeated taps return
 -- the same scheduled instant instead of creating duplicate alarms.
+set local role authenticated;
 set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 do $$
 declare
@@ -59,7 +60,8 @@ begin
     raise exception 'Expected exactly one pending snoozed reminder, got %', pending_count;
   end if;
 end;
-$$;
+$;
+reset role;
 
 -- A reported dose must never be snoozed.
 insert into public.dose_events (occurrence_id, user_id, event_type, note)
@@ -76,6 +78,7 @@ end;
 $$;
 
 -- Another authenticated user cannot snooze someone else's occurrence.
+set local role authenticated;
 set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 do $$
 begin
@@ -86,6 +89,7 @@ begin
     null;
   end;
 end;
-$$;
+$;
+reset role;
 
 rollback;
