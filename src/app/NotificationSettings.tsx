@@ -103,7 +103,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
       setNativeAuthorized(granted);
       setNativeEnabled(granted);
       setMessage(granted
-        ? 'مجوز آلارم بومی فعال شد؛ برنامه ابتدا نوبت‌ها را زمان‌بندی می‌کند و فقط پس از موفقیت، اشتراک Web Push همین محیط برنامه را حذف می‌کند.'
+        ? 'مجوز آلارم بومی فعال شد؛ برنامه ابتدا نوبت‌ها را زمان‌بندی می‌کند و فقط پس از موفقیت، اشتراک Web Push همین محیط برنامه را حذف می‌کند. اگر PWA را جداگانه در Safari نصب کرده‌ای، اعلان‌های آن اشتراک مستقلی دارند و باید جداگانه خاموش شوند.'
         : 'مجوز آلارم بومی داده نشد. یادآور وب همچنان جداگانه قابل استفاده است.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'فعال‌سازی آلارم بومی انجام نشد.');
