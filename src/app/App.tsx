@@ -267,12 +267,15 @@ export default function App() {
 
   useEffect(() => {
     if (reminderPromptQueue.length === 0 || workspaceLoading) return;
+    const activeOccurrenceIds = new Set(doseOccurrences.map((occurrence) => occurrence.id));
     const completedIds = new Set(doseOccurrences
       .filter((occurrence) => getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)) !== 'not_recorded')
       .map((occurrence) => occurrence.id));
-    if (completedIds.size > 0) {
-      setReminderPromptQueue((current) => current.filter((id) => !completedIds.has(id)));
-    }
+    setReminderPromptQueue((current) => {
+      const staleIds = current.filter((id) => !activeOccurrenceIds.has(id) || completedIds.has(id));
+      void Promise.all(staleIds.map((id) => cancelNativeDoseAlarm(id).catch(() => undefined)));
+      return current.filter((id) => activeOccurrenceIds.has(id) && !completedIds.has(id));
+    });
   }, [reminderPromptQueue.length, workspaceLoading, doseOccurrences, events]);
 
   useEffect(() => {
