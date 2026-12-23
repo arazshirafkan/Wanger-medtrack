@@ -43,12 +43,12 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 7 — Sharing and Care
 - Explicit caregiver invitations, recipient acceptance/decline, least-privilege read-only scopes, expiry, revocation, and access audit.
-- Status: implementation completed in the Phase 7 branch. Pending invitations expose no records; only a confirmed recipient who accepts receives the selected scopes. Expiry is mandatory and capped at 365 days. Database RLS and private Storage policies enforce access independently of the UI.
+- Status: merged in [PR #31](https://github.com/arazshirafkan/wanger-medtrack/pull/31) and hardened in [PR #32](https://github.com/arazshirafkan/wanger-medtrack/pull/32). Migrations `20261223214030` and `20261223214353` are applied. Pending invitations expose no records; only a confirmed recipient who accepts receives the selected scopes. Expiry is mandatory and capped at 365 days. Database RLS and private Storage policies enforce access independently of the UI. CI, PostgreSQL security tests, and a hosted synthetic transaction test passed.
 - Limitation: invitations are delivered in-app to an existing confirmed account; outbound email delivery is not implemented. Previously issued private-document links remain usable only for their short 30-second lifetime.
 
 ## Phase 8 — Health Records Extensions
 - Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
-- Status: export/deletion verification remains a production acceptance gate; richer interoperability work is not started.
+- Status: ready to start. Export/deletion verification remains a production acceptance gate; richer interoperability work is not started.
 
 ## Phase 9 — Advanced AI and External Knowledge
 - Future scope: source-attributed external medical references, additional reviewed providers, richer user-controlled context selection, and expanded AI evaluation tooling.
