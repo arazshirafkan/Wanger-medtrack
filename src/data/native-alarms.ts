@@ -130,9 +130,12 @@ export async function requestNativeAlarmAuthorization(): Promise<boolean> {
 
 export async function disableNativeDoseAlarms(): Promise<void> {
   const plugin = nativeAlarmPlugin();
-  if (plugin) await plugin.cancelAll();
-  if (typeof localStorage !== 'undefined') localStorage.removeItem('medtrack.nativeAlarms.enabled');
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
+  try {
+    if (plugin) await plugin.cancelAll();
+  } finally {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem('medtrack.nativeAlarms.enabled');
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
+  }
 }
 
 export function selectUpcomingNativeDoseAlarms(
