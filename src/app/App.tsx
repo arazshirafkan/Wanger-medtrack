@@ -252,6 +252,13 @@ export default function App() {
     }
   }
 
+  function clearReminderPromptUrl() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('medtrack_prompt');
+    url.searchParams.delete('occurrence_id');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+  }
+
   async function handleReminderPromptChoice(action: 'taken' | 'taking' | 'snooze') {
     if (!reminderPromptId) return;
     if (action === 'snooze') {
@@ -259,6 +266,7 @@ export default function App() {
         const scheduledFor = await snoozeDoseReminder(reminderPromptId);
         setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
         setReminderPromptId(null);
+        clearReminderPromptUrl();
       } catch (error) {
         setDataError(error instanceof Error ? error.message : 'تعویق آلارم انجام نشد.');
       }
@@ -269,7 +277,10 @@ export default function App() {
       'taken',
       action === 'taking' ? 'notification_action:taking' : 'notification_action:taken',
     );
-    if (saved) setReminderPromptId(null);
+    if (saved) {
+      setReminderPromptId(null);
+      clearReminderPromptUrl();
+    }
   }
 
   async function addAppointment(event: FormEvent<HTMLFormElement>) {
