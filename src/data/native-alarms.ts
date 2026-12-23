@@ -99,15 +99,16 @@ export async function syncNativeAlarmSession(session: {
   publishableKey: string;
 } | null): Promise<void> {
   return serializeNativeAlarmOperation(async () => {
-  const plugin = nativeAlarmPlugin();
-  if (!plugin) return;
-  if (!session) {
-    await plugin.clearSession();
-    return;
-  }
-  await plugin.setSession(session);
+    const plugin = nativeAlarmPlugin();
+    if (!plugin) return;
+    if (!session) {
+      await plugin.clearSession();
+      return;
+    }
+    await plugin.setSession(session);
   });
 }
+
 export function areNativeAlarmsEnabled(): boolean {
   return typeof localStorage !== 'undefined' && localStorage.getItem('medtrack.nativeAlarms.enabled') === 'true';
 }
