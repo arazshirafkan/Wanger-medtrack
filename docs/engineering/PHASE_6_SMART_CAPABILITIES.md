@@ -34,7 +34,7 @@ Deliver useful, bounded intelligence without turning the product into a medical 
 - 500 requests globally per UTC day.
 - 2,000 characters for the current message, 5,000 for selected context, and up to four prior messages totalling 4,000 characters.
 - Maximum 700 output tokens per request.
-- PostgreSQL advisory transaction locks serialize reservations before calling the provider.
+- PostgreSQL advisory transaction locks serialize reservations before calling the provider. Pre-provider refusals count toward per-user abuse throttles but not global provider usage.
 - Input character count and provider-reported input/output token counts are stored as metadata.
 - These limits constrain request volume, not exact currency spend. A separate provider-account spending cap remains necessary for a hard monetary ceiling.
 
