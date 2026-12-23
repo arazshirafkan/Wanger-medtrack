@@ -15,9 +15,18 @@ interface AccessGrant {
   id: string;
   grantee_label: string | null;
   scopes: string[];
-  expires_at: string | null;
+  expires_at: string;
+  accepted_at: string | null;
+  declined_at: string | null;
   revoked_at: string | null;
   created_at: string;
+}
+
+function localDateInput(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export default function CaregiverSharingPanel({ userId }: { userId: string }) {
@@ -27,7 +36,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
   const [expiresOn, setExpiresOn] = useState(() => {
     const date = new Date();
     date.setDate(date.getDate() + 30);
-    return date.toISOString().slice(0, 10);
+    return localDateInput(date);
   });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -62,6 +71,10 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
   async function createGrant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!email.trim() || scopes.length === 0 || !supabase) return;
+    if (!Number.isFinite(new Date(expiresOn).getTime()) || expiresOn < localDateInput(new Date())) {
+      setMessage('تاریخ انقضا باید امروز یا در آینده باشد.');
+      return;
+    }
     setBusy(true);
     setMessage('');
     try {
@@ -74,7 +87,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
       if (error) throw error;
       setEmail('');
       await refresh();
-      setMessage('دسترسی محدود ایجاد شد. گیرنده باید با همین ایمیل وارد حساب خود شود.');
+      setMessage('دعوت ارسال شد. تا زمانی که گیرنده آن را نپذیرد، هیچ اطلاعاتی در اختیارش قرار نمی‌گیرد. گیرنده باید با همین ایمیل و حساب تأییدشده وارد شود.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'ایجاد دسترسی انجام نشد.');
     } finally {
@@ -102,7 +115,7 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
     <section className="panel full-panel caregiver-panel">
       <span className="eyebrow">اشتراک‌گذاری کنترل‌شده</span>
       <h3>دسترسی مراقب یا همراه</h3>
-      <p className="muted">فقط کاربران دارای حساب می‌توانند دسترسی بگیرند. مجوزها فقط خواندنی، محدود به دسته‌های انتخابی و حداکثر یک‌ساله هستند. لغو دسترسی فوراً اعمال می‌شود.</p>
+      <p className="muted">فقط حساب‌های تأییدشده می‌توانند دعوت بگیرند. دسترسی تا زمان پذیرش گیرنده غیرفعال است؛ مجوزها فقط خواندنی، محدود به دسته‌های انتخابی و حداکثر یک‌ساله هستند. لغو دسترسی به داده‌ها فوراً اعمال می‌شود. پیوند فایل صادرشده قبلی حداکثر ۳۰ ثانیه اعتبار دارد.</p>
       <form className="entry-form caregiver-form" onSubmit={createGrant}>
         <label>ایمیل حساب گیرنده<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="caregiver@example.com" /></label>
         <label>تاریخ انقضا<input type="date" required min={new Date().toISOString().slice(0, 10)} value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} /></label>
@@ -110,16 +123,18 @@ export default function CaregiverSharingPanel({ userId }: { userId: string }) {
           <legend>دامنه دسترسی</legend>
           <div className="scope-grid">{scopeOptions.map((option) => <label key={option.value}><input type="checkbox" checked={scopes.includes(option.value)} onChange={(event) => toggleScope(option.value, event.target.checked)} />{option.label}</label>)}</div>
         </fieldset>
-        <div className="form-actions"><button className="primary-button" disabled={busy || scopes.length === 0}>{busy ? 'در حال ذخیره…' : 'ایجاد دسترسی محدود'}</button></div>
+        <div className="form-actions"><button className="primary-button" disabled={busy || scopes.length === 0}>{busy ? 'در حال ذخیره…' : 'ارسال دعوت مراقبت'}</button></div>
       </form>
       <div className="grant-list">
         {loading && <p className="loading-note" role="status">در حال بارگذاری…</p>}
         {grants.map((grant) => {
           const revoked = Boolean(grant.revoked_at);
-          const expired = Boolean(grant.expires_at && new Date(grant.expires_at).getTime() <= Date.now());
+          const expired = new Date(grant.expires_at).getTime() <= Date.now();
+          const declined = Boolean(grant.declined_at);
+          const accepted = Boolean(grant.accepted_at);
           return <div className="list-row" key={grant.id}>
             <span className="list-icon">♧</span>
-            <div><strong>{grant.grantee_label ?? 'حساب گیرنده'}</strong><small>{grant.scopes.map((scope) => scopeOptions.find((option) => option.value === scope)?.label ?? scope).join('، ')}</small><small>{revoked ? 'لغوشده' : expired ? 'منقضی‌شده' : `معتبر تا ${new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(new Date(grant.expires_at!))}`}</small></div>
+            <div><strong>{grant.grantee_label ?? 'حساب گیرنده'}</strong><small>{grant.scopes.map((scope) => scopeOptions.find((option) => option.value === scope)?.label ?? scope).join('، ')}</small><small>{revoked ? 'لغوشده' : expired ? 'منقضی‌شده' : declined ? 'دعوت رد شده' : accepted ? `پذیرفته‌شده، معتبر تا ${new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(new Date(grant.expires_at))}` : `در انتظار پذیرش تا ${new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(new Date(grant.expires_at))}`}</small></div>
             {!revoked && !expired && <button className="text-button danger-text" disabled={busy} onClick={() => void revokeGrant(grant.id)}>لغو دسترسی</button>}
           </div>;
         })}
