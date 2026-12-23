@@ -28,6 +28,46 @@ values
   ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '3 minutes', 'UTC'),
   ('66666666-6666-4666-8666-666666666666', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '4 minutes', 'UTC');
 
+-- Create a second user's own audit row so the SELECT policy is tested against real foreign data.
+insert into public.medications (id, user_id, display_name, status)
+values (
+  '77777777-7777-4777-8777-777777777777',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'Synthetic second-user medication',
+  'active'
+);
+
+insert into public.medication_schedule_versions (
+  id, medication_id, user_id, effective_from, schedule_timezone, schedule
+) values (
+  '88888888-8888-4888-8888-888888888888',
+  '77777777-7777-4777-8777-777777777777',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  now() - interval '1 day',
+  'UTC',
+  '[{"local_time":"09:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb
+);
+
+insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
+values (
+  '99999999-9999-4999-8999-999999999991',
+  '77777777-7777-4777-8777-777777777777',
+  '88888888-8888-4888-8888-888888888888',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  now() - interval '5 minutes',
+  'UTC'
+);
+
+insert into public.native_alarm_actions (
+  user_id, occurrence_id, action, idempotency_key, snoozed_until
+) values (
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  '99999999-9999-4999-8999-999999999991',
+  'snoozed',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+  now() + interval '5 minutes'
+);
+
 set local role authenticated;
 set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 do $block$
@@ -155,6 +195,21 @@ begin
   exception when insufficient_privilege then
     null;
   end;
+end;
+$block$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+do $block$
+begin
+  if not exists (
+    select 1 from public.native_alarm_actions
+    where user_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+      and occurrence_id = '99999999-9999-4999-8999-999999999991'
+  ) then
+    raise exception 'Second user could not read their own native alarm audit row';
+  end if;
 end;
 $block$;
 reset role;
