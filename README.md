@@ -55,6 +55,7 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - [Phase 1 engineering validation](docs/engineering/PHASE_1_VALIDATION.md)
 - [Phase 2 identity/security status](docs/engineering/PHASE_2_STATUS.md)
 - [Phase 3–10 product implementation status](docs/engineering/PHASE_3_10_STATUS.md)
+- [Phase 5 product completion and owner acceptance](docs/engineering/PHASE_5_PRODUCT_COMPLETION.md)
 - [Database bootstrap tests](supabase/tests/bootstrap.sql)
 - [RLS integration tests](supabase/tests/rls_isolation.sql)
 - [Reminder snooze regression tests](supabase/tests/notification_snooze.sql)
