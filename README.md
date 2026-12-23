@@ -12,20 +12,20 @@ Personal Health Management Platform for medication routines, personal health rec
 ## Current status
 - Dedicated Supabase project is provisioned and active in `eu-central-1`.
 - All 7 committed database migrations are applied to the live project; all 18 application tables have RLS enabled.
-- Google OAuth is enabled and the live Auth database contains Google identity records.
+- Google OAuth is enabled. The owner confirmed successful Google sign-in, session persistence after refresh, sign-out, and remaining signed out after refresh on the published site on 2026-12-23.
 - GitHub Pages is configured by the repository owner to use GitHub Actions; the latest production deployment completed successfully.
 - CI, database security tests, and Pages deployment all pass on the current main commit.
-- Public OAuth release still requires confirming the Google consent screen is no longer in Testing and completing a fresh browser sign-in/session-refresh/sign-out test.
+- Operational phases 0–3 are closed to their defined scope; operational phase 4 (notifications) is in progress.
 - Production readiness is not complete. Do not enter real health information until the remaining security findings, live two-user isolation checks, Storage acceptance, backup/restore drill, and privacy/accessibility reviews are complete.
 
-See [Operational Phase 1–3 Closure Record](docs/engineering/PHASE_1_3_CLOSURE.md) for verified evidence and remaining owner actions.
+See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for verified evidence and current notification tasks.
 
 ## Implemented capabilities
 - Persian RTL responsive app shell and accessible UI foundations.
-- Google OAuth PKCE sign-in and signed-out application gate.
+- Google OAuth PKCE sign-in, persistent session restoration, and explicit sign-out.
 - Medication create/edit/archive and versioned daily schedules.
 - Planned dose occurrences and append-only user-reported dose events.
-- Opt-in Web Push client and server-side reminder worker.
+- Opt-in Web Push client and server-side reminder worker (live delivery setup remains).
 - Health conditions and private medical-document storage.
 - Consent-gated AI assistant for limited informational tasks.
 - Descriptive 30-day reports with CSV and print/PDF output.
@@ -46,7 +46,7 @@ See [Operational Phase 1–3 Closure Record](docs/engineering/PHASE_1_3_CLOSURE.
 - [Production runbook](docs/engineering/PRODUCTION_RUNBOOK.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
-- [Operational phase 1–3 closure](docs/engineering/PHASE_1_3_CLOSURE.md)
+- [Operational phase 1–4 closure](docs/engineering/PHASE_1_3_CLOSURE.md)
 - [Phase 1 engineering validation](docs/engineering/PHASE_1_VALIDATION.md)
 - [Phase 2 identity/security status](docs/engineering/PHASE_2_STATUS.md)
 - [Phase 3–10 product implementation status](docs/engineering/PHASE_3_10_STATUS.md)
