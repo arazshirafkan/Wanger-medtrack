@@ -77,6 +77,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
 .avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e8f1ec;color:#31745a}
 .workspace{width:min(1440px,100%);margin:0 auto;padding:32px clamp(18px,4vw,54px) 20px;min-width:0}
 .page-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px;gap:16px}
+.page-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sign-out-button{white-space:nowrap}
 .breadcrumb{font-size:10px;color:#91a39a}
 .page-header h1{font-size:25px;margin:6px 0 0;letter-spacing:-.6px}
 .preview-pill{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;background:#fff;border:1px solid #e4ece7;border-radius:30px;color:#74867d;font-size:10px;white-space:nowrap}
