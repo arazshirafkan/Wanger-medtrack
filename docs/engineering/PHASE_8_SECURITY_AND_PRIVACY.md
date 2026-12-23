@@ -41,7 +41,7 @@ Shared security foundation for every account and health-record feature: RLS and 
 - Account deletion still cascades the user's records and removes objects in the current private medical-document bucket. Backups and provider logs follow their separate retention schedules.
 
 ## Migration and test artifacts
-- Migration: supabase/migrations/20261224012000_phase8_security_privacy.sql.
+- Migration: supabase/migrations/20261223215509_phase8_security_privacy.sql.
 - Tests: supabase/tests/security_phase8.sql.
 - CI: database workflow now runs Phase 8 security and retention tests after the cross-tenant suite.
 - Retention function: private.purge_expired_operational_data().
@@ -57,4 +57,4 @@ Shared security foundation for every account and health-record feature: RLS and 
 Implementation and automated controls for Phase 8 are in place once the migration, CI checks, and hosted retention job are verified after merge. The project is not certified production-ready and must not accept real health data until the external gates above are closed.
 
 ## Deployment record
-Pending PR merge and hosted migration application. Fill in the merge SHA, hosted migration version, CI result, and post-deployment advisor result before declaring operational completion.
+PR #33 merged to main with squash commit f6c69701e306900cf61313f9a915c6ef3f65a6be. Hosted migration version 20261223215509 (phase8_security_privacy) is applied. The daily pg_cron job wanger-medtrack-operational-data-retention is active at 03:17 UTC. Hosted verification returned zero anon SELECT grants on public tables, zero anon EXECUTE grants on public functions, no API-role access to the private schema or retention function, and zero rows currently eligible for the four retention rules. PostgreSQL CI passed migration replay, cross-tenant/sharing tests, Phase 8 security/retention tests, AI quota, DST, reminder snooze, and native AlarmKit tests. PR quality CI passed dependency audit, lint, typecheck, unit tests, production build, Deno security tests, and Edge Function type-check on the preceding PR head. The follow-up last_seen_at worker update was included in the merge; confirm the post-merge main CI run before treating all latest-source checks as green. The post-deployment Supabase advisor still reports nine authenticated-callable SECURITY DEFINER warnings and leaked-password protection disabled.
