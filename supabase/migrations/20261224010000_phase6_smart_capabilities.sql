@@ -81,8 +81,7 @@ begin
   into v_hourly_count, v_daily_count
   from public.ai_request_audit
   where user_id = p_user_id
-    and created_at >= now() - interval '1 day'
-    and outcome <> 'rejected';
+    and created_at >= now() - interval '1 day';
 
   if v_hourly_count >= p_hourly_limit or v_daily_count >= p_daily_limit then
     return null;
