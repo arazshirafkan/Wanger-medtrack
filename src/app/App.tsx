@@ -79,7 +79,18 @@ export default function App() {
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [dataError, setDataError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
-  const [reminderPromptId, setReminderPromptId] = useState<string | null>(null);
+  const [reminderPromptQueue, setReminderPromptQueue] = useState<string[]>([]);
+  const reminderPromptId = reminderPromptQueue[0] ?? null;
+
+  function enqueueReminderPrompt(occurrenceId: string) {
+    setReminderPromptQueue((current) => current.includes(occurrenceId) ? current : [...current, occurrenceId]);
+  }
+
+  function dismissReminderPrompt(occurrenceId: string) {
+    setReminderPromptQueue((current) => current[0] === occurrenceId
+      ? current.slice(1)
+      : current.filter((id) => id !== occurrenceId));
+  }
   const [savingReminderAction, setSavingReminderAction] = useState(false);
   const [nativeAlarmPermissionRevision, setNativeAlarmPermissionRevision] = useState(0);
   const handledNotificationActions = useRef(new Set<string>());
@@ -122,7 +133,7 @@ export default function App() {
     if (!occurrenceId) return;
 
     if (!action) {
-      if (url.searchParams.get('medtrack_prompt') === '1') setReminderPromptId(occurrenceId);
+      if (url.searchParams.get('medtrack_prompt') === '1') enqueueReminderPrompt(occurrenceId);
       return;
     }
     if (!actionId || handledNotificationActions.current.has(actionId)) return;
@@ -150,7 +161,7 @@ export default function App() {
         setMeasurements(workspace.measurements);
         setDoseOccurrences(workspace.doseOccurrences);
         setEvents(workspace.doseEvents);
-        setReminderPromptId(null);
+        dismissReminderPrompt(occurrenceId);
         url.searchParams.delete('medtrack_action');
         url.searchParams.delete('occurrence_id');
         url.searchParams.delete('action_id');
@@ -255,6 +266,16 @@ export default function App() {
   }, [configured, user, doseOccurrences, events, nativeAlarmPermissionRevision]);
 
   useEffect(() => {
+    if (reminderPromptQueue.length === 0 || workspaceLoading) return;
+    const completedIds = new Set(doseOccurrences
+      .filter((occurrence) => getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)) !== 'not_recorded')
+      .map((occurrence) => occurrence.id));
+    if (completedIds.size > 0) {
+      setReminderPromptQueue((current) => current.filter((id) => !completedIds.has(id)));
+    }
+  }, [reminderPromptQueue.length, workspaceLoading, doseOccurrences, events]);
+
+  useEffect(() => {
     if (!configured || !user) return;
     let active = true;
     const processPendingActions = async () => {
@@ -268,7 +289,8 @@ export default function App() {
           if (action.action === 'prompt') {
             const alreadyCompleted = completedInBatch.has(action.occurrenceId)
               || getDoseStatus(events.filter((event) => event.occurrenceId === action.occurrenceId)) !== 'not_recorded';
-            if (!alreadyCompleted) setReminderPromptId((current) => current ?? action.occurrenceId);
+            if (!alreadyCompleted) enqueueReminderPrompt(action.occurrenceId);
+            else await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
           } else if (action.action === 'taken') {
             try {
               const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
