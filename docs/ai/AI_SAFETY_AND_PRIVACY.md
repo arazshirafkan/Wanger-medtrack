@@ -44,7 +44,7 @@ Deploy the function with JWT verification enabled. Never place the service-role 
 - Per-user rate limit: 15 requests per rolling hour and 50 requests per UTC day.
 - Global limit: 500 requests per UTC day across all users.
 - Maximum provider output: 700 tokens per request.
-- Reservations are atomic and serialized in PostgreSQL before a provider call; failed provider calls still consume a reservation.
+- Reservations are atomic and serialized in PostgreSQL before a provider call; failed provider calls still consume a reservation. Pre-provider safety refusals count toward per-user request throttles but not the global provider budget.
 - Provider-reported token usage and input character count are stored as metadata only.
 - No browser-side direct provider calls.
 - No web search, tools, or external retrieval in the first version.
