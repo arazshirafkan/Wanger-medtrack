@@ -9,7 +9,7 @@ The native app lives in `native/ios/WangerMedTrack.xcodeproj`. It loads the exis
 ## iOS behavior
 
 - AlarmKit authorization is requested only after the user presses the enable control in MedTrack settings.
-- Upcoming active dose occurrences are scheduled as fixed-date alarms in a rolling 14-day window.
+- Upcoming active dose occurrences are scheduled as fixed-date alarms in a rolling 30-day window.
 - AlarmKit's system-provided Stop control runs a background App Intent that records a user-reported `taken` event through `record_dose_event`.
 - The customizable secondary control is **۵ دقیقه دیگر**. AlarmKit repeats the same alarm after five minutes and the App Intent records an idempotent audit through `record_native_alarm_snooze`.
 - Apple's current AlarmKit API owns the primary Stop label; apps cannot rename it to **خوردم / الان می‌خورم**. The behavior maps to taken, but the control text is system-owned. Web Push and the in-app reminder panel retain the exact requested Persian labels.
