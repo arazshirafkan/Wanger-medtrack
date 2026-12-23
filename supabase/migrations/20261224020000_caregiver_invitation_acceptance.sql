@@ -136,7 +136,6 @@ set search_path = public
 as $$
 declare
   v_actor uuid := auth.uid();
-  v_owner_id uuid;
 begin
   if v_actor is null then raise exception 'Authentication required' using errcode = '42501'; end if;
 
@@ -148,16 +147,12 @@ begin
      and declined_at is null
      and revoked_at is null
      and expires_at > now()
-  returning owner_user_id into v_owner_id;
-
   if not found then
     raise exception 'Invitation is unavailable, expired, or already decided' using errcode = '23514';
   end if;
 
-  insert into public.security_audit_events (user_id, event_type, resource_type, resource_id)
-  values (v_actor, 'caregiver_access_accepted', 'access_grant', p_grant_id);
 end;
-$$;
+$;
 
 create or replace function public.decline_caregiver_access(p_grant_id uuid)
 returns void
@@ -183,10 +178,8 @@ begin
     raise exception 'Invitation is unavailable, expired, or already decided' using errcode = '23514';
   end if;
 
-  insert into public.security_audit_events (user_id, event_type, resource_type, resource_id)
-  values (v_actor, 'caregiver_access_declined', 'access_grant', p_grant_id);
 end;
-$$;
+$;
 
 revoke all on function public.accept_caregiver_access(uuid) from public;
 revoke all on function public.decline_caregiver_access(uuid) from public;
@@ -244,8 +237,29 @@ create trigger access_grants_guard_grantee_update
 before update on public.access_grants
 for each row execute function public.guard_caregiver_grantee_update();
 
-create policy "security_audit_insert_own"
-on public.security_audit_events for insert to authenticated
-with check (user_id = (select auth.uid()));
+-- Audit recipient decisions from a database trigger rather than granting clients
+-- write access to the general security audit table.
+create or replace function public.audit_caregiver_grant_decision()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  if old.accepted_at is null and new.accepted_at is not null then
+    insert into public.security_audit_events (user_id, event_type, resource_type, resource_id)
+    values (new.grantee_user_id, 'caregiver_access_accepted', 'access_grant', new.id);
+  elsif old.declined_at is null and new.declined_at is not null then
+    insert into public.security_audit_events (user_id, event_type, resource_type, resource_id)
+    values (new.grantee_user_id, 'caregiver_access_declined', 'access_grant', new.id);
+  end if;
+  return new;
+end;
+$;
 
-grant insert on public.security_audit_events to authenticated;
+revoke all on function public.audit_caregiver_grant_decision() from public;
+
+drop trigger if exists access_grants_audit_decision on public.access_grants;
+create trigger access_grants_audit_decision
+after update of accepted_at, declined_at on public.access_grants
+for each row execute function public.audit_caregiver_grant_decision();
