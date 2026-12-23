@@ -4,7 +4,7 @@
 - Implementation merged to `main` through [PR #29](https://github.com/arazshirafkan/wanger-medtrack/pull/29).
 - Merge commit: `a8dd8ec1cbaac8fa9f75ba6755a0729012d50039`.
 - Web CI and PostgreSQL 16 migration/RLS suite passed on the merge candidate; GitHub Pages build and deployment succeeded on `main`.
-- The production Supabase project reports `ACTIVE_HEALTHY`; all 14 repository migrations are applied. No critical Supabase security findings were returned. Security warnings remain for intentionally exposed `SECURITY DEFINER` functions and disabled leaked-password protection and must be reviewed before launch.
+- The production Supabase project reports `ACTIVE_HEALTHY`; all 14 repository migrations are applied. No critical Supabase security findings were returned. Security warnings remain for 10 `SECURITY DEFINER` functions executable by authenticated users and for disabled leaked-password protection; each function's authorization boundary and the Auth setting require review before launch.
 - Phase 6 Web Push is already active; ignored medication reminders repeat every five minutes until a dose status is recorded. Native iOS AlarmKit remains a separate signed-app delivery track.
 
 ## Scope agreed for this phase
