@@ -123,7 +123,8 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             return ["occurrenceIds": NativeAlarmScheduleStore.all()]
 
         case "setSession":
-            guard let accessToken = args["accessToken"] as? String,
+            guard let userId = args["userId"] as? String,
+                  let accessToken = args["accessToken"] as? String,
                   let refreshToken = args["refreshToken"] as? String,
                   let expiresAt = args["expiresAt"] as? Double,
                   let supabaseURL = args["supabaseURL"] as? String,
@@ -131,6 +132,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 throw BridgeError.invalidArguments
             }
             try NativeAlarmSessionStore.save(MedTrackSession(
+                userId: userId,
                 accessToken: accessToken,
                 refreshToken: refreshToken,
                 expiresAt: expiresAt,
@@ -148,6 +150,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 return ["session": NSNull()]
             }
             return ["session": [
+                "userId": session.userId,
                 "accessToken": session.accessToken,
                 "refreshToken": session.refreshToken,
                 "expiresAt": session.expiresAt
