@@ -8,7 +8,7 @@ describe('selectUpcomingNativeDoseAlarms', () => {
     scheduledFor,
   });
 
-  it('keeps only future, incomplete occurrences within the rolling 14-day window', () => {
+  it('keeps only future, incomplete occurrences within the rolling 30-day window', () => {
     const occurrences = [
       alarm('future', '2026-12-23T12:05:00.000Z'),
       alarm('completed', '2026-12-23T12:10:00.000Z'),
