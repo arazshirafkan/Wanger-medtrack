@@ -19,7 +19,8 @@ export function isValidAiHistory(value: unknown): value is AiHistoryMessage[] {
     if (!item || typeof item !== 'object') return false;
     const message = item as Record<string, unknown>;
     if (message.role !== 'user' && message.role !== 'assistant') return false;
-    if (typeof message.text !== 'string' || !message.text.trim() || message.text.length > 2000) return false;
+    const maxMessageLength = message.role === 'assistant' ? 3000 : 2000;
+    if (typeof message.text !== 'string' || !message.text.trim() || message.text.length > maxMessageLength) return false;
     totalCharacters += message.text.length;
   }
   return totalCharacters <= 4000;
