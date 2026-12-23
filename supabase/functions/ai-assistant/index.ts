@@ -1,5 +1,5 @@
 /* global Deno */
-import { buildBlockedAiMessage, isAllowedAiTask, isProhibitedAiOutput, isProhibitedMedicalRequest, isValidAiHistory, type AiHistoryMessage, type AllowedAiTask } from "../../../src/domain/ai-safety.ts";
+import { buildBlockedAiMessage, isAllowedAiTask, isProhibitedAiOutput, isProhibitedMedicalRequest, isValidAiHistory, filterSafeAiHistory, type AiHistoryMessage, type AllowedAiTask } from "../../../src/domain/ai-safety.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 type AllowedTask = AllowedAiTask;
@@ -166,7 +166,7 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Selected context is too long" }, 400, appOrigin);
   }
 
-  const safetyText = [body.message, ...(body.history ?? []).map((item) => item.text), body.selectedContext ?? ""].join("\n");
+  const safetyText = [body.message, body.selectedContext ?? ""].join("\n");
   if (isProhibitedMedicalRequest(safetyText)) {
     await serviceDb.from("ai_request_audit").insert({
       user_id: authData.user.id, provider: "openai", model: model || "unconfigured",
@@ -184,7 +184,8 @@ Deno.serve(async (request: Request) => {
   if (!preferences?.ai_enabled) return json({ error: "AI processing has not been enabled by this user" }, 403, appOrigin);
   if (!openAiKey || !model) return json({ error: "AI provider is not configured" }, 503, appOrigin);
 
-  const inputCharacters = body.message.length + (body.selectedContext?.length ?? 0) + (body.history ?? []).reduce((total, item) => total + item.text.length, 0);
+  const safeHistory = filterSafeAiHistory(body.history ?? []);
+  const inputCharacters = body.message.length + (body.selectedContext?.length ?? 0) + safeHistory.reduce((total, item) => total + item.text.length, 0);
   const { data: auditId, error: reservationError } = await serviceDb.rpc("reserve_ai_request", {
     p_user_id: authData.user.id,
     p_task_category: body.task,
@@ -201,7 +202,7 @@ Deno.serve(async (request: Request) => {
 
   const provider: AiProvider = new OpenAIResponsesProvider(openAiKey, model);
   try {
-    const result = await provider.generate(body);
+    const result = await provider.generate({ ...body, history: safeHistory });
     const usage = {
       input_characters: inputCharacters,
       input_tokens: result.inputTokens,
