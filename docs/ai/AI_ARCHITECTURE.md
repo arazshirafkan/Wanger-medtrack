@@ -40,7 +40,7 @@ AI use with sensitive health context is opt-in. Explain what data is sent, to wh
 - 500 requests globally per UTC day.
 - 2,000 characters maximum for the current message, 5,000 for selected context, and at most four prior chat messages totalling 4,000 characters.
 - 700 maximum output tokens per provider response.
-- Reservations are serialized with PostgreSQL advisory transaction locks before the provider call.
+- Reservations are serialized with PostgreSQL advisory transaction locks before the provider call. Pre-provider safety refusals are audited and count toward the per-user abuse throttle, but do not consume the global provider budget.
 - Provider-reported input/output token counts and request character count are recorded as metadata. Prompt and response bodies are not stored.
 - The provider model and API key remain server-side.
 
