@@ -11,7 +11,7 @@ Personal Health Management Platform for medication routines, personal health rec
 
 ## Current status
 - Dedicated Supabase project is provisioned and active in `eu-central-1`.
-- 13 migrations are deployed to the live project; all 19 public application tables have RLS enabled. The native alarm audit table and its two action RPCs are live, with ownership, active-schedule, and idempotency checks.
+- 14 migrations are deployed to the live project; all 19 public application tables have RLS enabled. The native alarm audit table and its two action RPCs are live, with ownership, active-schedule, and idempotency checks.
 - Google OAuth is enabled. The owner confirmed successful Google sign-in, session persistence after refresh, sign-out, and remaining signed out after refresh on the published site on 2026-12-23.
 - GitHub Pages is configured by the repository owner to use GitHub Actions; the latest production deployment completed successfully.
 - The medication alarm backend is active: VAPID keys and worker token are in Supabase Vault, the reminder worker is deployed, and Supabase Cron invokes it every 30 seconds.
