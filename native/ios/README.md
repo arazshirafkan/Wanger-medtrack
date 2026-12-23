@@ -4,7 +4,7 @@ This directory contains a standalone SwiftUI + WKWebView iOS application host an
 
 ## Native capabilities
 
-- AlarmKit system alarms (iOS 26+), including the requested medication response flow:
+- AlarmKit system alarms (iOS 26.1+), including the requested medication response flow:
   - The system-owned **Stop** control opens MedTrack through a foreground App Intent and queues a response prompt. It does **not** silently mark the dose as taken.
   - MedTrack then displays exactly two in-app choices: **خوردم / الان می‌خورم** or **۵ دقیقه دیگر**.
   - The custom secondary **۵ دقیقه دیگر** AlarmKit control uses the system's native five-minute countdown repeat and records a server-side snooze audit through `record_native_alarm_snooze`.
@@ -31,11 +31,11 @@ The custom URI is the app's post-login return address, not Google's provider cal
 
 Requirements:
 - Xcode 26 or newer.
-- iPhone or simulator running iOS 26 or newer.
+- iPhone or simulator running iOS 26.1 or newer.
 - A signed-in Apple development team for installation on a physical iPhone.
 - The Supabase redirect URI above added before testing Google sign-in.
 
-Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds an unsigned simulator app; it cannot sign an app for a user's device or publish to TestFlight.
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds an unsigned simulator app; it cannot sign an app for a user's device or publish to TestFlight.
 
 ## Alarm lifecycle
 
@@ -52,7 +52,7 @@ Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an i
 
 ## Important limits
 
-- AlarmKit requires iOS 26+. Older iOS versions use the existing Web Push/PWA route. Apple's current AlarmKit API owns the primary Stop control and does not let apps customize its label. MedTrack uses Stop to open the app; the app then presents the exact two requested Persian choices. The secondary lock-screen action is customizable as **۵ دقیقه دیگر**.
+- AlarmKit requires iOS 26.1+. Older iOS versions use the existing Web Push/PWA route. Apple's current AlarmKit API owns the primary Stop control and does not let apps customize its label. MedTrack uses Stop to open the app; the app then presents the exact two requested Persian choices. The secondary lock-screen action is customizable as **۵ دقیقه دیگر**.
 - The app must be installed and AlarmKit authorization must be granted. A web page cannot register AlarmKit alarms.
 - The app uses generic lock-screen text and does not place medication names or health details in AlarmKit metadata.
 - Xcode simulator CI is not a substitute for physical iPhone acceptance. Test the actual lock-screen alarm, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, timezone changes, schedule edits, and duplicate prevention on a physical iPhone before using real medication schedules.
