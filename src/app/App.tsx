@@ -240,24 +240,12 @@ export default function App() {
         );
         await removeCurrentDevicePushSubscription(user.id);
       } catch (alarmError) {
-        console.error('Native AlarmKit scheduling failed; restoring Web Push fallback.', alarmError);
-        try {
-          await disableNativeDoseAlarms();
-        } catch (cancelError) {
-          console.error('Could not roll back partially scheduled native alarms.', cancelError);
-        }
-        if (isPushSupported()) {
-          try {
-            await enablePushNotifications(user.id);
-            setDataError('زمان‌بندی آلارم بومی انجام نشد؛ یادآوری وب برای این دستگاه دوباره فعال شد.');
-          } catch (pushError) {
-            setDataError(pushError instanceof Error
-              ? `آلارم بومی و یادآوری وب هر دو نیاز به بررسی دارند: ${pushError.message}`
-              : 'آلارم بومی و یادآوری وب هر دو نیاز به بررسی دارند.');
-          }
-        } else {
-          setDataError('زمان‌بندی آلارم بومی انجام نشد و Web Push در این محیط پشتیبانی نمی‌شود؛ تنظیمات آلارم و مجوز AlarmKit را بررسی کن.');
-        }
+        // Keep alarms that AlarmKit already accepted. Cancelling the entire
+        // schedule after one rejected occurrence could remove valid reminders.
+        console.error('Some native AlarmKit schedules could not be synchronized.', alarmError);
+        setDataError(alarmError instanceof Error
+          ? `بعضی آلارم‌ها زمان‌بندی نشدند؛ آلارم‌های قبلی حفظ شده‌اند. جزئیات: ${alarmError.message}`
+          : 'بعضی آلارم‌ها زمان‌بندی نشدند؛ آلارم‌های قبلی حفظ شده‌اند. تنظیمات AlarmKit را بررسی کن.');
       }
     }).catch((error: unknown) => {
       console.error('Native medication alarm synchronization failed.', error);
