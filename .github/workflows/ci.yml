@@ -39,7 +39,7 @@ jobs:
         run: deno check supabase/functions/ai-assistant/index.ts supabase/functions/process-reminders/index.ts supabase/functions/delete-account/index.ts
 
   native-swift-syntax:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: swift-actions/setup-swift@v2
