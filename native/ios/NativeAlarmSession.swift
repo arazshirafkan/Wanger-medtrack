@@ -221,3 +221,27 @@ enum NativeAlarmSessionError: LocalizedError {
         }
     }
 }
+
+enum NativeAlarmScheduleStore {
+    private static let key = "medtrack.nativeAlarm.scheduledOccurrenceIds"
+
+    static func all() -> [String] {
+        UserDefaults.standard.stringArray(forKey: key) ?? []
+    }
+
+    static func insert(_ occurrenceId: String) {
+        var ids = all()
+        if !ids.contains(occurrenceId) {
+            ids.append(occurrenceId)
+            UserDefaults.standard.set(ids, forKey: key)
+        }
+    }
+
+    static func remove(_ occurrenceId: String) {
+        UserDefaults.standard.set(all().filter { $0 != occurrenceId }, forKey: key)
+    }
+
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}
