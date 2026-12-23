@@ -51,5 +51,14 @@ Deliver useful, bounded intelligence without turning the product into a medical 
 - No medical advice, diagnosis, emergency triage, or dose decision is supported.
 - Existing Web Push reminders and five-minute repeats remain active. Native iOS AlarmKit is a separate signing/device acceptance track.
 
+## Deployment record
+- PR #30 merged to `main`; merge commit: `18c9f705d809c3a61efa32be94c3859fc3bfbecd`.
+- Database migration applied and recorded as version `20261223212519`.
+- Supabase Edge Function `ai-assistant` deployed as version 2; status ACTIVE; JWT verification remains enabled.
+- GitHub Actions quality suite passed: lint, typecheck, unit tests, production build, Deno security tests, and Edge Function type-check.
+- PostgreSQL suite passed: migration replay, RLS/sharing regressions, atomic hourly/daily/global AI quota tests, DST behavior, reminder snooze, and native AlarmKit action tests.
+- New quota RPC is SECURITY INVOKER and executable only by `service_role`; direct execution by `authenticated` and `anon` is denied.
+- Live AI smoke test has not yet been performed. The `ai_request_audit` table has zero rows and no invocation of `/functions/v1/ai-assistant` is present in the current log window. A consented test account and confirmed provider configuration are required before claiming live AI works.
+
 ## Phase exit rule
-Phase 6 implementation is complete when the implementation is merged, migration and Edge Function are deployed, and automated suites pass. A live assistant smoke test under a consented account remains a production-acceptance gate; it must not be reported as successful without a real test. This external gate does not block starting Phase 7 engineering work.
+Phase 6 implementation is complete: the implementation is merged, migration and Edge Function are deployed, and automated suites pass. A live assistant smoke test under a consented account remains a production-acceptance gate; it must not be reported as successful without a real test. This external gate does not block starting Phase 7 engineering work.
