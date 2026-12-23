@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { isAllowedPushEndpoint } from "./policy.ts";
+import { nextRepeatReminderAt } from "./repeat.ts";
 
 type ReminderJob = {
   id: string;
@@ -80,6 +81,16 @@ async function retryOrFail(job: ReminderJob, attemptNumber: number, now: Date) {
     processing_started_at: null,
     next_attempt_at: new Date(now.getTime() + backoffMinutes * 60_000).toISOString(),
   }).eq("id", job.id).eq("status", "processing");
+}
+
+async function retryRepeatQueue(job: ReminderJob, attemptNumber: number) {
+  const backoffMinutes = Math.min(2 ** attemptNumber, 60);
+  await db.from("notification_jobs").update({
+    status: "pending",
+    attempts: attemptNumber,
+    processing_started_at: null,
+    next_attempt_at: new Date(Date.now() + backoffMinutes * 60_000).toISOString(),
+  }).eq("id", job.id).eq("status", "sent");
 }
 
 Deno.serve(async (request: Request) => {
@@ -264,7 +275,7 @@ Deno.serve(async (request: Request) => {
           keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret },
         }, JSON.stringify({
           title: "وقت دارو",
-          body: "زمان نوبت ثبت‌شده مصرف دارو رسیده است. برای ثبت وضعیت، یکی از گزینه‌ها را انتخاب کن.",
+          body: "زمان نوبت دارو رسیده است. تا ثبت وضعیت این نوبت، هر ۵ دقیقه یادآوری تکرار می‌شود.",
           url: Deno.env.get("APP_BASE_URL") ?? "https://arazshirafkan.github.io/wanger-medtrack/",
           occurrence_id: job.occurrence_id,
           tag: "medtrack-" + (job.occurrence_id ?? job.id),
@@ -285,12 +296,55 @@ Deno.serve(async (request: Request) => {
     }
 
     if (accepted) {
-      await db.from("notification_jobs").update({
+      const { error: sentError } = await db.from("notification_jobs").update({
         status: "sent",
         attempts: attemptNumber,
         processing_started_at: null,
       }).eq("id", job.id).eq("status", "processing");
+      if (sentError) {
+        await retryOrFail(job, attemptNumber, now);
+        failed += 1;
+        continue;
+      }
       sent += 1;
+
+      // Web Push is a notification, not an OS-owned alarm. Keep one five-minute
+      // follow-up queued until the user records any status for this occurrence.
+      // The worker re-checks dose_events before every delivery, so completion
+      // between this send and the next tick cancels the follow-up.
+      if (job.occurrence_id) {
+        const { data: latestEvents, error: latestEventError } = await db.from("dose_events")
+          .select("id")
+          .eq("occurrence_id", job.occurrence_id)
+          .limit(1);
+
+        if (latestEventError) {
+          await recordAttempt(job, "error", "repeat_dose_event_lookup_failed");
+          await retryRepeatQueue(job, attemptNumber);
+          failed += 1;
+        } else if (!latestEvents?.length) {
+          const repeatAt = nextRepeatReminderAt(job.scheduled_for);
+          const { error: repeatError } = await db.from("notification_jobs").upsert({
+            user_id: job.user_id,
+            occurrence_id: job.occurrence_id,
+            scheduled_for: repeatAt,
+            status: "pending",
+            attempts: 0,
+            next_attempt_at: repeatAt,
+          }, {
+            onConflict: "user_id,occurrence_id,scheduled_for",
+            ignoreDuplicates: true,
+          });
+
+          if (repeatError) {
+            await recordAttempt(job, "error", "repeat_reminder_enqueue_failed");
+            // Retry this delivery path after backoff. The stable notification tag
+            // coalesces a duplicate at the client if the original push was accepted.
+            await retryRepeatQueue(job, attemptNumber);
+            failed += 1;
+          }
+        }
+      }
     } else {
       await retryOrFail(job, attemptNumber, now);
       failed += 1;
