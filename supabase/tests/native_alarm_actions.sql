@@ -141,6 +141,24 @@ end;
 $block$;
 reset role;
 
+-- Another authenticated user cannot snooze someone else's occurrence.
+set local role authenticated;
+set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+do $block$
+begin
+  begin
+    perform public.record_native_alarm_snooze(
+      '33333333-3333-4333-8333-333333333333',
+      '77777777-7777-4777-8777-777777777777'
+    );
+    raise exception 'Cross-user native snooze unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$block$;
+reset role;
+
 -- Archived medication schedules cannot receive another native snooze.
 update public.medications
 set status = 'archived', archived_at = now()
@@ -162,22 +180,6 @@ end;
 $block$;
 reset role;
 
--- Another authenticated user cannot snooze someone else's occurrence.
-set local role authenticated;
-set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-do $block$
-begin
-  begin
-    perform public.record_native_alarm_snooze(
-      '33333333-3333-4333-8333-333333333333',
-      '77777777-7777-4777-8777-777777777777'
-    );
-    raise exception 'Cross-user native snooze unexpectedly succeeded';
-  exception when insufficient_privilege then
-    null;
-  end;
-end;
-$block$;
-reset role;
+
 
 rollback;
