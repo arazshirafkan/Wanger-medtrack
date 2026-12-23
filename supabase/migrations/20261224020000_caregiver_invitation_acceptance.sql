@@ -146,7 +146,8 @@ begin
      and accepted_at is null
      and declined_at is null
      and revoked_at is null
-     and expires_at > now()
+     and expires_at > now();
+
   if not found then
     raise exception 'Invitation is unavailable, expired, or already decided' using errcode = '23514';
   end if;
