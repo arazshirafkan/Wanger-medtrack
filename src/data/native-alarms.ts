@@ -62,6 +62,22 @@ export async function disableNativeDoseAlarms(): Promise<void> {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
 }
 
+export function selectUpcomingNativeDoseAlarms(
+  occurrences: readonly NativeDoseAlarm[],
+  completedOccurrenceIds: ReadonlySet<string>,
+  now = Date.now(),
+  horizonMs = 14 * 24 * 60 * 60 * 1000,
+): NativeDoseAlarm[] {
+  const horizon = now + horizonMs;
+  return occurrences.filter((item) => {
+    const timestamp = Date.parse(item.scheduledFor);
+    return !completedOccurrenceIds.has(item.occurrenceId)
+      && Number.isFinite(timestamp)
+      && timestamp > now
+      && timestamp <= horizon;
+  });
+}
+
 export async function syncNativeDoseAlarms(
   occurrences: readonly NativeDoseAlarm[],
   completedOccurrenceIds: ReadonlySet<string>,
@@ -69,15 +85,7 @@ export async function syncNativeDoseAlarms(
   const plugin = nativeAlarmPlugin();
   if (!plugin || !areNativeAlarmsEnabled()) return;
 
-  const now = Date.now();
-  const horizon = now + 14 * 24 * 60 * 60 * 1000;
-  const upcoming = occurrences.filter((item) => {
-    const timestamp = Date.parse(item.scheduledFor);
-    return !completedOccurrenceIds.has(item.occurrenceId)
-      && Number.isFinite(timestamp)
-      && timestamp > now
-      && timestamp <= horizon;
-  });
+  const upcoming = selectUpcomingNativeDoseAlarms(occurrences, completedOccurrenceIds);
 
   await Promise.all(occurrences
     .filter((item) => completedOccurrenceIds.has(item.occurrenceId))
