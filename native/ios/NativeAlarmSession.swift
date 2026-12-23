@@ -137,9 +137,11 @@ enum NativeAlarmActionClient {
 
     static func isTerminalDoseActionError(_ error: Error) -> Bool {
         guard let value = error as? NativeAlarmSessionError,
-              case let .server(_, message) = value else { return false }
-        return message.contains("\"code\":\"23514\"")
-            || message.contains("\"code\":\"42501\"")
+              case let .server(_, message) = value,
+              let data = message.data(using: .utf8),
+              let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let code = payload["code"] as? String else { return false }
+        return ["23514", "42501"].contains(code)
     }
 
     static func recordSnooze(occurrenceId: String) async throws {
