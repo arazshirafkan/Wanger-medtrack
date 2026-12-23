@@ -16,6 +16,9 @@ public struct MedTrackTakenIntent: LiveActivityIntent {
         do {
             try await NativeAlarmActionClient.recordTaken(occurrenceId: occurrenceId)
         } catch {
+            guard !NativeAlarmActionClient.isTerminalDoseActionError(error) else {
+                return .result()
+            }
             let key = NativeAlarmActionClient.stableIdempotencyKey(occurrenceId: occurrenceId, action: "taken")
             NativeAlarmActionQueue.append(PendingNativeAlarmAction(
                 id: key,
@@ -43,6 +46,13 @@ public struct MedTrackSnoozeIntent: LiveActivityIntent {
         do {
             try await NativeAlarmActionClient.recordSnooze(occurrenceId: occurrenceId)
         } catch {
+            if NativeAlarmActionClient.isTerminalDoseActionError(error) {
+                if let id = UUID(uuidString: occurrenceId) {
+                    try? AlarmManager.shared.cancel(id: id)
+                }
+                NativeAlarmScheduleStore.remove(occurrenceId)
+                return .result()
+            }
             let key = NativeAlarmActionClient.stableIdempotencyKey(occurrenceId: occurrenceId, action: "snoozed")
             NativeAlarmActionQueue.append(PendingNativeAlarmAction(
                 id: key,
