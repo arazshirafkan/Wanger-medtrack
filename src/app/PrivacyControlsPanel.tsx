@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { exportUserData } from '../data/privacy';
+import { areNativeAlarmsEnabled, disableNativeDoseAlarms, enableNativeDoseAlarms, nativeAlarmPlugin } from '../data/native-alarms';
 
 export default function PrivacyControlsPanel({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
@@ -36,14 +37,29 @@ export default function PrivacyControlsPanel({ userId }: { userId: string }) {
     setBusy(true);
     setError('');
     setMessage('');
+    const native = nativeAlarmPlugin();
+    const restoreNativeAlarms = Boolean(native && areNativeAlarmsEnabled());
     try {
+      // Cancel system-managed alarms before deleting the account. Otherwise,
+      // an iPhone could keep ringing for a deleted account while the app is closed.
+      if (native) await disableNativeDoseAlarms();
+
       const { error: functionError } = await supabase.functions.invoke('delete-account', {
         body: { confirmEmail: email.trim(), confirmation },
       });
       if (functionError) throw functionError;
+
+      // The account is gone: remove its Keychain session and queued offline actions.
+      try {
+        await native?.clearSession();
+      } catch (sessionError) {
+        console.error('The account was deleted, but the native session could not be cleared.', sessionError);
+      }
       setMessage('حساب حذف شد. در حال بازگشت به صفحه ورود…');
       window.location.assign(import.meta.env.BASE_URL);
     } catch (reason) {
+      // If deletion failed, restore the user's previously enabled native alarm path.
+      if (restoreNativeAlarms) enableNativeDoseAlarms();
       setError(reason instanceof Error ? reason.message : 'حذف حساب انجام نشد.');
     } finally {
       setBusy(false);
