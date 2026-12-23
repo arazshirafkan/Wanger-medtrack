@@ -18,10 +18,10 @@ on:
       - "src/data/native-alarms.ts"
       - "src/app/App.tsx"
       - "src/data/notifications.ts"
-      - "supabase/migrations/*native_alarm*"
+      - "supabase/**"
 
 concurrency:
-  group: ios-native-device-\${{ github.event.pull_request.number || github.ref }}
+  group: ios-native-device-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 permissions:
