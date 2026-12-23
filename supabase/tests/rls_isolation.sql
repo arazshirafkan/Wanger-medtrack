@@ -2,6 +2,20 @@
 -- This script creates only synthetic users and rolls every change back.
 begin;
 
+do $phase7$
+begin
+  if has_function_privilege('anon', 'public.audit_caregiver_grant_decision()', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.audit_caregiver_grant_decision()', 'EXECUTE')
+    or has_function_privilege('service_role', 'public.audit_caregiver_grant_decision()', 'EXECUTE') then
+    raise exception 'Caregiver security failure: audit trigger function is callable by an API role';
+  end if;
+  if has_function_privilege('anon', 'public.guard_caregiver_grantee_update()', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.guard_caregiver_grantee_update()', 'EXECUTE')
+    or has_function_privilege('service_role', 'public.guard_caregiver_grantee_update()', 'EXECUTE') then
+    raise exception 'Caregiver security failure: grant guard trigger function is callable by an API role';
+  end if;
+end; $phase7$;
+
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values
   ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'medtrack-a@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
