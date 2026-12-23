@@ -98,6 +98,7 @@ export async function syncNativeAlarmSession(session: {
   supabaseURL: string;
   publishableKey: string;
 } | null): Promise<void> {
+  return serializeNativeAlarmOperation(async () => {
   const plugin = nativeAlarmPlugin();
   if (!plugin) return;
   if (!session) {
@@ -105,8 +106,8 @@ export async function syncNativeAlarmSession(session: {
     return;
   }
   await plugin.setSession(session);
+  });
 }
-
 export function areNativeAlarmsEnabled(): boolean {
   return typeof localStorage !== 'undefined' && localStorage.getItem('medtrack.nativeAlarms.enabled') === 'true';
 }
