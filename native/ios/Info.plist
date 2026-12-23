@@ -13,6 +13,7 @@
   <key>CFBundleVersion</key><string>1</string>
   <key>LSRequiresIPhoneOS</key><true/>
   <key>NSAlarmKitUsageDescription</key><string>MedTrack schedules medication-time alarms that you explicitly enable.</string>
+  <key>NSSupportsLiveActivities</key><true/>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
