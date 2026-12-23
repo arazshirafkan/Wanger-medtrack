@@ -62,7 +62,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 secondaryButtonBehavior: .countdown
             )
             let countdown = AlarmPresentation.Countdown(title: "تکرار یادآوری دارو")
-            let paused = AlarmPresentation.Paused(title: "یادآوری متوقف شده", resumeButton: nil)
+            let paused = AlarmPresentation.Paused(title: "یادآوری متوقف شده", resumeButton: AlarmButton(text: "ادامه", textColor: .blue, systemImageName: "play.circle"))
             let attributes = AlarmAttributes<MedTrackAlarmMetadata>(
                 presentation: AlarmPresentation(alert: alert, countdown: countdown, paused: paused),
                 metadata: MedTrackAlarmMetadata(occurrenceId: occurrenceId),
