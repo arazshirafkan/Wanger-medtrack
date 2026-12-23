@@ -59,9 +59,20 @@ export default function NotificationSettings({ userId }: { userId: string }) {
   }
 
   useEffect(() => {
-    const refreshNativeEnabled = () => setNativeEnabled(areNativeAlarmsEnabled());
-    window.addEventListener('medtrack-native-alarm-permission-changed', refreshNativeEnabled);
-    return () => window.removeEventListener('medtrack-native-alarm-permission-changed', refreshNativeEnabled);
+    const refreshNativeState = () => {
+      setNativeEnabled(areNativeAlarmsEnabled());
+      void getNativeAlarmAuthorization().then((status) => {
+        setNativeAuthorized(status === 'authorized');
+      });
+    };
+    window.addEventListener('medtrack-native-alarm-permission-changed', refreshNativeState);
+    window.addEventListener('focus', refreshNativeState);
+    document.addEventListener('visibilitychange', refreshNativeState);
+    return () => {
+      window.removeEventListener('medtrack-native-alarm-permission-changed', refreshNativeState);
+      window.removeEventListener('focus', refreshNativeState);
+      document.removeEventListener('visibilitychange', refreshNativeState);
+    };
   }, []);
 
   async function enableNativeAlarms() {
