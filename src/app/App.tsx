@@ -32,6 +32,7 @@ interface Measurement {
 
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'overview', label: 'نمای کلی', icon: '⌂' },
+  { id: 'settings', label: 'تنظیمات', icon: '⚙' },
   { id: 'medications', label: 'داروها', icon: '+' },
   { id: 'dose-log', label: 'سوابق مصرف', icon: '✓' },
   { id: 'appointments', label: 'قرارها', icon: '▦' },
@@ -40,7 +41,6 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'shared', label: 'اشتراک با من', icon: '♧' },
   { id: 'reports', label: 'گزارش‌ها', icon: '▥' },
   { id: 'assistant', label: 'دستیار هوشمند', icon: '✳' },
-  { id: 'settings', label: 'تنظیمات', icon: '⚙' },
 ];
 
 const NotificationSettings = lazy(() => import('./NotificationSettings'));
