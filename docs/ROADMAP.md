@@ -41,23 +41,23 @@ Every phase requires implementation, automated tests, documentation, and a phase
 - Safety boundary: the assistant does not diagnose, prescribe, calculate doses, triage emergencies, or automatically retrieve health records. Provider spend remains subject to a separate account-level monetary budget.
 - Acceptance record: [Phase 6 Smart Capabilities](engineering/PHASE_6_SMART_CAPABILITIES.md).
 
-## Phase 7 — Health Records Extensions
-- Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
-- Status: ready to start. Phase 6 code, database migration, Edge Function deployment, and automated checks are complete. A consented live AI smoke test remains a production acceptance gate, not a blocker to Phase 7 engineering. Export/deletion verification remains a production acceptance gate.
+## Phase 7 — Sharing and Care
+- Explicit caregiver invitations, recipient acceptance/decline, least-privilege read-only scopes, expiry, revocation, and access audit.
+- Status: implementation completed in the Phase 7 branch. Pending invitations expose no records; only a confirmed recipient who accepts receives the selected scopes. Expiry is mandatory and capped at 365 days. Database RLS and private Storage policies enforce access independently of the UI.
+- Limitation: invitations are delivered in-app to an existing confirmed account; outbound email delivery is not implemented. Previously issued private-document links remain usable only for their short 30-second lifetime.
 
-## Phase 8 — Advanced AI and External Knowledge
+## Phase 8 — Health Records Extensions
+- Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
+- Status: export/deletion verification remains a production acceptance gate; richer interoperability work is not started.
+
+## Phase 9 — Advanced AI and External Knowledge
 - Future scope: source-attributed external medical references, additional reviewed providers, richer user-controlled context selection, and expanded AI evaluation tooling.
 - Status: not started. Any external medical content requires source freshness, attribution, privacy, and clinical safety review.
 
-## Phase 9 — Analytics and Reports
+## Phase 10 — Analytics and Reports
 - Descriptive reports, charts, CSV export, print/PDF.
 - Status: 30-day descriptive dose report and CSV/print export implemented; Phase 6 adds cautious local insights to this report.
 - Safety: reports are based on user-reported events, not proof of ingestion.
-
-## Phase 10 — Sharing and Care
-- Explicit scoped access grants, caregiver view, expiry, revocation, access audit.
-- Status: read-only scope grants, incoming caregiver view, expiry, RLS checks, revocation, and synthetic tests implemented.
-- Limitation: recipient must already have an account; invitation/acceptance is not implemented.
 
 ## Phase 11 — Production Readiness
 - Performance, accessibility, security review, backups/restore, privacy/legal review, operational runbooks.
