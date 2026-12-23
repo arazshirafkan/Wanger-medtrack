@@ -25,6 +25,8 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     let active = true;
     setNativeAvailable(isNativeAlarmAvailable());
     setNativeEnabled(areNativeAlarmsEnabled());
+    const syncNativeEnabled = () => setNativeEnabled(areNativeAlarmsEnabled());
+    window.addEventListener('medtrack-native-alarm-permission-changed', syncNativeEnabled);
     void getNativeAlarmAuthorization().then((status) => {
       if (active) setNativeAuthorized(status === 'authorized');
     });
@@ -82,10 +84,14 @@ export default function NotificationSettings({ userId }: { userId: string }) {
         setDevicePushEnabled(false);
         setMessage('اعلان وب فقط روی این دستگاه غیرفعال شد؛ دستگاه‌های دیگر تغییری نکردند.');
       } else {
+        if (nativeAvailable && nativeEnabled) {
+          await disableNativeDoseAlarms();
+          setNativeEnabled(false);
+        }
         await enablePushNotifications(userId);
         setDevicePushEnabled(true);
         setRemindersEnabled(true);
-        setMessage('اشتراک اعلان وب این دستگاه فعال شد.');
+        setMessage('اشتراک اعلان وب این دستگاه فعال شد؛ آلارم بومی همین برنامه برای جلوگیری از اعلان تکراری خاموش شد.');
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'تغییر تنظیمات اعلان انجام نشد.');
