@@ -21,11 +21,6 @@ type ReminderPreference = {
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const workerSecret = Deno.env.get("REMINDER_WORKER_SECRET") ?? "";
-const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
-const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
-const vapidSubject = Deno.env.get("VAPID_SUBJECT") ?? "";
-
 const db = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -89,14 +84,26 @@ async function retryOrFail(job: ReminderJob, attemptNumber: number, now: Date) {
 
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return response({ error: "Method not allowed" }, 405);
-  if (!supabaseUrl || !serviceRoleKey || !workerSecret || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
+  if (!supabaseUrl || !serviceRoleKey) {
     return response({ error: "Reminder delivery is not configured" }, 503);
   }
-  if (request.headers.get("authorization") !== `Bearer ${workerSecret}`) {
+
+  const { data: workerConfig, error: configError } = await db.rpc("get_reminder_worker_config");
+  const config = workerConfig as {
+    worker_secret?: string | null;
+    vapid_public_key?: string | null;
+    vapid_private_key?: string | null;
+    vapid_subject?: string | null;
+  } | null;
+
+  if (configError || !config?.worker_secret || !config.vapid_public_key || !config.vapid_private_key || !config.vapid_subject) {
+    return response({ error: "Reminder worker secrets are not configured in Vault" }, 503);
+  }
+  if (request.headers.get("authorization") !== `Bearer ${config.worker_secret}`) {
     return response({ error: "Unauthorized" }, 401);
   }
 
-  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+  webpush.setVapidDetails(config.vapid_subject, config.vapid_public_key, config.vapid_private_key);
 
   const now = new Date();
   const staleBefore = new Date(now.getTime() - 30 * 60_000).toISOString();
@@ -258,7 +265,7 @@ Deno.serve(async (request: Request) => {
         }, JSON.stringify({
           title: "وقت دارو",
           body: "زمان نوبت ثبت‌شده مصرف دارو رسیده است. برای ثبت وضعیت، یکی از گزینه‌ها را انتخاب کن.",
-          url: Deno.env.get("APP_BASE_URL") ?? "./",
+          url: Deno.env.get("APP_BASE_URL") ?? "https://arazshirafkan.github.io/wanger-medtrack/",
           occurrence_id: job.occurrence_id,
           tag: "medtrack-" + (job.occurrence_id ?? job.id),
           timestamp: Date.parse(job.scheduled_for),
