@@ -149,6 +149,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [loading, session]);
 
+  useEffect(() => {
+    const native = nativeAlarmPlugin();
+    if (!native || !supabase || !session) return;
+    let active = true;
+    const restoreLatestNativeSession = async () => {
+      try {
+        const stored = (await native.getSession()).session;
+        if (!active || !stored || stored.expiresAt <= (session.expires_at ?? 0) + 1) return;
+        const result = await supabase.auth.setSession({
+          access_token: stored.accessToken,
+          refresh_token: stored.refreshToken,
+        });
+        if (result.error) throw result.error;
+      } catch (error) {
+        console.error('Could not restore the latest native alarm session.', error);
+      }
+    };
+    const onResume = () => {
+      if (document.visibilityState === 'visible') void restoreLatestNativeSession();
+    };
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, [session]);
+
   const value = useMemo<AuthContextValue>(() => ({
     configured: isSupabaseConfigured,
     loading,
