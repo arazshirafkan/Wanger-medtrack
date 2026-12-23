@@ -1,6 +1,6 @@
 # Development Roadmap
 
-Every phase requires implementation, automated tests, documentation, and a phase report. Code existing is not sufficient for completion.
+Every phase requires implementation, automated tests, documentation, and a phase report. Code existing is not sufficient for completion. Operational activation phases 1–3 are tracked separately in [PHASE_1_3_CLOSURE.md](engineering/PHASE_1_3_CLOSURE.md).
 
 ## Phase 0 — Product and Architecture Definition
 - Product requirements, system architecture, database design, security model, AI architecture, roadmap, acceptance criteria.
@@ -8,18 +8,18 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 1 — Engineering Foundation
 - React/TypeScript/Vite workspace, lint/typecheck/test/build scripts, CI, environment strategy, GitHub Pages deployment, contribution guide.
-- Status: implemented. Clean install, dependency audit, lint, typecheck, unit tests, and production build pass in CI.
-- Blocker: GitHub Pages settings and successful public deployment remain unverified.
+- Status: implemented. Clean install, dependency audit, lint, typecheck, unit tests, production build, and production artifact verification pass in CI.
+- Pages source is owner-confirmed as GitHub Actions; the latest production deployment succeeded. Fresh browser smoke testing remains an external acceptance check.
 
 ## Phase 2 — Identity and Security Foundation
 - Supabase integration, Google OAuth, profiles, RLS baseline, session handling, privacy settings.
-- Status: client integration and SQL RLS model implemented; synthetic cross-tenant PostgreSQL tests pass.
-- Blocker: dedicated MedTrack Supabase project, live migration, Google OAuth provider setup, and real-user isolation acceptance remain pending.
+- Status: dedicated live Supabase project provisioned; all 7 migrations applied; all 18 app tables have RLS enabled; private medical-document bucket provisioned; Google OAuth identity records exist.
+- Remaining: live two-user isolation and Storage acceptance, broader security audit, backup/restore validation. Do not enter real health data until production release gates pass.
 
 ## Phase 3 — Design System and App Shell
 - Persian RTL shell, hybrid visual system, accessible components, responsive navigation, loading/error/empty states, reduced-motion support.
 - Status: implemented with rendering tests and responsive CSS.
-- Blocker: full browser/device matrix, screen-reader review, and automated WCAG audit.
+- Remaining: full browser/device matrix, screen-reader review, and automated WCAG audit.
 
 ## Phase 4 — Medication Core
 - Medication create/update/archive, prescribed instructions, daily schedule validation, timezone capture, immutable version history.
@@ -58,4 +58,4 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 11 — Production Readiness
 - Performance, accessibility, security review, backups/restore, privacy/legal review, operational runbooks.
-- Status: user-owned JSON export, confirmed account deletion, and production runbook are implemented. Live Supabase, OAuth, Pages deployment, notifications, AI provider, backups/restore, live export/deletion verification, and independent reviews remain launch blockers.
+- Status: user-owned JSON export, confirmed account deletion, and production runbook are implemented. Notifications, AI provider configuration, backups/restore, live export/deletion verification, and independent reviews remain launch blockers.
