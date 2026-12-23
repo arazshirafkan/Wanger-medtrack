@@ -115,16 +115,20 @@ enum NativeAlarmActionClient {
     static func recordTaken(occurrenceId: String) async throws {
         let key = stableIdempotencyKey(occurrenceId: occurrenceId, action: "taken")
         _ = try await rpc(
-            name: "record_dose_event",
+            name: "record_native_alarm_taken",
             body: [
                 "p_occurrence_id": occurrenceId,
-                "p_event_type": "taken",
-                "p_idempotency_key": key,
-                "p_note": "native_alarm_action:taken",
-                "p_correction_of": NSNull()
+                "p_idempotency_key": key
             ],
             response: String.self
         )
+    }
+
+    static func isTerminalDoseActionError(_ error: Error) -> Bool {
+        guard let value = error as? NativeAlarmSessionError,
+              case let .server(_, message) = value else { return false }
+        return message.contains("\"code\":\"23514\"")
+            || message.contains("\"code\":\"42501\"")
     }
 
     static func recordSnooze(occurrenceId: String) async throws {
