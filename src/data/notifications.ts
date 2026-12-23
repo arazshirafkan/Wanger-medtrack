@@ -25,6 +25,14 @@ export function isPushSupported(): boolean {
     && 'PushManager' in window;
 }
 
+export type PushPermissionState = 'unsupported' | 'insecure' | 'default' | 'granted' | 'denied';
+
+export function getPushPermissionState(): PushPermissionState {
+  if (!isPushSupported()) return 'unsupported';
+  if (!window.isSecureContext) return 'insecure';
+  return Notification.permission;
+}
+
 export interface ReminderPreferences {
   enabled: boolean;
   quietHoursStart: string;
