@@ -514,7 +514,7 @@ export default function App() {
             }
           }
         }
-        setReminderPromptId(null);
+        dismissReminderPrompt(occurrenceId);
         clearReminderPromptUrl();
         return;
       }
@@ -522,13 +522,13 @@ export default function App() {
       if (action === 'snooze') {
         const scheduledFor = await snoozeDoseReminder(occurrenceId);
         setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
-        setReminderPromptId(null);
+        dismissReminderPrompt(occurrenceId);
         clearReminderPromptUrl();
         return;
       }
       const saved = await recordDose(occurrenceId, 'taken', 'notification_action:taken');
       if (saved) {
-        setReminderPromptId(null);
+        dismissReminderPrompt(occurrenceId);
         clearReminderPromptUrl();
       }
     } catch (error) {
