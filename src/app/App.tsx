@@ -590,8 +590,8 @@ export default function App() {
     if (!appointmentDraft.title.trim() || !appointmentDraft.startsAt) return;
     setDataError('');
     try {
-      if (editingAppointmentId && configured && user) {
-        await updateAppointment(user.id, editingAppointmentId, appointmentDraft);
+      if (editingAppointmentId) {
+        if (configured && user) await updateAppointment(user.id, editingAppointmentId, appointmentDraft);
         setAppointments((current) => current.map((item) => item.id === editingAppointmentId
           ? { ...item, ...appointmentDraft, startsAt: new Date(appointmentDraft.startsAt).toISOString() }
           : item));
@@ -653,8 +653,8 @@ export default function App() {
     }
     setDataError('');
     try {
-      if (editingMeasurementId && configured && user) {
-        await updateMeasurement(user.id, editingMeasurementId, measurementDraft);
+      if (editingMeasurementId) {
+        if (configured && user) await updateMeasurement(user.id, editingMeasurementId, measurementDraft);
         setMeasurements((current) => current.map((item) => item.id === editingMeasurementId
           ? { ...item, ...measurementDraft, measuredAt: new Date().toISOString() }
           : item));
