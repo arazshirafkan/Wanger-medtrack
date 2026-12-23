@@ -62,7 +62,7 @@ The web and native reminder paths both preserve exactly two user choices:
 
 ### Native iOS AlarmKit
 - A standalone SwiftUI + WKWebView iOS app and WidgetKit Live Activity extension are implemented under `native/ios`.
-- AlarmKit schedules active dose occurrences in a rolling 30-day window on iOS 26+.
+- AlarmKit schedules active dose occurrences in a rolling 30-day window on iOS 26.1+.
 - The system-owned Stop label cannot be customized. It opens MedTrack's in-app response panel and does not itself record a dose.
 - The response panel offers the two exact Persian choices. The taken choice calls `record_native_alarm_taken`; the snooze choice replaces the safety re-alert with a new native alarm five minutes later and calls `record_native_alarm_snooze`.
 - The AlarmKit secondary **۵ دقیقه دیگر** action repeats in five minutes; WidgetKit renders the countdown/paused state.
@@ -80,7 +80,7 @@ The web and native reminder paths both preserve exactly two user choices:
 ### Remaining owner/device acceptance
 1. Add `wanger-medtrack://auth-callback` to Supabase Authentication → URL Configuration → Redirect URLs. Google's authorized redirect URI remains unchanged.
 2. Build/sign the iOS app with the owner's Apple Developer Team.
-3. Test on a physical iPhone running iOS 26+: lock-screen alarm, Stop-to-app prompt, both Persian choices, repeated five-minute snooze, Silent/Focus, force-quit, reboot, token refresh, offline retry, schedule edits, timezone changes, and permission revocation.
+3. Test on a physical iPhone running iOS 26.1+: lock-screen alarm, Stop-to-app prompt, both Persian choices, repeated five-minute snooze, Silent/Focus, force-quit, reboot, token refresh, offline retry, schedule edits, timezone changes, and permission revocation.
 4. Verify the 30-day scheduling window is replenished when the app is opened.
 5. Keep Web Push as fallback on devices that do not use the native app.
 
