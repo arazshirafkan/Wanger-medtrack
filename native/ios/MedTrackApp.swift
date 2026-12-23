@@ -2,6 +2,7 @@ import Foundation
 import Network
 import SwiftUI
 import WebKit
+import UIKit
 
 @main
 struct WangerMedTrackApp: App {
@@ -42,6 +43,7 @@ struct MedTrackWebView: UIViewRepresentable {
         context.coordinator.bridge.webView = view
         context.coordinator.webView = view
         view.navigationDelegate = context.coordinator
+        view.uiDelegate = context.coordinator
         context.coordinator.startNetworkMonitoring()
         view.load(URLRequest(url: URL(string: "https://arazshirafkan.github.io/wanger-medtrack/")!))
         return view
@@ -94,7 +96,7 @@ struct MedTrackWebView: UIViewRepresentable {
     """
 }
 
-final class Coordinator: NSObject, WKNavigationDelegate {
+final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     let bridge = MedTrackAlarmBridge()
     weak var webView: WKWebView?
     private let networkMonitor = NWPathMonitor()
@@ -111,6 +113,47 @@ final class Coordinator: NSObject, WKNavigationDelegate {
             }
         }
         networkMonitor.start(queue: networkQueue)
+    }
+
+    private static func isAllowedMedTrackURL(_ url: URL) -> Bool {
+        let path = url.path
+        return url.scheme == "https"
+            && url.host == "arazshirafkan.github.io"
+            && (path == "/wanger-medtrack" || path.hasPrefix("/wanger-medtrack/"))
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        if Self.isAllowedMedTrackURL(url) {
+            decisionHandler(.allow)
+            return
+        }
+        if ["https", "mailto", "tel"].contains(url.scheme ?? "") {
+            UIApplication.shared.open(url)
+        }
+        decisionHandler(.cancel)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        guard let url = navigationAction.request.url else { return nil }
+        if Self.isAllowedMedTrackURL(url) {
+            webView.load(navigationAction.request)
+        } else if ["https", "mailto", "tel"].contains(url.scheme ?? "") {
+            UIApplication.shared.open(url)
+        }
+        return nil
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

@@ -77,6 +77,7 @@ export default function App() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [workspaceLoadedUserId, setWorkspaceLoadedUserId] = useState<string | null>(null);
   const [dataError, setDataError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const [reminderPromptQueue, setReminderPromptQueue] = useState<string[]>([]);
@@ -105,8 +106,12 @@ export default function App() {
   const [measurementDraft, setMeasurementDraft] = useState({ kind: '', value: '', unit: '' });
 
   useEffect(() => {
-    if (!configured || !user) return;
+    if (!configured || !user) {
+      setWorkspaceLoadedUserId(null);
+      return;
+    }
     let active = true;
+    setWorkspaceLoadedUserId(null);
     setWorkspaceLoading(true);
     setDataError('');
     void loadWorkspace(user.id).then((workspace) => {
@@ -116,6 +121,7 @@ export default function App() {
       setMeasurements(workspace.measurements);
       setDoseOccurrences(workspace.doseOccurrences);
       setEvents(workspace.doseEvents);
+      setWorkspaceLoadedUserId(user.id);
     }).catch((error: unknown) => {
       if (active) setDataError(error instanceof Error ? error.message : 'بارگذاری اطلاعات با خطا روبه‌رو شد.');
     }).finally(() => {
@@ -187,7 +193,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!configured || !user) return;
+    if (!configured || !user || workspaceLoadedUserId !== user.id) return;
     let active = true;
     void getNativeAlarmAuthorization().then(async (status) => {
       if (!active) return;
@@ -251,7 +257,7 @@ export default function App() {
       console.error('Native medication alarm synchronization failed.', error);
     });
     return () => { active = false; };
-  }, [configured, user, doseOccurrences, events, nativeAlarmPermissionRevision]);
+  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, nativeAlarmPermissionRevision]);
 
   useEffect(() => {
     if (reminderPromptQueue.length === 0 || workspaceLoading) return;

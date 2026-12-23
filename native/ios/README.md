@@ -35,7 +35,7 @@ Requirements:
 - A signed-in Apple development team for installation on a physical iPhone.
 - The Supabase redirect URI above added before testing Google sign-in.
 
-Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds an unsigned simulator app and an unsigned device IPA. It cannot sign an app for a user's device or publish to TestFlight. The native build job uses the macOS 26 Intel hosted image with its default Xcode 26 toolchain.
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds, launches, and screenshots an unsigned simulator app, and builds an unsigned device IPA. It cannot sign an app for a user's device or publish to TestFlight. The native build job uses the macOS 26 Intel hosted image with its default Xcode 26 toolchain.
 
 ### Install on an iPhone from Windows (test build)
 
@@ -68,4 +68,4 @@ This unsigned IPA is for personal testing, not public distribution. A paid Apple
 - The app uses generic lock-screen text and does not place medication names or health details in AlarmKit metadata.
 - Xcode simulator CI is not a substitute for physical iPhone acceptance. Test the actual lock-screen alarm, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, timezone changes, schedule edits, and duplicate prevention on a physical iPhone before using real medication schedules.
 - A physical-device build/TestFlight release requires the user's Apple Developer signing team and provisioning. These credentials must never be committed to this repository.
-- The app loads the shared web UI from GitHub Pages. Initial UI load and Google sign-in require network access; if the WebView's initial navigation fails offline, it retries when network connectivity returns. AlarmKit alarms themselves are system-managed and can fire while the app is not running. The five-minute safety re-alert remains scheduled if the user stops an alarm before the web UI is available.
+- The native bridge accepts messages only from the MedTrack project path on GitHub Pages and only stores sessions for the configured Supabase project. External links open outside the app WebView. The app loads the shared web UI from GitHub Pages. Initial UI load and Google sign-in require network access; if the WebView's initial navigation fails offline, it retries when network connectivity returns. AlarmKit alarms themselves are system-managed and can fire while the app is not running. The five-minute safety re-alert remains scheduled if the user stops an alarm before the web UI is available.

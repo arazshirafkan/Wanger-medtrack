@@ -82,8 +82,12 @@ public struct MedTrackSnoozeIntent: LiveActivityIntent {
     public init(occurrenceId: String) { self.occurrenceId = occurrenceId }
 
     public func perform() async throws -> some IntentResult {
+        let key = UUID().uuidString.lowercased()
         do {
-            try await NativeAlarmActionClient.recordSnooze(occurrenceId: occurrenceId)
+            try await NativeAlarmActionClient.recordSnooze(
+                occurrenceId: occurrenceId,
+                idempotencyKey: key
+            )
         } catch {
             if NativeAlarmActionClient.isTerminalDoseActionError(error) {
                 if let id = UUID(uuidString: occurrenceId) {
@@ -94,7 +98,6 @@ public struct MedTrackSnoozeIntent: LiveActivityIntent {
                 }
                 return .result()
             }
-            let key = NativeAlarmActionClient.stableIdempotencyKey(occurrenceId: occurrenceId, action: "snoozed")
             NativeAlarmActionQueue.append(PendingNativeAlarmAction(
                 id: key,
                 occurrenceId: occurrenceId,

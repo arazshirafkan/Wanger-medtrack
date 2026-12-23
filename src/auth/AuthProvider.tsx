@@ -101,7 +101,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const native = nativeAlarmPlugin();
           if (native) {
             const nativeSession = (await native.getSession()).session;
-            if (nativeSession && (!restoredSession || nativeSession.expiresAt > (restoredSession.expires_at ?? 0))) {
+            if (nativeSession && restoredSession && nativeSession.userId !== restoredSession.user.id) {
+              try {
+                await native.clearSession();
+              } catch (clearError) {
+                console.error('Could not clear a stale native session from another account.', clearError);
+              }
+            } else if (nativeSession && (!restoredSession || nativeSession.expiresAt > (restoredSession.expires_at ?? 0))) {
               const restored = await supabase.auth.setSession({
                 access_token: nativeSession.accessToken,
                 refresh_token: nativeSession.refreshToken,
@@ -172,10 +178,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === 'visible') void restoreLatestNativeSession();
     };
     window.addEventListener('focus', onResume);
+    window.addEventListener('online', onResume);
     document.addEventListener('visibilitychange', onResume);
     return () => {
       active = false;
       window.removeEventListener('focus', onResume);
+      window.removeEventListener('online', onResume);
       document.removeEventListener('visibilitychange', onResume);
     };
   }, [session]);

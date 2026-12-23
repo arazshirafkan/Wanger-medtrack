@@ -11,10 +11,42 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
     weak var webView: WKWebView?
     private var authenticationSession: ASWebAuthenticationSession?
 
+    private static let allowedAppHost = "arazshirafkan.github.io"
+    private static let allowedAppPath = "/wanger-medtrack"
+    private static let allowedSupabaseHost = "qjuqhticwgpmpcibtxam.supabase.co"
+
+    private static func isAllowedAppURL(_ url: URL) -> Bool {
+        let path = url.path
+        return url.scheme == "https"
+            && url.host == allowedAppHost
+            && (path == allowedAppPath || path.hasPrefix(allowedAppPath + "/"))
+    }
+
+    private static func isAllowedSupabaseURL(_ rawValue: String) -> Bool {
+        guard let components = URLComponents(string: rawValue) else { return false }
+        return components.scheme == "https"
+            && components.host == allowedSupabaseHost
+            && components.port == nil
+            && components.user == nil
+            && components.password == nil
+            && (components.path.isEmpty || components.path == "/")
+    }
+
+    private static func isAllowedOAuthURL(_ url: URL) -> Bool {
+        url.scheme == "https"
+            && url.host == allowedSupabaseHost
+            && url.port == nil
+            && url.path == "/auth/v1/authorize"
+            && url.user == nil
+            && url.password == nil
+    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame,
+              let pageURL = message.frameInfo.request.url,
+              Self.isAllowedAppURL(pageURL),
               message.frameInfo.securityOrigin.protocol == "https",
-              message.frameInfo.securityOrigin.host == "arazshirafkan.github.io",
+              message.frameInfo.securityOrigin.host == Self.allowedAppHost,
               let payload = message.body as? [String: Any],
               let callId = payload["id"] as? String,
               let method = payload["method"] as? String,
@@ -58,7 +90,8 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             guard AlarmManager.shared.authorizationState == .authorized else {
                 throw BridgeError.notAuthorized
             }
-            guard fireAt.timeIntervalSinceNow > 2 else { throw BridgeError.invalidDate }
+            let secondsUntilFire = fireAt.timeIntervalSinceNow
+            guard secondsUntilFire > 2, secondsUntilFire <= 31 * 24 * 60 * 60 else { throw BridgeError.invalidDate }
 
             let snoozeButton = AlarmButton(
                 text: "۵ دقیقه دیگر",
@@ -110,15 +143,18 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             return ["cancelled": true]
 
         case "listScheduled":
-            return ["occurrenceIds": NativeAlarmScheduleStore.all()]
+            let actualIds = try AlarmManager.shared.alarms.map { $0.id.uuidString.lowercased() }
+            return ["occurrenceIds": actualIds]
 
         case "setSession":
             guard let userId = args["userId"] as? String,
-                  let accessToken = args["accessToken"] as? String,
-                  let refreshToken = args["refreshToken"] as? String,
-                  let expiresAt = args["expiresAt"] as? Double,
+                  UUID(uuidString: userId) != nil,
+                  let accessToken = args["accessToken"] as? String, !accessToken.isEmpty,
+                  let refreshToken = args["refreshToken"] as? String, !refreshToken.isEmpty,
+                  let expiresAt = args["expiresAt"] as? Double, expiresAt > 0,
                   let supabaseURL = args["supabaseURL"] as? String,
-                  let publishableKey = args["publishableKey"] as? String else {
+                  Self.isAllowedSupabaseURL(supabaseURL),
+                  let publishableKey = args["publishableKey"] as? String, !publishableKey.isEmpty else {
                 throw BridgeError.invalidArguments
             }
             try NativeAlarmSessionStore.save(MedTrackSession(
@@ -150,7 +186,9 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             guard let occurrenceId = args["occurrenceId"] as? String,
                   let action = args["action"] as? String,
                   ["taken", "snooze", "prompt"].contains(action),
-                  let idempotencyKey = args["idempotencyKey"] as? String else {
+                  UUID(uuidString: occurrenceId) != nil,
+                  let idempotencyKey = args["idempotencyKey"] as? String,
+                  UUID(uuidString: idempotencyKey) != nil else {
                 throw BridgeError.invalidArguments
             }
             NativeAlarmActionQueue.append(PendingNativeAlarmAction(
@@ -177,7 +215,9 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             return ["acknowledged": true]
 
         case "authenticate":
-            guard let rawURL = args["url"] as? String, let url = URL(string: rawURL) else {
+            guard let rawURL = args["url"] as? String,
+                  let url = URL(string: rawURL),
+                  Self.isAllowedOAuthURL(url) else {
                 throw BridgeError.invalidArguments
             }
             return try await authenticate(url: url)
@@ -254,6 +294,7 @@ private enum BridgeError: LocalizedError {
     case unknownMethod(String)
     case authenticationCancelled
     case authenticationCouldNotStart
+    case invalidConfiguration
 
     var errorDescription: String? {
         switch self {
@@ -263,6 +304,7 @@ private enum BridgeError: LocalizedError {
         case .unknownMethod(let method): return "Unknown native bridge method: \(method)"
         case .authenticationCancelled: return "Google sign-in was cancelled."
         case .authenticationCouldNotStart: return "Secure sign-in session could not be started."
+        case .invalidConfiguration: return "The native bridge received an unapproved service URL."
         }
     }
 }

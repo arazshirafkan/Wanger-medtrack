@@ -185,13 +185,15 @@ enum NativeAlarmActionClient {
         return ["23514", "42501"].contains(code)
     }
 
-    static func recordSnooze(occurrenceId: String) async throws {
-        let key = stableIdempotencyKey(occurrenceId: occurrenceId, action: "snoozed")
+    static func recordSnooze(occurrenceId: String, idempotencyKey: String) async throws {
+        guard UUID(uuidString: idempotencyKey) != nil else {
+            throw NativeAlarmSessionError.invalidConfiguration
+        }
         _ = try await rpc(
             name: "record_native_alarm_snooze",
             body: [
                 "p_occurrence_id": occurrenceId,
-                "p_idempotency_key": key
+                "p_idempotency_key": idempotencyKey
             ],
             response: String.self
         )
