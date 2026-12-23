@@ -8,7 +8,7 @@ alter table public.ai_request_audit
 
 alter table public.ai_request_audit
   add column if not exists input_characters integer
-    check (input_characters is null or input_characters between 0 and 10000),
+    check (input_characters is null or input_characters between 0 and 11000),
   add column if not exists input_tokens integer
     check (input_tokens is null or input_tokens >= 0),
   add column if not exists output_tokens integer
