@@ -70,6 +70,7 @@ export default function App() {
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [dataError, setDataError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [editingMedicationId, setEditingMedicationId] = useState<string | null>(null);
   const [medicationEditDraft, setMedicationEditDraft] = useState({ name: '', strength: '', instructions: '', schedule: '' });
@@ -104,6 +105,17 @@ export default function App() {
     const today = new Date();
     return eventDate.toDateString() === today.toDateString();
   }), [events]);
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setDataError('');
+    const error = await signOut();
+    if (error) {
+      setDataError(`خروج انجام نشد: ${error}`);
+      setSigningOut(false);
+    }
+  }
 
   async function addMedication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -251,14 +263,17 @@ export default function App() {
             <span className="nav-icon" aria-hidden="true">⚙</span>
             <span>تنظیمات</span>
           </button>
-          <div className="profile-placeholder"><span className="avatar">؟</span><span><strong>{user?.email ?? 'حساب پیش‌نمایش'}</strong><small>{user ? 'ورود امن فعال است' : 'بدون اتصال حساب'}</small></span>{user && <button className="text-button" onClick={() => void signOut()}>خروج</button>}</div>
+          <div className="profile-placeholder"><span className="avatar">؟</span><span><strong>{user?.email ?? 'حساب پیش‌نمایش'}</strong><small>{user ? 'ورود امن فعال است' : 'بدون اتصال حساب'}</small></span></div>
         </div>
       </aside>
 
       <section className="workspace">
         <header className="page-header">
           <div><span className="breadcrumb">Wanger MedTrack /</span><h1>{title}</h1></div>
-          <span className="preview-pill"><i /> پیش‌نمایش توسعه</span>
+          <div className="page-header-actions">
+            {user && <button className="secondary-button sign-out-button" onClick={() => void handleSignOut()} disabled={signingOut}>{signingOut ? 'در حال خروج…' : 'خروج از حساب'}</button>}
+            <span className="preview-pill"><i /> پیش‌نمایش توسعه</span>
+          </div>
         </header>
 
         {dataError && <div className="data-error" role="alert">{dataError}</div>}
