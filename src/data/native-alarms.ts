@@ -173,8 +173,16 @@ export async function syncNativeDoseAlarms(
     .filter((id) => !desiredIds.has(id) || completedOccurrenceIds.has(id))
     .map((occurrenceId) => plugin.cancel({ occurrenceId })));
 
-  await Promise.all(upcoming.map((item) => plugin.schedule({
-    occurrenceId: item.occurrenceId,
-    fireAt: new Date(item.scheduledFor).toISOString(),
-  })));
+  // Schedule earliest doses first. If iOS reaches its device-defined
+  // alarm limit, already accepted alarms remain intact and the nearest doses
+  // have priority over distant occurrences.
+  const orderedUpcoming = [...upcoming].sort(
+    (left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor),
+  );
+  for (const item of orderedUpcoming) {
+    await plugin.schedule({
+      occurrenceId: item.occurrenceId,
+      fireAt: new Date(item.scheduledFor).toISOString(),
+    });
+  }
 }
