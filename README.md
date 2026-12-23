@@ -11,21 +11,22 @@ Personal Health Management Platform for medication routines, personal health rec
 
 ## Current status
 - Dedicated Supabase project is provisioned and active in `eu-central-1`.
-- All 7 committed database migrations are applied to the live project; all 18 application tables have RLS enabled.
+- All 9 committed database migrations are applied to the live project; all 18 application tables have RLS enabled.
 - Google OAuth is enabled. The owner confirmed successful Google sign-in, session persistence after refresh, sign-out, and remaining signed out after refresh on the published site on 2026-12-23.
 - GitHub Pages is configured by the repository owner to use GitHub Actions; the latest production deployment completed successfully.
-- CI, database security tests, and Pages deployment all pass on the current main commit.
-- Operational phases 0–3 are closed to their defined scope; operational phase 4 (notifications) is in progress.
+- The medication alarm backend is active: VAPID keys and worker token are in Supabase Vault, the reminder worker is deployed, and Supabase Cron invokes it every minute.
+- Medication notifications offer **خوردم**, **الان می‌خورم**, and **۵ دقیقه دیگر**. The first two record a user-reported taken event; the third schedules another reminder five minutes later without marking the dose.
+- Operational phases 0–3 are closed to their defined scope; operational phase 4 is in progress pending owner device acceptance.
 - Production readiness is not complete. Do not enter real health information until the remaining security findings, live two-user isolation checks, Storage acceptance, backup/restore drill, and privacy/accessibility reviews are complete.
 
-See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for verified evidence and current notification tasks.
+See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for verified evidence and current notification acceptance steps.
 
 ## Implemented capabilities
 - Persian RTL responsive app shell and accessible UI foundations.
 - Google OAuth PKCE sign-in, persistent session restoration, and explicit sign-out.
 - Medication create/edit/archive and versioned daily schedules.
 - Planned dose occurrences and append-only user-reported dose events.
-- Opt-in Web Push client and server-side reminder worker (live delivery setup remains).
+- Opt-in Web Push medication alarm UI, actionable service-worker notifications, secure five-minute snooze, Vault-backed worker secrets, and one-minute Supabase Cron scheduling. End-to-end delivery to a real device still needs owner acceptance.
 - Health conditions and private medical-document storage.
 - Consent-gated AI assistant for limited informational tasks.
 - Descriptive 30-day reports with CSV and print/PDF output.
@@ -52,9 +53,10 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - [Phase 3–10 product implementation status](docs/engineering/PHASE_3_10_STATUS.md)
 - [Database bootstrap tests](supabase/tests/bootstrap.sql)
 - [RLS integration tests](supabase/tests/rls_isolation.sql)
+- [Reminder snooze regression tests](supabase/tests/notification_snooze.sql)
 
 ## Local configuration
-Copy `.env.example` to `.env.local`. Browser variables may contain only the public Supabase URL, publishable key, and VAPID public key. Google OAuth client secrets, Supabase service-role keys, VAPID private keys, and AI provider keys must remain in their respective server-side dashboards.
+Copy `.env.example` to `.env.local`. Browser variables may contain only the public Supabase URL, publishable key, and VAPID public key. Google OAuth client secrets, Supabase service-role keys, VAPID private keys, and AI provider keys must remain in their respective server-side dashboards or Vault.
 
 ## Important
 Wanger MedTrack is an organizational and informational tool, not a medical device or substitute for professional care. It must not recommend catch-up doses, dose changes, or treatment decisions. Users should follow their clinician's and medicine leaflet's instructions and seek professional advice when a dose is uncertain.
@@ -63,4 +65,4 @@ Wanger MedTrack is an organizational and informational tool, not a medical devic
 No license has been selected yet. All rights reserved by default until a license is explicitly added.
 
 ## Production hardening status
-Reminder delivery is opt-in and uses a separate scheduler secret, endpoint allowlisting, atomic queue claims, bounded retries, and immutable scheduled times. AI safety tests cover English and Persian prohibited dose-decision requests. CI runs database isolation, DST, AI safety, and push endpoint regression tests. Live reminder scheduling, AI provider credentials, backup/restore validation, and independent production reviews remain release gates.
+Reminder delivery is opt-in and uses a separate Vault-backed scheduler token, endpoint allowlisting, atomic queue claims, bounded retries, and immutable scheduled times. AI safety tests cover English and Persian prohibited dose-decision requests. CI runs database isolation, DST, AI safety, push endpoint, and medication snooze regression tests. Backup/restore validation and independent production reviews remain release gates.
