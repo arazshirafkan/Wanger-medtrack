@@ -40,6 +40,20 @@ export function nativeAlarmPlugin(): NativeAlarmPlugin | null {
   return window.Capacitor.Plugins?.MedTrackAlarm ?? null;
 }
 
+export async function scheduleNativeDoseAlarm(
+  occurrenceId: string,
+  fireAt: string,
+): Promise<void> {
+  const plugin = nativeAlarmPlugin();
+  if (!plugin) throw new Error('Native alarm scheduler is unavailable.');
+  await plugin.schedule({ occurrenceId, fireAt: new Date(fireAt).toISOString() });
+}
+
+export async function cancelNativeDoseAlarm(occurrenceId: string): Promise<void> {
+  const plugin = nativeAlarmPlugin();
+  if (plugin) await plugin.cancel({ occurrenceId });
+}
+
 export async function getScheduledNativeDoseAlarmIds(): Promise<string[]> {
   const plugin = nativeAlarmPlugin();
   if (!plugin) return [];
