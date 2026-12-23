@@ -1,36 +1,53 @@
-# iOS AlarmKit integration
+# Wanger MedTrack native iOS app
 
-This is the native iOS implementation source for the Capacitor bridge named `MedTrackAlarm`. The current production deployment is still a web app; adding these source files does not turn GitHub Pages into an iOS app.
+This directory contains a standalone SwiftUI + WKWebView iOS application host for the existing MedTrack web product. It deliberately avoids adding a JavaScript native-runtime dependency to the web build.
 
-## Platform requirements
+## Native capabilities
 
-- iOS 26.0 or later.
-- A signed iOS application target with the AlarmKit framework linked.
-- Capacitor installed and the plugin registered in the iOS app.
-- Add `NSAlarmKitUsageDescription` to the app's `Info.plist`, with a clear explanation such as: `MedTrack schedules medication-time alarms that you explicitly enable.`
-- Request AlarmKit permission from the user's explicit action in MedTrack settings. Never prompt during app launch.
+- AlarmKit system alarms (iOS 26+), including the requested two actions:
+  - **خوردم / الان می‌خورم** runs a background App Intent that records `record_dose_event`.
+  - **۵ دقیقه دیگر** uses AlarmKit's native five-minute countdown repeat and records a server-side snooze audit through `record_native_alarm_snooze`.
+- Supabase access/refresh tokens are stored in the iOS Keychain for background App Intent actions. The native action client refreshes expired access tokens and writes rotated tokens back to Keychain.
+- If an alarm action cannot reach Supabase, it is persisted locally and retried by the web app when it resumes. Stable idempotency keys prevent duplicate dose events.
+- The web app remains hosted at GitHub Pages; this iOS shell loads the production URL and injects a narrow native bridge.
+- Google OAuth is performed in `ASWebAuthenticationSession`, not inside the embedded WKWebView.
 
-## Add to the native project
+## One-time Supabase redirect configuration
 
-1. Generate the Capacitor iOS app shell from the web project and open its Xcode workspace.
-2. Add `MedTrackAlarmPlugin.swift` to the app target and register the Capacitor plugin.
-3. Link the AlarmKit framework and set the deployment target to iOS 26.0 or newer.
-4. Add the usage-description key above.
-5. Build and run on a physical iPhone. The GitHub Pages web deployment cannot invoke AlarmKit.
+In Supabase Dashboard → Authentication → URL Configuration → Redirect URLs, add this exact URI:
 
-## Current behavior and known limitation
+`wanger-medtrack://auth-callback`
 
-- The bridge schedules a system-managed AlarmKit alarm for each upcoming dose occurrence, with a five-minute native repeat countdown.
-- The lock-screen content is generic and does not reveal medication names or health information.
-- AlarmKit's system stop action stops the alarm; the current bridge does not yet append a Supabase dose event from the lock screen. That action must be wired to a signed-in app/deep-link flow before claiming that stopping the alarm records a dose.
-- Native snooze currently repeats the system alarm after five minutes, but does not yet call the server-side `snooze_reminder` RPC. The backend and native alarm queues must be reconciled in the next integration step to avoid duplicate reminders.
-- The native project has not been generated, signed, built, or device-tested in this repository environment. Do not describe the native alarm as released or operational yet.
+Do not change the Google OAuth provider's authorized redirect URI. It remains:
 
-## Release checklist
+`https://qjuqhticwgpmpcibtxam.supabase.co/auth/v1/callback`
 
-- [ ] Generate and commit the Capacitor iOS project.
-- [ ] Register the bridge and verify Swift compilation on Xcode.
-- [ ] Add app URL routing for taken/snooze actions and reconcile them with Supabase.
-- [ ] Implement cancellation/rescheduling after medication schedule edits, account sign-out, and reminder opt-out.
-- [ ] Test permission denied/revoked, reboot, timezone change, DST, app termination, and 5-minute repeat on physical devices.
-- [ ] Complete TestFlight acceptance before production use.
+The custom URI is the app's post-login return address, not Google's provider callback.
+
+## Build and run
+
+Requirements:
+- Xcode 26 or newer.
+- iPhone or simulator running iOS 26 or newer.
+- A signed-in Apple development team for installation on a physical iPhone.
+- The Supabase redirect URI above added before testing Google sign-in.
+
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds an unsigned simulator app; it cannot sign an app for a user's device or publish to TestFlight.
+
+## Alarm lifecycle
+
+1. After Google sign-in, the web app mirrors the current Supabase session into Keychain through the native bridge.
+2. The user explicitly grants AlarmKit authorization in MedTrack settings.
+3. The web app schedules future, incomplete dose occurrences as fixed-date AlarmKit alarms. It schedules a rolling 14-day window.
+4. The primary AlarmKit action records the dose as user-reported taken. The secondary action repeats after five minutes and writes an idempotent snooze audit. Neither action claims to prove ingestion.
+5. On network failure, the action is queued locally and retried once the app returns to the foreground.
+6. Completed dose events cancel the corresponding native alarm during the next synchronization.
+7. Signing out clears the Keychain session and cancels native alarms.
+
+## Important limits
+
+- AlarmKit requires iOS 26+. Older iOS versions use the existing Web Push/PWA route.
+- The app must be installed and AlarmKit authorization must be granted. A web page cannot register AlarmKit alarms.
+- The app uses generic lock-screen text and does not place medication names or health details in AlarmKit metadata.
+- Xcode simulator CI is not a substitute for physical iPhone acceptance. Test the actual lock-screen alarm, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, timezone changes, and duplicate prevention on a physical iPhone before using real medication schedules.
+- A physical-device build/TestFlight release requires the user's Apple Developer signing team and provisioning. These credentials must never be committed to this repository.
