@@ -4,6 +4,7 @@ import {
   enablePushNotifications,
   getReminderPreferences,
   isPushSupported,
+  removeCurrentDevicePushSubscription,
   updateQuietHours,
 } from '../data/notifications';
 import { areNativeAlarmsEnabled, disableNativeDoseAlarms, enableNativeDoseAlarms, getNativeAlarmAuthorization, isNativeAlarmAvailable, requestNativeAlarmAuthorization } from '../data/native-alarms';
@@ -68,7 +69,10 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     setMessage('');
     try {
       const granted = await requestNativeAlarmAuthorization();
-      if (granted) enableNativeDoseAlarms();
+      if (granted) {
+        await removeCurrentDevicePushSubscription(userId);
+        enableNativeDoseAlarms();
+      }
       setNativeAuthorized(granted);
       setNativeEnabled(granted);
       setMessage(granted
