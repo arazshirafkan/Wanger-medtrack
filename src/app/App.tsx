@@ -2,9 +2,9 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
-import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
+import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 import { recordNativeAlarmSnooze, snoozeDoseReminder } from '../data/notifications';
-import { acknowledgeNativeAlarmAction, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, syncNativeDoseAlarms } from '../data/native-alarms';
+import { acknowledgeNativeAlarmAction, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
@@ -168,15 +168,28 @@ export default function App() {
     let active = true;
     void getNativeAlarmAuthorization().then(async (status) => {
       if (!active || status !== 'authorized') return;
-      const completed = new Set(doseOccurrences
-        .filter((occurrence) => getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)) !== 'not_recorded')
-        .map((occurrence) => occurrence.id));
+      const scheduledIds = await getScheduledNativeDoseAlarmIds();
+      const nativeState = await loadNativeAlarmState([
+        ...scheduledIds,
+        ...doseOccurrences.map((occurrence) => occurrence.id),
+      ]);
+      if (!active) return;
+      const activeIds = new Set(nativeState.activeOccurrenceIds);
+      const completed = new Set([
+        ...nativeState.completedOccurrenceIds,
+        ...doseOccurrences
+          .filter((occurrence) => getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)) !== 'not_recorded')
+          .map((occurrence) => occurrence.id),
+      ]);
       await syncNativeDoseAlarms(
-        doseOccurrences.map((occurrence) => ({
-          occurrenceId: occurrence.id,
-          scheduledFor: occurrence.scheduledFor,
-        })),
+        doseOccurrences
+          .filter((occurrence) => activeIds.has(occurrence.id))
+          .map((occurrence) => ({
+            occurrenceId: occurrence.id,
+            scheduledFor: occurrence.scheduledFor,
+          })),
         completed,
+        new Set(nativeState.activeOccurrenceIds.filter((id) => scheduledIds.includes(id))),
       );
     }).catch((error: unknown) => {
       console.error('Native medication alarm synchronization failed.', error);
