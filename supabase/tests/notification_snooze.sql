@@ -36,7 +36,7 @@ values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'https://fcm.googleapis.com/fcm/
 -- the same scheduled instant instead of creating duplicate alarms.
 set local role authenticated;
 set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-do $$
+do $block$
 declare
   first_time timestamptz;
   second_time timestamptz;
@@ -60,13 +60,13 @@ begin
     raise exception 'Expected exactly one pending snoozed reminder, got %', pending_count;
   end if;
 end;
-$;
+$block$;
 reset role;
 
 -- A reported dose must never be snoozed.
 insert into public.dose_events (occurrence_id, user_id, event_type, note)
 values ('44444444-4444-4444-8444-444444444444', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'taken', 'synthetic test');
-do $$
+do $block$
 begin
   begin
     perform public.snooze_reminder('44444444-4444-4444-8444-444444444444');
@@ -75,12 +75,12 @@ begin
     null;
   end;
 end;
-$$;
+$block$block$;
 
 -- Another authenticated user cannot snooze someone else's occurrence.
 set local role authenticated;
 set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-do $$
+do $block$
 begin
   begin
     perform public.snooze_reminder('33333333-3333-4333-8333-333333333333');
@@ -89,7 +89,7 @@ begin
     null;
   end;
 end;
-$;
+$block$;
 reset role;
 
 rollback;
