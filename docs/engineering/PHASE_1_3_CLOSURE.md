@@ -48,14 +48,18 @@ The Sign out action was added to the responsive page header so it is available o
 
 ## Phase 4 — Notifications
 
-**Status: IN PROGRESS — implementation exists; live push activation and device acceptance remain.**
+**Status: IN PROGRESS — medication alarm interaction and secure snooze backend implemented; live delivery activation remains.**
 
-The repository contains the Web Push subscription UI, reminder queue schema/trigger, and `process-reminders` Edge Function. To activate delivery, the project still needs:
-- VAPID public/private key pair and server-side secrets.
+The repository now contains the Web Push subscription UI, reminder queue schema/trigger, a live `snooze_reminder` RPC, actionable service-worker notifications, a five-minute follow-up queue, and app-side handling for alarm actions. The three intended choices are «خوردم», «الان می‌خورم», and «۵ دقیقه دیگر». The first two record a user-reported taken event with distinct audit notes; snooze does not mark the dose as taken.
+
+The live database migration for snooze was applied and the RPC ACL was checked. To activate delivery, the project still needs:
+- VAPID public/private key pair and server-side secrets (the connected tools do not expose secret-management controls).
 - The public VAPID key in the GitHub Pages build configuration.
 - Required Edge Function secrets and deployment verification.
 - A trusted recurring scheduler using the separate `REMINDER_WORKER_SECRET`.
-- Owner acceptance on a supported browser/device: grant permission, subscribe, verify stored subscription, receive a test reminder, and verify opt-out/revocation.
+- Owner acceptance on a supported browser/device: grant permission, subscribe, verify stored subscription, receive a test reminder, exercise all three actions, verify the five-minute re-alert, and verify opt-out/revocation.
+
+Web Push cannot guarantee a native full-screen alarm, custom sound, bypassing Do Not Disturb, or three visible buttons on every platform. The in-app response panel is the fallback when the operating system hides notification actions.
 
 Do not place VAPID private keys, service-role keys, or scheduler secrets in browser variables or Git. Notifications must remain opt-in and must not expose medication names or health details.
 
