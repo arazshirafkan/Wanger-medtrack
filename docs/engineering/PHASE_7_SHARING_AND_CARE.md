@@ -9,7 +9,7 @@ Allow a user to share selected health-record categories with a caregiver without
 - A pending or declined invitation grants no access.
 - All shared scopes are read-only. There is no caregiver write permission.
 - The grant expires at a required timestamp no later than 365 days after creation.
-- The owner can revoke pending or accepted access. RLS evaluates revocation and expiry on every database query.
+- The owner can revoke pending or accepted access. RLS evaluates revocation and expiry on every database query. Revocation cannot retract information the recipient has already viewed or copied.
 - Sharing and recipient decisions are written to the security audit log.
 - Private document links are signed for 30 seconds. A link issued immediately before revocation may remain usable until that short token expires; revocation blocks new links immediately.
 
