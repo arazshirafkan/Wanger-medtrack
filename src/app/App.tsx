@@ -273,7 +273,7 @@ export default function App() {
   }, [reminderPromptQueue.length, workspaceLoading, doseOccurrences, events]);
 
   useEffect(() => {
-    if (!configured || !user) return;
+    if (!configured || !user || workspaceLoadedUserId !== user.id) return;
     let active = true;
     const processPendingActions = async () => {
       const actions = await getPendingNativeAlarmActions();
@@ -344,7 +344,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('online', onResume);
     };
-  }, [configured, user, events]);
+  }, [configured, user, workspaceLoadedUserId, events]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
