@@ -138,7 +138,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 expiresAt: expiresAt,
                 supabaseURL: supabaseURL,
                 publishableKey: publishableKey
-            ))
+            ), allowAccountChange: true)
             return ["saved": true]
 
         case "clearSession":
