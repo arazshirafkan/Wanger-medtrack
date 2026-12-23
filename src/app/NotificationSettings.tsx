@@ -41,7 +41,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
       } else {
         await enablePushNotifications(userId);
         setEnabled(true);
-        setMessage('اعلان‌های وب فعال شدند. ارسال واقعی به تنظیم سرور و زمان‌بند وابسته است.');
+        setMessage('مجوز و اشتراک این دستگاه ثبت شد. دریافت آلارم پس از فعال بودن زمان‌بند سرور انجام می‌شود.');
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'تغییر تنظیمات اعلان انجام نشد.');
@@ -67,7 +67,8 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     <section className="panel full-panel notification-settings">
       <span className="eyebrow">کنترل اعلان‌ها</span>
       <h3>یادآوری‌های وب</h3>
-      <p className="muted">اعلان‌ها فقط یادآور رویدادهای ثبت‌شده هستند. متن اعلان شامل نام دارو یا اطلاعات پزشکی نیست.</p>
+      <p className="muted">آلارم هر نوبت با لرزش و اعلان ماندگار (در مرورگرهای پشتیبانی‌شده) نمایش داده می‌شود. برای حفظ حریم خصوصی، نام دارو و جزئیات پزشکی روی صفحه قفل نشان داده نمی‌شود.</p>
+      <div className="reminder-settings-note"><strong>پاسخ به آلارم</strong><span>خوردم · الان می‌خورم · ۵ دقیقه دیگر</span><small>اگر سیستم‌عامل همه دکمه‌ها را نمایش ندهد، با لمس خود اعلان صفحه‌ای با هر سه گزینه باز می‌شود. صدای اعلان و تعداد دکمه‌ها به مرورگر و تنظیمات دستگاه وابسته است.</small></div>
       {!isPushSupported() && <p className="settings-note" role="status">این مرورگر از Web Push پشتیبانی نمی‌کند یا در محیط امن اجرا نشده است.</p>}
       <div className="settings-row">
         <div><strong>اعلان‌های مرورگر</strong><small>{enabled ? 'فعال' : 'غیرفعال'}</small></div>
