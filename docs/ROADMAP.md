@@ -46,19 +46,23 @@ Every phase requires implementation, automated tests, documentation, and a phase
 - Status: merged in [PR #31](https://github.com/arazshirafkan/wanger-medtrack/pull/31) and hardened in [PR #32](https://github.com/arazshirafkan/wanger-medtrack/pull/32). Migrations `20261223214030` and `20261223214353` are applied. Pending invitations expose no records; only a confirmed recipient who accepts receives the selected scopes. Expiry is mandatory and capped at 365 days. Database RLS and private Storage policies enforce access independently of the UI. CI, PostgreSQL security tests, and a hosted synthetic transaction test passed.
 - Limitation: invitations are delivered in-app to an existing confirmed account; outbound email delivery is not implemented. Previously issued private-document links remain usable only for their short 30-second lifetime.
 
-## Phase 8 — Health Records Extensions
-- Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
-- Status: ready to start. Export/deletion verification remains a production acceptance gate; richer interoperability work is not started.
+## Phase 8 — Security and Privacy
+- Shared RLS and cross-tenant isolation, least-privilege API/database grants, encryption controls, access review, and data-retention policy.
+- Status: implementation and automated tests added in [Phase 8 Security and Privacy](engineering/PHASE_8_SECURITY_AND_PRIVACY.md). Hosted migration and CI verification are tracked in the PR deployment record. Remaining release gates: enable leaked-password protection, verify SSL/backup settings, complete live two-account acceptance, and close legal/privacy review. The application is not end-to-end encrypted.
 
-## Phase 9 — Advanced AI and External Knowledge
+## Phase 9 — Health Records Extensions
+- Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
+- Status: ready to start after Phase 8 deployment verification. Export/deletion verification remains a production acceptance gate; richer interoperability work is not started.
+
+## Phase 10 — Advanced AI and External Knowledge
 - Future scope: source-attributed external medical references, additional reviewed providers, richer user-controlled context selection, and expanded AI evaluation tooling.
 - Status: not started. Any external medical content requires source freshness, attribution, privacy, and clinical safety review.
 
-## Phase 10 — Analytics and Reports
+## Phase 11 — Analytics and Reports
 - Descriptive reports, charts, CSV export, print/PDF.
 - Status: 30-day descriptive dose report and CSV/print export implemented; Phase 6 adds cautious local insights to this report.
 - Safety: reports are based on user-reported events, not proof of ingestion.
 
-## Phase 11 — Production Readiness
+## Phase 12 — Production Readiness
 - Performance, accessibility, security review, backups/restore, privacy/legal review, operational runbooks.
 - Status: user-owned JSON export, confirmed account deletion, and production runbook are implemented. Notifications, AI provider configuration, backups/restore, live export/deletion verification, and independent reviews remain launch blockers.
