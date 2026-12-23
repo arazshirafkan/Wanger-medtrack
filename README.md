@@ -41,6 +41,7 @@ See [Operational Phase 1–3 Closure Record](docs/engineering/PHASE_1_3_CLOSURE.
 - [AI architecture](docs/ai/AI_ARCHITECTURE.md)
 - [AI safety and privacy](docs/ai/AI_SAFETY_AND_PRIVACY.md)
 - [Web Push setup](docs/notifications/WEB_PUSH_SETUP.md)
+- [Public privacy policy (English and Persian)](https://arazshirafkan.github.io/wanger-medtrack/privacy.html)
 - [Data export and account deletion](docs/privacy/EXPORT_AND_DELETION.md)
 - [Production runbook](docs/engineering/PRODUCTION_RUNBOOK.md)
 - [Roadmap](docs/ROADMAP.md)
