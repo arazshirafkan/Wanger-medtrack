@@ -47,7 +47,7 @@ describe('loadDoseHistory', () => {
     expect(rows[500].id).toBe('event-500');
     expect(rows[500].status).toBe('uncertain');
     expect(rows.every((row) => row.medicationName === 'Medication A')).toBe(true);
-    expect(from).toHaveBeenCalledTimes(4);
+    expect(from).toHaveBeenCalledTimes(6);
   });
 
   it('returns an empty history without querying occurrence or medication tables', async () => {
