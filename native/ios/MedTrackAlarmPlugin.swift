@@ -56,11 +56,6 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             }
             guard fireAt.timeIntervalSinceNow > 2 else { throw BridgeError.invalidDate }
 
-            let stopButton = AlarmButton(
-                text: "خوردم / الان می‌خورم",
-                textColor: .white,
-                systemImageName: "checkmark.circle.fill"
-            )
             let snoozeButton = AlarmButton(
                 text: "۵ دقیقه دیگر",
                 textColor: .white,
@@ -68,7 +63,6 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             )
             let alert = AlarmPresentation.Alert(
                 title: "وقت دارو",
-                stopButton: stopButton,
                 secondaryButton: snoozeButton,
                 secondaryButtonBehavior: .countdown
             )
