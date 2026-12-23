@@ -1,6 +1,24 @@
 -- Phase 4: Vault-backed worker configuration and minute-level reminder scheduling.
-create extension if not exists pg_cron;
-create extension if not exists pg_net with schema extensions;
+-- Hosted Supabase has these extensions available. The lightweight PostgreSQL CI
+-- image does not, so provide a no-op Cron stub there while still compiling the
+-- Vault RPC and migration sequence.
+do $extensions$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    execute 'create extension if not exists pg_cron';
+  else
+    execute 'create schema if not exists cron';
+    execute $stub$
+      create or replace function cron.schedule(text, text, text)
+      returns bigint language sql as 'select 1::bigint'
+    $stub$;
+  end if;
+
+  if exists (select 1 from pg_available_extensions where name = 'pg_net') then
+    execute 'create extension if not exists pg_net with schema extensions';
+  end if;
+end;
+$extensions$;
 
 create or replace function public.get_reminder_worker_config()
 returns jsonb
