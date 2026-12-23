@@ -380,10 +380,13 @@ export default function App() {
     if (!medicationDraft.name.trim()) return;
     setDataError('');
     try {
-      const record = configured && user
-        ? await saveMedication(user.id, medicationDraft)
-        : { ...medicationDraft, id: createId() };
-      setMedications((current) => [...current, record]);
+      if (configured && user) {
+        await saveMedication(user.id, medicationDraft);
+        await refreshWorkspace();
+      } else {
+        const record = { ...medicationDraft, id: createId() };
+        setMedications((current) => [...current, record]);
+      }
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'ثبت دارو انجام نشد.');
       return;
@@ -404,10 +407,12 @@ export default function App() {
           instructions: medicationEditDraft.instructions,
         });
         await reviseMedicationSchedule(editingMedicationId, medicationEditDraft.schedule);
+        await refreshWorkspace();
+      } else {
+        setMedications((current) => current.map((item) => item.id === editingMedicationId
+          ? { ...item, ...medicationEditDraft }
+          : item));
       }
-      setMedications((current) => current.map((item) => item.id === editingMedicationId
-        ? { ...item, ...medicationEditDraft }
-        : item));
       setEditingMedicationId(null);
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'ویرایش اطلاعات دارو انجام نشد.');
@@ -428,11 +433,25 @@ export default function App() {
   async function archiveMedicationEntry(medicationId: string) {
     setDataError('');
     try {
-      if (configured && user) await archiveMedication(user.id, medicationId);
-      setMedications((current) => current.filter((medication) => medication.id !== medicationId));
+      if (configured && user) {
+        await archiveMedication(user.id, medicationId);
+        await refreshWorkspace();
+      } else {
+        setMedications((current) => current.filter((medication) => medication.id !== medicationId));
+      }
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'بایگانی دارو انجام نشد.');
     }
+  }
+
+  async function refreshWorkspace() {
+    if (!configured || !user) return;
+    const workspace = await loadWorkspace(user.id);
+    setMedications(workspace.medications);
+    setAppointments(workspace.appointments);
+    setMeasurements(workspace.measurements);
+    setDoseOccurrences(workspace.doseOccurrences);
+    setEvents(workspace.doseEvents);
   }
 
   async function recordDose(occurrenceId: string, status: DoseEventStatus, note: string | null = null): Promise<boolean> {
