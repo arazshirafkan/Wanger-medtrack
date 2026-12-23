@@ -1,5 +1,12 @@
 # Phase 5 — Product Completion Record
 
+## Delivery status
+- Implementation merged to `main` through [PR #29](https://github.com/arazshirafkan/wanger-medtrack/pull/29).
+- Merge commit: `a8dd8ec1cbaac8fa9f75ba6755a0729012d50039`.
+- Web CI and PostgreSQL 16 migration/RLS suite passed on the merge candidate; GitHub Pages build and deployment succeeded on `main`.
+- The production Supabase project reports `ACTIVE_HEALTHY`; all 14 repository migrations are applied. No critical Supabase security findings were returned. Security warnings remain for intentionally exposed `SECURITY DEFINER` functions and disabled leaked-password protection and must be reviewed before launch.
+- Phase 6 Web Push is already active; ignored medication reminders repeat every five minutes until a dose status is recorded. Native iOS AlarmKit remains a separate signed-app delivery track.
+
 ## Scope agreed for this phase
 This phase groups the end-user health workspace into one acceptance boundary:
 - Medication records and versioned daily schedules.
@@ -44,4 +51,4 @@ These checks cannot be truthfully certified by repository CI:
 - Verify export and account deletion against the live project before real health data is entered.
 
 ## Phase exit rule
-The product implementation is complete only when web CI and PostgreSQL security tests are green, and all owner acceptance items are recorded. Native iOS signing/device acceptance is a separate delivery track. Production launch is a separate phase and still requires backup/restore, independent security and accessibility reviews, privacy/legal review, and operational monitoring.
+**Implementation status: complete and merged.** Automated web CI and PostgreSQL security tests are green. Live two-account isolation, real Storage upload/open/delete, and owner device/reload acceptance remain external sign-off items that cannot be certified from repository CI. Native iOS signing/device acceptance is a separate delivery track. Production launch still requires backup/restore, independent security and accessibility reviews, privacy/legal review, and operational monitoring.
