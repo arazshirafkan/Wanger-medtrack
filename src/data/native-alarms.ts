@@ -14,6 +14,7 @@ interface NativeAlarmPlugin {
   clearSession(): Promise<void>;
   getSession(): Promise<{ session: { accessToken: string; refreshToken: string; expiresAt: number } | null }>;
   getPendingActions(): Promise<{ actions: NativePendingAlarmAction[] }>;
+  queuePendingAction(options: { occurrenceId: string; action: 'taken' | 'snooze' | 'prompt'; idempotencyKey: string }): Promise<void>;
   acknowledgePendingAction(options: { id: string }): Promise<void>;
   authenticate(options: { url: string }): Promise<{ url: string }>;
 }
@@ -21,7 +22,7 @@ interface NativeAlarmPlugin {
 export interface NativePendingAlarmAction {
   id: string;
   occurrenceId: string;
-  action: 'taken' | 'snooze';
+  action: 'taken' | 'snooze' | 'prompt';
   idempotencyKey: string;
 }
 
@@ -49,6 +50,16 @@ export async function getPendingNativeAlarmActions(): Promise<NativePendingAlarm
   const plugin = nativeAlarmPlugin();
   if (!plugin) return [];
   return (await plugin.getPendingActions()).actions;
+}
+
+export async function queueNativeAlarmAction(action: {
+  occurrenceId: string;
+  action: 'taken' | 'snooze' | 'prompt';
+  idempotencyKey: string;
+}): Promise<void> {
+  const plugin = nativeAlarmPlugin();
+  if (!plugin) throw new Error('Native alarm queue is unavailable.');
+  await plugin.queuePendingAction(action);
 }
 
 export async function acknowledgeNativeAlarmAction(id: string): Promise<void> {
