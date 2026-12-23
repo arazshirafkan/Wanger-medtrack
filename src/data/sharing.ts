@@ -1,5 +1,12 @@
 import { supabase } from '../lib/supabase';
 
+export interface PendingSharedInvitation {
+  grantId: string;
+  ownerId: string;
+  scopes: string[];
+  expiresAt: string;
+}
+
 export interface SharedAccessSnapshot {
   grantId: string;
   ownerId: string;
@@ -20,19 +27,27 @@ function client() {
   return supabase;
 }
 
-export async function loadSharedAccess(userId: string): Promise<SharedAccessSnapshot[]> {
+export async function loadSharedAccess(userId: string): Promise<{ pendingInvitations: PendingSharedInvitation[]; snapshots: SharedAccessSnapshot[] }> {
   const db = client();
   const { data: grants, error: grantsError } = await db.from('access_grants')
-    .select('id, owner_user_id, scopes, expires_at, revoked_at')
+    .select('id, owner_user_id, scopes, expires_at, accepted_at, declined_at, revoked_at')
     .eq('grantee_user_id', userId)
     .is('revoked_at', null)
     .order('created_at', { ascending: false });
   if (grantsError) throw grantsError;
 
-  const activeGrants = (grants ?? []).filter((grant) => !grant.expires_at || new Date(grant.expires_at).getTime() > Date.now());
+  const activeGrants = (grants ?? []).filter((grant) => new Date(grant.expires_at).getTime() > Date.now());
+  const pendingInvitations: PendingSharedInvitation[] = activeGrants
+    .filter((grant) => !grant.accepted_at && !grant.declined_at)
+    .map((grant) => ({
+      grantId: grant.id,
+      ownerId: grant.owner_user_id,
+      scopes: grant.scopes as string[],
+      expiresAt: grant.expires_at,
+    }));
 
   const snapshots: SharedAccessSnapshot[] = [];
-  for (const grant of activeGrants) {
+  for (const grant of activeGrants.filter((item) => Boolean(item.accepted_at) && !item.declined_at)) {
     const scopes = grant.scopes as string[];
     const snapshot: SharedAccessSnapshot = {
       grantId: grant.id,
@@ -139,7 +154,17 @@ export async function loadSharedAccess(userId: string): Promise<SharedAccessSnap
     snapshots.push(snapshot);
   }
 
-  return snapshots;
+  return { pendingInvitations, snapshots };
+}
+
+export async function acceptSharedInvitation(grantId: string): Promise<void> {
+  const { error } = await client().rpc('accept_caregiver_access', { p_grant_id: grantId });
+  if (error) throw error;
+}
+
+export async function declineSharedInvitation(grantId: string): Promise<void> {
+  const { error } = await client().rpc('decline_caregiver_access', { p_grant_id: grantId });
+  if (error) throw error;
 }
 
 export async function getSharedDocumentUrl(ownerId: string, documentId: string): Promise<string> {
@@ -150,7 +175,7 @@ export async function getSharedDocumentUrl(ownerId: string, documentId: string):
     .eq('user_id', ownerId)
     .single();
   if (documentError) throw documentError;
-  const { data, error } = await db.storage.from('medical-documents').createSignedUrl(document.storage_path, 60);
+  const { data, error } = await db.storage.from('medical-documents').createSignedUrl(document.storage_path, 30);
   if (error) throw error;
   return data.signedUrl;
 }
