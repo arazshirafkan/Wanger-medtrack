@@ -83,20 +83,28 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 try AlarmManager.shared.cancel(id: id)
             }
             try await AlarmManager.shared.schedule(id: id, configuration: configuration)
+            NativeAlarmScheduleStore.insert(occurrenceId)
             return ["scheduled": true, "occurrenceId": occurrenceId]
 
         case "cancel":
             guard let value = args["occurrenceId"] as? String, let id = UUID(uuidString: value) else {
                 throw BridgeError.invalidArguments
             }
-            try AlarmManager.shared.cancel(id: id)
+            if try AlarmManager.shared.alarms.contains(where: { $0.id == id }) {
+                try AlarmManager.shared.cancel(id: id)
+            }
+            NativeAlarmScheduleStore.remove(value)
             return ["cancelled": true]
 
         case "cancelAll":
             for alarm in try AlarmManager.shared.alarms {
                 try AlarmManager.shared.cancel(id: alarm.id)
             }
+            NativeAlarmScheduleStore.clear()
             return ["cancelled": true]
+
+        case "listScheduled":
+            return ["occurrenceIds": NativeAlarmScheduleStore.all()]
 
         case "setSession":
             guard let accessToken = args["accessToken"] as? String,
