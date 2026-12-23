@@ -33,8 +33,8 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 6 — Notification Engine
 - Opt-in Web Push subscriptions, reminder queue, delivery attempts, retries, expired endpoint cleanup, quiet hours.
-- Status: client UI, schema, queue trigger, and server Edge Function implemented.
-- Blocker: VAPID keys, Edge Function secrets/deployment, and recurring scheduler are not configured.
+- Status: Web Push is live with Vault-backed worker secrets, a 30-second scheduler, per-device subscriptions, quiet hours, delivery retries, and five-minute repeats until a dose status is recorded. An ignored notification is repeated even when no notification action is pressed; a recorded taken/skipped/uncertain status stops the chain.
+- Native iOS AlarmKit remains a separate deferred delivery path requiring signing and physical-device acceptance.
 
 ## Phase 7 — Health Records
 - Conditions, measurements, appointments, private documents, authorized exports.
