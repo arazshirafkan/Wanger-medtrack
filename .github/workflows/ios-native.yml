@@ -3,13 +3,7 @@ name: iOS native build
 on:
   pull_request:
     paths:
-      - "native/ios/**/*.swift"
-      - "native/ios/**/*.plist"
-      - "native/ios/**/*.xcprivacy"
-      - "native/ios/**/*.pbxproj"
-      - "native/ios/**/*.xcscheme"
-      - "native/ios/**/*.entitlements"
-      - "native/ios/**/*.xcassets/**"
+      - "native/ios/**"
       - "src/auth/**"
       - "src/data/native-alarms.ts"
       - "src/app/App.tsx"
@@ -19,13 +13,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "native/ios/**/*.swift"
-      - "native/ios/**/*.plist"
-      - "native/ios/**/*.xcprivacy"
-      - "native/ios/**/*.pbxproj"
-      - "native/ios/**/*.xcscheme"
-      - "native/ios/**/*.entitlements"
-      - "native/ios/**/*.xcassets/**"
+      - "native/ios/**"
       - "src/auth/**"
       - "src/data/native-alarms.ts"
       - "src/app/App.tsx"
@@ -33,49 +21,28 @@ on:
       - "supabase/migrations/*native_alarm*"
 
 concurrency:
-  group: ios-native-v2-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ios-native-device-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  ios-simulator-build:
-    runs-on: macos-26
+  ios-device-build:
+    # Xcode 26.3 is installed on this runner image. The previous macOS 26
+    # simulator pool was capacity-constrained; the iPhone device build is
+    # the release-relevant compile and is kept as the required job.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Select Xcode 26.3
+        run: |
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
       - name: Validate project and scheme
         run: xcodebuild -list -project native/ios/WangerMedTrack.xcodeproj
-      - name: Build unsigned iOS simulator app
-        run: |
-          xcodebuild \
-            -project native/ios/WangerMedTrack.xcodeproj \
-            -scheme WangerMedTrack \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/ios-derived \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-      - name: Package simulator app
-        run: |
-          cd build/ios-derived/Build/Products/Debug-iphonesimulator
-          ditto -c -k --sequesterRsrc --keepParent WangerMedTrack.app "$GITHUB_WORKSPACE/WangerMedTrack-iOS-Simulator.zip"
-      - name: Launch app in iOS Simulator
-        timeout-minutes: 5
-        continue-on-error: true
-        run: |
-          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
-          test -n "$DEVICE_ID"
-          xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
-          xcrun simctl bootstatus "$DEVICE_ID" -b
-          xcrun simctl install "$DEVICE_ID" "$GITHUB_WORKSPACE/build/ios-derived/Build/Products/Debug-iphonesimulator/WangerMedTrack.app"
-          xcrun simctl launch "$DEVICE_ID" com.wanger.medtrack
-          sleep 10
-          xcrun simctl io "$DEVICE_ID" screenshot "$GITHUB_WORKSPACE/medtrack-simulator-smoke.png"
-          test -s "$GITHUB_WORKSPACE/medtrack-simulator-smoke.png"
       - name: Build unsigned iPhone debug app
         run: |
           xcodebuild \
@@ -93,46 +60,25 @@ jobs:
           ditto "$GITHUB_WORKSPACE/build/ios-device-derived/Build/Products/Debug-iphoneos/WangerMedTrack.app" "$RUNNER_TEMP/medtrack-ipa/Payload/WangerMedTrack.app"
           cd "$RUNNER_TEMP/medtrack-ipa"
           ditto -c -k --sequesterRsrc --keepParent Payload "$GITHUB_WORKSPACE/WangerMedTrack-unsigned.ipa"
+      - name: Verify IPA structure and app metadata
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          import zipfile
+          with zipfile.ZipFile("WangerMedTrack-unsigned.ipa") as archive:
+              names = set(archive.namelist())
+              app = "Payload/WangerMedTrack.app/"
+              assert app + "WangerMedTrack" in names
+              assert app + "Info.plist" in names
+              info = plistlib.loads(archive.read(app + "Info.plist"))
+              assert info["CFBundleIdentifier"] == "com.wanger.medtrack"
+              assert info["MinimumOSVersion"] == "26.1"
+              widget = app + "PlugIns/WangerMedTrackWidgetExtension.appex/Info.plist"
+              assert widget in names
+              print("IPA structure verified:", info["CFBundleIdentifier"], info["MinimumOSVersion"])
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: wanger-medtrack-ios-builds
-          path: |
-            WangerMedTrack-iOS-Simulator.zip
-            WangerMedTrack-unsigned.ipa
-            medtrack-simulator-smoke.png
-          retention-days: 30
-  ios-device-fallback:
-    runs-on: macos-15-intel
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Select Xcode 26.3
-        run: |
-          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
-          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          xcodebuild -version
-
-      - name: Build unsigned iPhone debug app
-        run: |
-          xcodebuild \
-            -project native/ios/WangerMedTrack.xcodeproj \
-            -scheme WangerMedTrack \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -configuration Debug \
-            -derivedDataPath build/ios-device-fallback-derived \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-      - name: Package unsigned iPhone IPA
-        run: |
-          mkdir -p Payload
-          cp -R build/ios-device-fallback-derived/Build/Products/Debug-iphoneos/WangerMedTrack.app Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload WangerMedTrack-unsigned-intel.ipa
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wanger-medtrack-ios-builds-intel
-          path: WangerMedTrack-unsigned-intel.ipa
+          path: WangerMedTrack-unsigned.ipa
           retention-days: 30
