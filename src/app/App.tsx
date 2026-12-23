@@ -198,6 +198,7 @@ export default function App() {
         }
         return;
       }
+      if (!areNativeAlarmsEnabled()) return;
       const scheduledIds = await getScheduledNativeDoseAlarmIds();
       const nativeState = await loadNativeAlarmState([
         ...scheduledIds,
