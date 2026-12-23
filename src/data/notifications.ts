@@ -130,6 +130,18 @@ export async function snoozeDoseReminder(occurrenceId: string): Promise<string> 
   return data as string;
 }
 
+export async function recordNativeAlarmSnooze(
+  occurrenceId: string,
+  idempotencyKey: string,
+): Promise<string> {
+  const { data, error } = await client().rpc('record_native_alarm_snooze', {
+    p_occurrence_id: occurrenceId,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
 export async function disablePushNotifications(userId: string): Promise<void> {
   const previous = await getReminderPreferences(userId);
   const { error: preferenceError } = await client().rpc('set_reminder_preferences', {
