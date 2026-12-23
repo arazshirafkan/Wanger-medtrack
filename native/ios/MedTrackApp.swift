@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import SwiftUI
 import WebKit
 
@@ -39,6 +40,9 @@ struct MedTrackWebView: UIViewRepresentable {
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.allowsBackForwardNavigationGestures = true
         context.coordinator.bridge.webView = view
+        context.coordinator.webView = view
+        view.navigationDelegate = context.coordinator
+        context.coordinator.startNetworkMonitoring()
         view.load(URLRequest(url: URL(string: "https://arazshirafkan.github.io/wanger-medtrack/")!))
         return view
     }
@@ -90,6 +94,38 @@ struct MedTrackWebView: UIViewRepresentable {
     """
 }
 
-final class Coordinator {
+final class Coordinator: NSObject, WKNavigationDelegate {
     let bridge = MedTrackAlarmBridge()
+    weak var webView: WKWebView?
+    private let networkMonitor = NWPathMonitor()
+    private let networkQueue = DispatchQueue(label: "com.wanger.medtrack.network-monitor")
+    private var navigationFailed = false
+
+    func startNetworkMonitoring() {
+        networkMonitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            DispatchQueue.main.async {
+                guard let self, self.navigationFailed, let webView = self.webView else { return }
+                self.navigationFailed = false
+                webView.reload()
+            }
+        }
+        networkMonitor.start(queue: networkQueue)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        navigationFailed = true
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        navigationFailed = true
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        navigationFailed = false
+    }
+
+    deinit {
+        networkMonitor.cancel()
+    }
 }
