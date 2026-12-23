@@ -1,4 +1,16 @@
-import type { DoseReport, DoseReportRow } from '../data/reports';
+type InsightDoseStatus = 'taken' | 'skipped' | 'uncertain' | 'not_recorded';
+
+interface InsightDoseRow {
+  scheduledFor: string;
+  status: InsightDoseStatus;
+}
+
+interface InsightReport {
+  from: string;
+  to: string;
+  total: number;
+  rows: readonly InsightDoseRow[];
+}
 
 export type HealthInsightSeverity = 'info' | 'attention';
 
@@ -9,11 +21,11 @@ export interface HealthInsight {
   description: string;
 }
 
-function isReported(row: DoseReportRow): boolean {
+function isReported(row: InsightDoseRow): boolean {
   return row.status !== 'not_recorded';
 }
 
-function reportedTakenShare(rows: readonly DoseReportRow[]): number | null {
+function reportedTakenShare(rows: readonly InsightDoseRow[]): number | null {
   const reported = rows.filter(isReported);
   if (reported.length < 3) return null;
   return reported.filter((row) => row.status === 'taken').length / reported.length;
@@ -23,7 +35,7 @@ function reportedTakenShare(rows: readonly DoseReportRow[]): number | null {
  * Produces descriptive, non-clinical observations from user-reported dose events.
  * It never interprets missing records as missed doses or recommends treatment changes.
  */
-export function buildHealthInsights(report: DoseReport): HealthInsight[] {
+export function buildHealthInsights(report: InsightReport): HealthInsight[] {
   if (report.total === 0) return [];
 
   const insights: HealthInsight[] = [];
