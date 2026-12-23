@@ -3,7 +3,7 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } 
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
-import { recordNativeAlarmSnooze, recordNativeAlarmTaken, snoozeDoseReminder } from '../data/notifications';
+import { enablePushNotifications, recordNativeAlarmSnooze, recordNativeAlarmTaken, removeCurrentDevicePushSubscription, snoozeDoseReminder } from '../data/notifications';
 import { acknowledgeNativeAlarmAction, areNativeAlarmsEnabled, cancelNativeDoseAlarm, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, isNativeAlarmAvailable, queueNativeAlarmAction, scheduleNativeDoseAlarm, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
@@ -167,9 +167,11 @@ export default function App() {
     const onNativePermissionChange = () => setNativeAlarmPermissionRevision((value) => value + 1);
     window.addEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
     window.addEventListener('online', onNativePermissionChange);
+    window.addEventListener('focus', onNativePermissionChange);
     return () => {
       window.removeEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
       window.removeEventListener('online', onNativePermissionChange);
+      window.removeEventListener('focus', onNativePermissionChange);
     };
   }, []);
 
@@ -177,7 +179,21 @@ export default function App() {
     if (!configured || !user) return;
     let active = true;
     void getNativeAlarmAuthorization().then(async (status) => {
-      if (!active || status !== 'authorized') return;
+      if (!active) return;
+      if (status !== 'authorized') {
+        if (areNativeAlarmsEnabled()) {
+          try {
+            await disableNativeDoseAlarms();
+            await enablePushNotifications(user.id);
+            setDataError('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.');
+          } catch (fallbackError) {
+            setDataError(fallbackError instanceof Error
+              ? `مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود: ${fallbackError.message}`
+              : 'مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود.');
+          }
+        }
+        return;
+      }
       const scheduledIds = await getScheduledNativeDoseAlarmIds();
       const nativeState = await loadNativeAlarmState([
         ...scheduledIds,
