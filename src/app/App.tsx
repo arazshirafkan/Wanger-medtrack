@@ -406,6 +406,7 @@ export default function App() {
         const idempotencyKey = globalThis.crypto.randomUUID();
         if (action === 'snooze') {
           const fireAt = new Date(Date.now() + 5 * 60_000).toISOString();
+          await cancelNativeDoseAlarm(occurrenceId);
           await scheduleNativeDoseAlarm(occurrenceId, fireAt);
           try {
             await recordNativeAlarmSnooze(occurrenceId, idempotencyKey);
