@@ -15,13 +15,13 @@ vi.mock('../auth/AuthProvider', () => ({
 }));
 
 describe('Wanger MedTrack application shell', () => {
-  it('renders the Persian product navigation and preview warning', () => {
+  it('renders the Persian product navigation and medication reporting boundary', () => {
     const markup = renderToStaticMarkup(<App />);
     expect(markup).toContain('Wanger');
     expect(markup).toContain('داروها');
     expect(markup).toContain('سوابق مصرف');
-    expect(markup).toContain('حالت پیش‌نمایش');
-    expect(markup).toContain('ثبت سوابق مصرف تا تکمیل فاز بعدی همچنان پیش‌نمایش است');
+    expect(markup).toContain('یادآوری:');
+    expect(markup).toContain('ثبت وضعیت مصرف فقط گزارش خود کاربر است');
   });
 
   it('keeps AI assistance visibly disabled until safety work is complete', () => {
