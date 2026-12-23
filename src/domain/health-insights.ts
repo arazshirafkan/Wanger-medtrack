@@ -39,7 +39,11 @@ export function buildHealthInsights(report: InsightReport): HealthInsight[] {
   if (report.total === 0) return [];
 
   const insights: HealthInsight[] = [];
-  const reported = report.taken + report.skipped + report.uncertain;
+  const taken = report.rows.filter((row) => row.status === 'taken').length;
+  const skipped = report.rows.filter((row) => row.status === 'skipped').length;
+  const uncertain = report.rows.filter((row) => row.status === 'uncertain').length;
+  const notRecorded = report.rows.filter((row) => row.status === 'not_recorded').length;
+  const reported = taken + skipped + uncertain;
   const reportedPercent = Math.round((reported / report.total) * 100);
 
   insights.push({
@@ -49,30 +53,30 @@ export function buildHealthInsights(report: InsightReport): HealthInsight[] {
     description: `برای ${reported.toLocaleString('fa-IR')} مورد از ${report.total.toLocaleString('fa-IR')} نوبت برنامه‌ریزی‌شده وضعیت ثبت شده است (${reportedPercent.toLocaleString('fa-IR')}٪). موارد بدون ثبت، به معنی مصرف‌نشدن دارو نیستند.`,
   });
 
-  if (report.notRecorded > 0) {
+  if (notRecorded > 0) {
     insights.push({
       id: 'unrecorded',
       severity: 'info',
       title: 'چند نوبت هنوز ثبت نشده‌اند',
-      description: `${report.notRecorded.toLocaleString('fa-IR')} نوبت وضعیت ثبت‌شده ندارند. این موارد به معنی مصرف‌نشدن دارو نیستند. اگر می‌خواهی سوابق دقیق بمانند، وضعیت هر مورد را در برنامه ثبت کن؛ این سامانه درباره مصرف واقعی حدس نمی‌زند.`,
+      description: `${notRecorded.toLocaleString('fa-IR')} نوبت وضعیت ثبت‌شده ندارند. این موارد به معنی مصرف‌نشدن دارو نیستند. اگر می‌خواهی سوابق دقیق بمانند، وضعیت هر مورد را در برنامه ثبت کن؛ این سامانه درباره مصرف واقعی حدس نمی‌زند.`,
     });
   }
 
-  if (report.skipped > 0) {
+  if (skipped > 0) {
     insights.push({
       id: 'reported-skipped',
       severity: 'attention',
       title: 'موارد گزارش‌شده به‌عنوان مصرف‌نشده',
-      description: `${report.skipped.toLocaleString('fa-IR')} نوبت با وضعیت «مصرف نشد» ثبت شده است. این فقط بازتاب گزارش توست و توصیه‌ای درباره جبران یا تغییر دوز نیست. برای تصمیم دارویی با پزشک یا داروساز تماس بگیر.`,
+      description: `${skipped.toLocaleString('fa-IR')} نوبت با وضعیت «مصرف نشد» ثبت شده است. این فقط بازتاب گزارش توست و توصیه‌ای درباره جبران یا تغییر دوز نیست. برای تصمیم دارویی با پزشک یا داروساز تماس بگیر.`,
     });
   }
 
-  if (report.uncertain > 0) {
+  if (uncertain > 0) {
     insights.push({
       id: 'reported-uncertain',
       severity: 'attention',
       title: 'گزارش‌های نامشخص',
-      description: `${report.uncertain.toLocaleString('fa-IR')} نوبت با وضعیت نامشخص ثبت شده است. برنامه درباره مصرف واقعی نتیجه‌گیری نمی‌کند؛ برای هر تصمیم درباره دوز یا نوبت نامشخص از پزشک یا داروساز راهنمایی بگیر.`,
+      description: `${uncertain.toLocaleString('fa-IR')} نوبت با وضعیت نامشخص ثبت شده است. برنامه درباره مصرف واقعی نتیجه‌گیری نمی‌کند؛ برای هر تصمیم درباره دوز یا نوبت نامشخص از پزشک یا داروساز راهنمایی بگیر.`,
     });
   }
 
