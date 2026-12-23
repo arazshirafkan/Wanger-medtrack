@@ -78,3 +78,10 @@ Browser vendors and operating systems can suppress action buttons, sound, vibrat
 See [Native medication alarms](NATIVE_ALARMS.md). The native iOS app is a separate SwiftUI host with an AlarmKit bridge and WidgetKit extension. On iOS 26.1+, the system Stop control opens the app for explicit confirmation; the app then shows the two requested Persian choices. The lock-screen secondary action snoozes natively for five minutes. The native path removes only the server-side row for the subscription visible inside its own WKWebView after native alarms are scheduled successfully. The local PushManager subscription remains available for fallback; other registered devices are unaffected. Safari's separately installed PWA has a separate service-worker store; if the same user also enabled push there, that subscription must be disabled from Safari to avoid duplicate alerts.
 
 The native app requires a signed physical-device build and an owner-supplied Supabase redirect allow-list entry before Google OAuth can be tested on-device. Xcode simulator CI does not prove physical alarm delivery.
+
+
+## Repeating reminder behavior
+
+For Web Push devices, a successfully delivered dose reminder queues exactly one follow-up five minutes later. The worker repeats this cycle while the dose occurrence has no recorded status. Before each delivery it checks `dose_events`; recording **taken**, **skipped**, or **uncertain** stops further reminders for that occurrence. Turning reminders off, entering quiet hours, or removing the device subscription also prevents delivery. The browser notification itself is still controlled by the operating system and is not a native full-screen alarm.
+
+On supported iPhones running iOS 26.1+, the installed native app uses AlarmKit. Stopping an alarm without recording a dose automatically schedules a five-minute safety re-alert; the in-app **خوردم / الان می‌خورم** action records completion and the app reconciles/cancels the alarm. The native app and AlarmKit authorization are required for that system-level behavior.
