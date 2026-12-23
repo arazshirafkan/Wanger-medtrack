@@ -74,8 +74,10 @@ export async function enablePushNotifications(userId: string): Promise<void> {
 
   const basePath = import.meta.env.BASE_URL;
   const registration = await navigator.serviceWorker.register(`${basePath}sw.js`, { scope: basePath });
-  const subscription = await registration.pushManager.getSubscription()
-    ?? await registration.pushManager.subscribe({
+  await registration.update();
+  const readyRegistration = await navigator.serviceWorker.ready;
+  const subscription = await readyRegistration.pushManager.getSubscription()
+    ?? await readyRegistration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: applicationServerKey(publicKey),
     });
