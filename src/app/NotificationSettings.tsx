@@ -7,7 +7,7 @@ import {
   removeCurrentDevicePushSubscription,
   updateQuietHours,
 } from '../data/notifications';
-import { areNativeAlarmsEnabled, disableNativeDoseAlarms, getNativeAlarmAuthorization, isNativeAlarmAvailable, requestNativeAlarmAuthorization } from '../data/native-alarms';
+import { areNativeAlarmsEnabled, disableNativeDoseAlarms, enableNativeDoseAlarms, getNativeAlarmAuthorization, isNativeAlarmAvailable, requestNativeAlarmAuthorization } from '../data/native-alarms';
 
 export default function NotificationSettings({ userId }: { userId: string }) {
   const [enabled, setEnabled] = useState(false);
@@ -63,7 +63,15 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     setMessage('');
     try {
       const granted = await requestNativeAlarmAuthorization();
-      if (granted) await removeCurrentDevicePushSubscription(userId);
+      if (granted) {
+        try {
+          await removeCurrentDevicePushSubscription(userId);
+          enableNativeDoseAlarms();
+        } catch (error) {
+          await disableNativeDoseAlarms();
+          throw error;
+        }
+      }
       setNativeAuthorized(granted);
       setNativeEnabled(granted);
       setMessage(granted
