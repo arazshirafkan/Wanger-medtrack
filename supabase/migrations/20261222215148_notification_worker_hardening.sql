@@ -176,6 +176,7 @@ alter function public.revise_medication_schedule(uuid, jsonb, text) owner to pos
 alter function public.revise_medication_schedule(uuid, jsonb, text) security definer;
 alter function public.revise_medication_schedule(uuid, jsonb, text) set row_security = off;
 
+-- Bypassing table RLS inside the definer is safe only because every user-facing routine validates ownership.
 -- Reserve AI capacity before calling the external provider so concurrent requests cannot bypass limits.
 alter table public.ai_request_audit
   drop constraint if exists ai_request_audit_outcome_check;
@@ -285,6 +286,7 @@ alter function public.cancel_reminder_after_dose_event() set row_security = off;
 revoke all on function public.cancel_reminder_after_dose_event() from public, anon, authenticated;
 
 alter function public.set_reminder_preferences(boolean, time, time, text) owner to postgres;
+alter function public.set_reminder_preferences(boolean, time, time, text) security definer;
 alter function public.set_reminder_preferences(boolean, time, time, text) set search_path = public, pg_temp;
 alter function public.set_reminder_preferences(boolean, time, time, text) set row_security = off;
 revoke all on function public.set_reminder_preferences(boolean, time, time, text) from public, anon;
