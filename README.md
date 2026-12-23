@@ -16,7 +16,7 @@ Personal Health Management Platform for medication routines, personal health rec
 - GitHub Pages is configured by the repository owner to use GitHub Actions; the latest production deployment completed successfully.
 - The medication alarm backend is active: VAPID keys and worker token are in Supabase Vault, the reminder worker is deployed, and Supabase Cron invokes it every 30 seconds.
 - Medication notifications offer exactly two choices: **خوردم / الان می‌خورم** records a user-reported taken event; **۵ دقیقه دیگر** schedules another reminder five minutes later without marking the dose.
-- Native iOS AlarmKit source and a TypeScript bridge are added on a feature branch; the signed iOS app, stop/snooze action reconciliation, and physical-device acceptance are still required.
+- A standalone SwiftUI/WKWebView iOS app and AlarmKit bridge are implemented on the native-alarm feature branch. Background App Intents write dose/snooze actions through authenticated Supabase RPCs, with Keychain token refresh and an offline retry queue. Xcode simulator build and physical iPhone acceptance remain release gates. Apple's system Stop label cannot be customized; it records taken, while the custom secondary action snoozes for five minutes.
 - Operational phases 0–3 are closed to their defined scope; operational phase 4 is in progress pending owner device acceptance.
 - Production readiness is not complete. Do not enter real health information until the remaining security findings, live two-user isolation checks, Storage acceptance, backup/restore drill, and privacy/accessibility reviews are complete.
 
@@ -28,7 +28,7 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - Medication create/edit/archive and versioned daily schedules.
 - Planned dose occurrences and append-only user-reported dose events.
 - Opt-in Web Push medication reminders, actionable service-worker notifications with exactly two actions, secure five-minute snooze, Vault-backed worker secrets, and 30-second Supabase Cron scheduling. Web delivery has been observed on desktop; full end-to-end action acceptance remains pending.
-- Native iOS AlarmKit integration scaffold for iOS 26+, pending Xcode project generation, bridge registration, backend action reconciliation, signing, and physical-device testing.
+- Native iOS 26+ AlarmKit app host, system alarm scheduling, authenticated stop/snooze App Intents, Keychain-backed session refresh, offline action reconciliation, and active schedule cleanup. The iOS app loads the shared hosted UI; a physical-device signed build and acceptance remain pending.
 - Health conditions and private medical-document storage.
 - Consent-gated AI assistant for limited informational tasks.
 - Descriptive 30-day reports with CSV and print/PDF output.
@@ -44,6 +44,8 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - [AI architecture](docs/ai/AI_ARCHITECTURE.md)
 - [AI safety and privacy](docs/ai/AI_SAFETY_AND_PRIVACY.md)
 - [Web Push setup](docs/notifications/WEB_PUSH_SETUP.md)
+- [Native medication alarms and iOS setup](docs/notifications/NATIVE_ALARMS.md)
+- [Native iOS app build instructions](native/ios/README.md)
 - [Public privacy policy (English and Persian)](https://arazshirafkan.github.io/wanger-medtrack/privacy.html)
 - [Data export and account deletion](docs/privacy/EXPORT_AND_DELETION.md)
 - [Production runbook](docs/engineering/PRODUCTION_RUNBOOK.md)
@@ -56,6 +58,7 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - [Database bootstrap tests](supabase/tests/bootstrap.sql)
 - [RLS integration tests](supabase/tests/rls_isolation.sql)
 - [Reminder snooze regression tests](supabase/tests/notification_snooze.sql)
+- [Native AlarmKit action tests](supabase/tests/native_alarm_actions.sql)
 
 ## Local configuration
 Copy `.env.example` to `.env.local`. Browser variables may contain only the public Supabase URL, publishable key, and VAPID public key. Google OAuth client secrets, Supabase service-role keys, VAPID private keys, and AI provider keys must remain in their respective server-side dashboards or Vault.
