@@ -229,12 +229,13 @@ export async function saveDoseEvent(
   occurrenceId: string,
   status: DoseEventStatus,
   idempotencyKey: string,
+  note: string | null = null,
 ): Promise<string> {
   const { data, error } = await client().rpc('record_dose_event', {
     p_occurrence_id: occurrenceId,
     p_event_type: status,
     p_idempotency_key: idempotencyKey,
-    p_note: null,
+    p_note: note,
     p_correction_of: null,
   });
 
