@@ -20,7 +20,7 @@ export default function AiConsentSettings({ userId }: { userId: string }) {
   }, [userId]);
 
   async function toggle() {
-    if (!enabled && !window.confirm('با فعال‌سازی، فقط متن درخواستی و زمینه‌ای که خودت انتخاب می‌کنی برای پردازش به OpenAI ارسال می‌شود. هیچ سابقه‌ای خودکار واکشی نمی‌شود. ادامه می‌دهی؟')) return;
+    if (!enabled && !window.confirm('با فعال‌سازی، متن درخواست، حداکثر ۴ پیام قبلی همین صفحه و زمینه‌ای که خودت انتخاب می‌کنی برای پردازش به OpenAI ارسال می‌شوند. هیچ سابقه سلامت خودکار واکشی نمی‌شود. ادامه می‌دهی؟')) return;
     setBusy(true);
     setMessage('');
     try {
