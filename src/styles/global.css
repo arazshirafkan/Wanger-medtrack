@@ -227,3 +227,49 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
 .shared-section{margin-top:20px;padding-top:14px;border-top:1px solid #edf2ee}
 .shared-section>strong{font-size:11px;color:#527161}
 .badge-neutral{display:inline-flex;padding:6px 9px;border-radius:20px;background:#edf3ef;color:#527161;font-size:9px}
+
+
+/* Medication alarm response surface */
+.reminder-action-panel {
+  border: 1px solid var(--border-strong, #d6dbe5);
+  background: var(--surface, #fff);
+  box-shadow: 0 12px 32px rgba(20, 35, 70, .10);
+}
+.reminder-action-panel h2 {
+  margin: 8px 0;
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+}
+.reminder-action-panel > p {
+  color: var(--muted, #667085);
+  margin: 0 0 18px;
+}
+.reminder-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.reminder-action-buttons button {
+  min-height: 46px;
+  flex: 1 1 150px;
+}
+.reminder-settings-note {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-soft, #f5f7fb);
+}
+.reminder-settings-note span {
+  font-weight: 600;
+}
+.reminder-settings-note small {
+  color: var(--muted, #667085);
+  line-height: 1.7;
+}
+@media (max-width: 600px) {
+  .reminder-action-buttons {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}
