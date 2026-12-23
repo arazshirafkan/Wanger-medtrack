@@ -1,29 +1,34 @@
-# Google OAuth Setup
+# Google OAuth Setup and Verification
 
-This application uses Supabase Auth with the Google provider and the PKCE flow.
+Wanger MedTrack uses Supabase Auth with the Google provider and the PKCE authorization-code flow.
 
-## Required account-owner setup
+## Provisioned configuration
+- A dedicated Supabase project is active: `qjuqhticwgpmpcibtxam`.
+- The Google provider is enabled in the Supabase project.
+- The Google OAuth client is configured with the Supabase callback URL:
+  `https://qjuqhticwgpmpcibtxam.supabase.co/auth/v1/callback`
+- The production app origin is `https://arazshirafkan.github.io`.
+- The production app redirect is `https://arazshirafkan.github.io/wanger-medtrack/`.
+- Local development uses `http://localhost:5173` and returns to the same local origin that created the PKCE verifier.
+- The live Supabase Auth database contains Google identity records, confirming that the provider has completed successful identity creation.
 
-1. Create a dedicated Supabase project for Wanger MedTrack. Do not reuse the existing Wanger Couples projects.
-2. In Google Cloud Console, create an OAuth client with application type **Web application**.
-3. Add the MedTrack website origin to Authorized JavaScript origins. For local development, add `http://localhost:5173`.
-4. Add the Supabase callback URL to Authorized redirect URIs:
-   `https://<PROJECT_REF>.supabase.co/auth/v1/callback`
-5. In Supabase Dashboard → Authentication → Sign In / Providers → Google, enable Google and enter the Google Client ID and Client Secret.
-6. In Supabase Auth URL Configuration, set the Site URL to the deployed app origin and add exact redirect URLs for the deployed app and local development.
-7. Add the public project URL and publishable key to the GitHub Pages build environment:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY`
+## Account-owner checks before public release
+1. In Google Cloud Console → Google Auth Platform → Audience, verify the publishing status. The last recorded state was **Testing**. If it is still Testing, publish the app to **In production** before allowing unrestricted public sign-in.
+2. In Supabase Dashboard → Authentication → URL Configuration, verify:
+   - Site URL: `https://arazshirafkan.github.io/wanger-medtrack/`
+   - Redirect URL allowlist includes the exact production redirect above.
+   - Add `http://localhost:5173/` only when local development is required.
+3. In Google Cloud Console → Authorized JavaScript origins, retain `https://arazshirafkan.github.io` and add localhost only for local testing.
+4. Confirm the Authorized redirect URI is exactly the Supabase callback above.
+5. Complete a fresh browser test from the published app: Google sign-in, return to MedTrack, verify signed-in state after refresh, then sign out.
 
 ## Security notes
-
 - The Google Client Secret belongs only in the Supabase provider configuration. Never put it in a `VITE_*` variable or commit it to GitHub.
 - The Supabase publishable key is intended for browser use, but it is safe only when all exposed tables have correct RLS policies and least-privilege grants.
 - Never expose a Supabase secret/service-role key in the browser.
-- The app uses PKCE and sessionStorage for browser session storage. This reduces persistence across browser restarts but does not protect against same-origin XSS.
+- The app uses PKCE and browser session persistence. Persistent browser storage does not protect against same-origin XSS.
 - Use HTTPS for production and exact redirect allowlists. Avoid wildcard redirect URLs.
 - The Google consent screen should request only basic identity scopes. No Google Drive, Gmail, contacts, or unrelated scopes are needed.
 
 ## Current implementation boundary
-
-The React app can initiate Google OAuth after valid public Supabase configuration is supplied. The database migration is still pending application to a dedicated project, and the live RLS isolation test suite must pass before production data entry is enabled.
+The frontend initiates Google OAuth through Supabase and exchanges the PKCE authorization code in the app callback handler. This is operational for existing Google identities. Public launch remains gated on confirming Google OAuth publishing status and completing the fresh browser end-to-end test. Live RLS, Storage, backup/restore, and independent privacy/security acceptance remain separate release gates.
