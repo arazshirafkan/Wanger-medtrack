@@ -69,6 +69,25 @@ The PostgreSQL RLS suite covers:
 - Supabase security advisor warnings for owner-bound SECURITY DEFINER RPCs are still present and must be reviewed as part of the wider production security review. The RLS helper was changed to SECURITY INVOKER to avoid an unnecessary bypass.
 - Live two-account acceptance on the hosted project remains an external acceptance check; automated synthetic RLS tests do not substitute for it.
 
+## Deployment record
+
+- PR #31 merged: `608120cf9b7b1d3de0e6b10e10d7115a1d3db7c2`.
+- PR #32 security hardening merged: `19d1b54dacd30c72944fee192738b97dfdba202b`.
+- Supabase migrations applied and aligned with repository filenames: `20261223214030` (invitation acceptance) and `20261223214353` (trigger-function ACL hardening).
+- GitHub quality suite passed: lint, typecheck, unit tests, production build, Deno security tests, and Edge Function type-check.
+- PostgreSQL suite passed: full migration replay, cross-tenant RLS, caregiver pending/accept/decline/expiry/scope-integrity/revocation, append-only ledger, AI quota, DST, reminder snooze, and native AlarmKit action tests.
+- Native Swift syntax validation passed. GitHub Pages deployment for the Phase 7 merge commit completed successfully.
+- Hosted synthetic transaction smoke test passed: pending invitation denied access; acceptance exposed only the selected read scope; write attempt was denied; owner revocation removed access; acceptance audit event was recorded. The transaction rolled back and a follow-up query confirmed zero synthetic rows remained.
+- Trigger-only caregiver functions have EXECUTE revoked from `anon`, `authenticated`, and `service_role`. The RLS helper is SECURITY INVOKER.
+- The Supabase advisor no longer reports anonymous SECURITY DEFINER access. Remaining warnings include nine authenticated-callable SECURITY DEFINER functions across the wider application and disabled leaked-password protection; these remain production security follow-ups.
+
+## External acceptance still pending
+
+- A real two-account browser/device test has not been performed. The hosted transaction test exercises PostgreSQL/RLS with synthetic users, not the complete Auth and UI flow.
+- Invitations are in-app only; no email is sent. The recipient must already have a confirmed account and open **Shared with me**.
+- A previously issued signed document URL may remain usable for up to 30 seconds after revocation or expiry.
+- Revocation cannot retract information the recipient has already viewed, copied, or downloaded.
+
 ## Phase exit rule
 
 Phase 7 implementation is complete when the migration is applied, the app supports owner invitation management and recipient acceptance/decline, all RLS/Storage and expiry/revocation tests pass, CI passes, and the changes are merged. Hosted two-account acceptance and outbound email delivery are separate operational/product follow-ups and must not be reported as completed unless actually tested or implemented.
