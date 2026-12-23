@@ -10,7 +10,7 @@ This document tracks the operational activation sequence agreed for Wanger MedTr
 
 Verified against the connected Supabase project:
 - Project `wanger-medtrack` (`qjuqhticwgpmpcibtxam`) is active in `eu-central-1`.
-- All 7 repository migrations are present in the live migration history.
+- All 9 repository migrations are present in the live migration history.
 - All 18 application tables in the `public` schema have RLS enabled.
 - The `medical-documents` Storage bucket exists, is private, and limits uploads to 20 MiB and PDF/JPEG/PNG/WebP.
 - The seven application SECURITY DEFINER RPCs reviewed for this phase have explicit `auth.uid()` checks and the observed ACL grants execution to `authenticated` and `service_role`, not `anon`. They remain in the broader security-audit backlog because the Supabase advisor flags authenticated execution.
@@ -48,27 +48,41 @@ The Sign out action was added to the responsive page header so it is available o
 
 ## Phase 4 — Notifications
 
-**Status: IN PROGRESS — medication alarm interaction and secure snooze backend implemented; live delivery activation remains.**
+**Status: IN PROGRESS — backend delivery infrastructure active; device acceptance remains.**
 
-The repository now contains the Web Push subscription UI, reminder queue schema/trigger, a live `snooze_reminder` RPC, actionable service-worker notifications, a five-minute follow-up queue, and app-side handling for alarm actions. The three intended choices are «خوردم», «الان می‌خورم», and «۵ دقیقه دیگر». The first two record a user-reported taken event with distinct audit notes; snooze does not mark the dose as taken.
+The product implements the requested medication alarm actions:
+- **خوردم** records a user-reported `taken` event.
+- **الان می‌خورم** also records a user-reported `taken` event with a distinct audit note.
+- **۵ دقیقه دیگر** does not mark the dose as taken; it creates a follow-up reminder five minutes later.
 
-The live database migration for snooze was applied and the RPC ACL was checked. To activate delivery, the project still needs:
-- VAPID public/private key pair and server-side secrets (the connected tools do not expose secret-management controls).
-- The public VAPID key in the GitHub Pages build configuration.
-- Required Edge Function secrets and deployment verification.
-- A trusted recurring scheduler using the separate `REMINDER_WORKER_SECRET`.
-- Owner acceptance on a supported browser/device: grant permission, subscribe, verify stored subscription, receive a test reminder, exercise all three actions, verify the five-minute re-alert, and verify opt-out/revocation.
+The service worker requests persistent notification interaction and vibration where supported. It offers all three action buttons; if the operating system hides some or all buttons, tapping the notification opens an in-app response panel with all three choices. Push content intentionally omits medicine names and health details from the lock screen.
 
-Web Push cannot guarantee a native full-screen alarm, custom sound, bypassing Do Not Disturb, or three visible buttons on every platform. The in-app response panel is the fallback when the operating system hides notification actions.
+Live backend activation completed:
+- The secure `snooze_reminder` RPC is applied to the live database. It checks user ownership, prevents snoozing an already-reported dose, requires active reminder preferences and a push subscription, and is idempotent for repeated taps.
+- Regression tests for five-minute timing, duplicate taps, already-reported doses, and cross-user access passed against the live database inside a rollback transaction.
+- `pg_cron` and `pg_net` are enabled. The active `wanger-medtrack-reminder-worker` job runs every minute.
+- VAPID keys, worker bearer token, project URL, and VAPID subject are stored encrypted in Supabase Vault.
+- The `get_reminder_worker_config()` function is executable only by `service_role`; its ACL was checked.
+- The `process-reminders` Edge Function is deployed as version 3 with gateway JWT verification disabled and its own Vault-backed bearer-token validation.
+- A live Cron invocation reached the Edge Function and returned HTTP 200 with zero jobs processed. This verifies scheduler-to-worker connectivity, not delivery to a real device.
 
-Do not place VAPID private keys, service-role keys, or scheduler secrets in browser variables or Git. Notifications must remain opt-in and must not expose medication names or health details.
+**Remaining owner acceptance:**
+1. Open the published app in a supported browser/device and sign in.
+2. In Settings, enable browser notifications and grant the operating-system permission.
+3. Verify that the device subscription is stored.
+4. Trigger a controlled test reminder and check that it appears.
+5. Test **خوردم** and **الان می‌خورم**; each must mark the matching dose occurrence as reported.
+6. Test **۵ دقیقه دیگر**; it must not mark the dose and must produce another alarm about five minutes later.
+7. Disable reminders and verify no later alerts arrive.
+
+Web Push cannot guarantee a native full-screen alarm, a custom alarm tone, bypassing Do Not Disturb, or three visible buttons on every platform. Device settings and browser support determine sound and action display. A provider acceptance response is not proof the person saw or heard the alert.
 
 ## Current release gates
 
 - Live two-user RLS and Storage acceptance.
 - Backup/restore drill.
 - Broader security and privacy review.
-- Live reminder delivery and failure/retry testing.
+- End-to-end reminder delivery and failure/retry testing on real devices.
 - AI provider configuration and safety/privacy review.
 - Export/deletion acceptance and accessibility review.
 
@@ -76,8 +90,9 @@ The application remains unsuitable for real health data until the applicable pro
 
 ## Evidence
 
-- Latest CI: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51317410187
-- Latest database security tests: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51317410199
-- Latest Pages deployment: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51317410263
-- Sign-out UI implementation commit: https://github.com/arazshirafkan/wanger-medtrack/commit/b4142b2e6ab87d79f6e0f31663ead998e906f316
+- Sign-out UI implementation: https://github.com/arazshirafkan/wanger-medtrack/commit/b4142b2e6ab87d79f6e0f31663ead998e906f316
+- Latest reminder snooze migration: `20261223112028_reminder_snooze_and_alarm_actions`
+- Vault-backed worker/scheduler migration: `20261223153000_vault_backed_reminder_worker_schedule`
+- `process-reminders` Edge Function version: 3 (active)
+- Cron job: `wanger-medtrack-reminder-worker` (`* * * * *`)
 - Supabase project: `qjuqhticwgpmpcibtxam`
