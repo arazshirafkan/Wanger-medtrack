@@ -73,9 +73,18 @@ enum NativeAlarmSessionStore {
 
 enum NativeAlarmActionQueue {
     private static let key = "medtrack.nativeAlarm.pendingActions"
+    private static let lock = NSLock()
+
+    private static func loadUnlocked() -> [PendingNativeAlarmAction] {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let actions = try? JSONDecoder().decode([PendingNativeAlarmAction].self, from: data) else { return [] }
+        return actions
+    }
 
     static func append(_ action: PendingNativeAlarmAction) {
-        var current = load()
+        lock.lock()
+        defer { lock.unlock() }
+        var current = loadUnlocked()
         guard !current.contains(where: { $0.idempotencyKey == action.idempotencyKey }) else { return }
         current.append(action)
         if let data = try? JSONEncoder().encode(current) {
@@ -84,13 +93,15 @@ enum NativeAlarmActionQueue {
     }
 
     static func load() -> [PendingNativeAlarmAction] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let actions = try? JSONDecoder().decode([PendingNativeAlarmAction].self, from: data) else { return [] }
-        return actions
+        lock.lock()
+        defer { lock.unlock() }
+        return loadUnlocked()
     }
 
     static func acknowledge(_ id: String) {
-        let remaining = load().filter { $0.id != id }
+        lock.lock()
+        defer { lock.unlock() }
+        let remaining = loadUnlocked().filter { $0.id != id }
         if let data = try? JSONEncoder().encode(remaining) {
             UserDefaults.standard.set(data, forKey: key)
         }
@@ -227,13 +238,18 @@ enum NativeAlarmSessionError: LocalizedError {
 
 enum NativeAlarmScheduleStore {
     private static let key = "medtrack.nativeAlarm.scheduledOccurrenceIds"
+    private static let lock = NSLock()
 
     static func all() -> [String] {
-        UserDefaults.standard.stringArray(forKey: key) ?? []
+        lock.lock()
+        defer { lock.unlock() }
+        return UserDefaults.standard.stringArray(forKey: key) ?? []
     }
 
     static func insert(_ occurrenceId: String) {
-        var ids = all()
+        lock.lock()
+        defer { lock.unlock() }
+        var ids = UserDefaults.standard.stringArray(forKey: key) ?? []
         if !ids.contains(occurrenceId) {
             ids.append(occurrenceId)
             UserDefaults.standard.set(ids, forKey: key)
@@ -241,10 +257,15 @@ enum NativeAlarmScheduleStore {
     }
 
     static func remove(_ occurrenceId: String) {
-        UserDefaults.standard.set(all().filter { $0 != occurrenceId }, forKey: key)
+        lock.lock()
+        defer { lock.unlock() }
+        let ids = UserDefaults.standard.stringArray(forKey: key) ?? []
+        UserDefaults.standard.set(ids.filter { $0 != occurrenceId }, forKey: key)
     }
 
     static func clear() {
+        lock.lock()
+        defer { lock.unlock() }
         UserDefaults.standard.removeObject(forKey: key)
     }
 }
