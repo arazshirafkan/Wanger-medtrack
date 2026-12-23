@@ -24,7 +24,7 @@ Deliver useful, bounded intelligence without turning the product into a medical 
 ### AI assistant
 - Four supported tasks: explain terminology, summarize selected context, analyze selected context, and prepare clinician questions.
 - AI is disabled by default and requires explicit user consent.
-- Only the current message and optional context typed/pasted by the user are sent. No automatic health-record retrieval occurs.
+- The current message, up to four previous messages in the current browser session, and optional context typed/pasted by the user are sent. History is bounded to 4,000 characters and is treated as untrusted input. No automatic health-record retrieval occurs.
 - The provider key and model remain server-side; the Responses request uses `store: false`.
 - Prompt and response text are not persisted by the application.
 
