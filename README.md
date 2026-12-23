@@ -15,7 +15,8 @@ Personal Health Management Platform for medication routines, personal health rec
 - Google OAuth is enabled. The owner confirmed successful Google sign-in, session persistence after refresh, sign-out, and remaining signed out after refresh on the published site on 2026-12-23.
 - GitHub Pages is configured by the repository owner to use GitHub Actions; the latest production deployment completed successfully.
 - The medication alarm backend is active: VAPID keys and worker token are in Supabase Vault, the reminder worker is deployed, and Supabase Cron invokes it every 30 seconds.
-- Medication notifications offer **خوردم**, **الان می‌خورم**, and **۵ دقیقه دیگر**. The first two record a user-reported taken event; the third schedules another reminder five minutes later without marking the dose.
+- Medication notifications offer exactly two choices: **خوردم / الان می‌خورم** records a user-reported taken event; **۵ دقیقه دیگر** schedules another reminder five minutes later without marking the dose.
+- Native iOS AlarmKit source and a TypeScript bridge are added on a feature branch; the signed iOS app, stop/snooze action reconciliation, and physical-device acceptance are still required.
 - Operational phases 0–3 are closed to their defined scope; operational phase 4 is in progress pending owner device acceptance.
 - Production readiness is not complete. Do not enter real health information until the remaining security findings, live two-user isolation checks, Storage acceptance, backup/restore drill, and privacy/accessibility reviews are complete.
 
@@ -26,7 +27,8 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - Google OAuth PKCE sign-in, persistent session restoration, and explicit sign-out.
 - Medication create/edit/archive and versioned daily schedules.
 - Planned dose occurrences and append-only user-reported dose events.
-- Opt-in Web Push medication alarm UI, actionable service-worker notifications, secure five-minute snooze, Vault-backed worker secrets, and one-minute Supabase Cron scheduling. End-to-end delivery to a real device still needs owner acceptance.
+- Opt-in Web Push medication reminders, actionable service-worker notifications with exactly two actions, secure five-minute snooze, Vault-backed worker secrets, and 30-second Supabase Cron scheduling. Web delivery has been observed on desktop; full end-to-end action acceptance remains pending.
+- Native iOS AlarmKit integration scaffold for iOS 26+, pending Xcode project generation, bridge registration, backend action reconciliation, signing, and physical-device testing.
 - Health conditions and private medical-document storage.
 - Consent-gated AI assistant for limited informational tasks.
 - Descriptive 30-day reports with CSV and print/PDF output.
