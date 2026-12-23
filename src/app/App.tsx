@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
 import { enablePushNotifications, isPushSupported, recordNativeAlarmSnooze, recordNativeAlarmTaken, removeCurrentDevicePushSubscription, snoozeDoseReminder } from '../data/notifications';
-import { acknowledgeNativeAlarmAction, areNativeAlarmsEnabled, cancelNativeDoseAlarm, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, isNativeAlarmAvailable, queueNativeAlarmAction, scheduleNativeDoseAlarm, syncNativeDoseAlarms } from '../data/native-alarms';
+import { acknowledgeNativeAlarmAction, areNativeAlarmsEnabled, cancelNativeDoseAlarm, disableNativeDoseAlarms, enableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, isNativeAlarmAvailable, queueNativeAlarmAction, scheduleNativeDoseAlarm, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
