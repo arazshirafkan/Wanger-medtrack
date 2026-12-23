@@ -32,6 +32,15 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             && (components.path.isEmpty || components.path == "/")
     }
 
+    private static func parseISO8601Date(_ rawValue: String) -> Date? {
+        let fractionalFormatter = ISO8601DateFormatter()
+        fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractionalFormatter.date(from: rawValue) {
+            return date
+        }
+        return ISO8601DateFormatter().date(from: rawValue)
+    }
+
     private static func isAllowedOAuthURL(_ url: URL) -> Bool {
         url.scheme == "https"
             && url.host == allowedSupabaseHost
@@ -85,7 +94,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             guard let occurrenceId = args["occurrenceId"] as? String,
                   let id = UUID(uuidString: occurrenceId),
                   let fireAtString = args["fireAt"] as? String,
-                  let fireAt = ISO8601DateFormatter().date(from: fireAtString) else {
+                  let fireAt = Self.parseISO8601Date(fireAtString) else {
                 throw BridgeError.invalidArguments
             }
             guard AlarmManager.shared.authorizationState == .authorized else {
