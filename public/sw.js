@@ -22,8 +22,7 @@ self.addEventListener('push', (event) => {
     vibrate: [250, 100, 250, 100, 450],
     timestamp: Number.isFinite(payload.timestamp) ? payload.timestamp : Date.now(),
     actions: [
-      { action: 'taken', title: 'خوردم' },
-      { action: 'taking', title: 'الان می‌خورم' },
+      { action: 'taken', title: 'خوردم / الان می‌خورم' },
       { action: 'snooze', title: '۵ دقیقه دیگر' },
     ],
   };
@@ -49,7 +48,7 @@ self.addEventListener('notificationclick', (event) => {
       target = new URL(self.registration.scope);
     }
 
-    if (occurrenceId && ['taken', 'taking', 'snooze'].includes(action)) {
+    if (occurrenceId && ['taken', 'snooze'].includes(action)) {
       target.searchParams.set('medtrack_action', action);
       target.searchParams.set('occurrence_id', occurrenceId);
       target.searchParams.set('action_id', crypto.randomUUID());
