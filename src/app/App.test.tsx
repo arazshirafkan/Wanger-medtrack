@@ -1,11 +1,22 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from './App';
-import { AuthProvider } from '../auth/AuthProvider';
+
+vi.mock('../auth/AuthProvider', () => ({
+  useAuth: () => ({
+    configured: false,
+    loading: false,
+    session: null,
+    user: null,
+    authError: '',
+    signInWithGoogle: vi.fn(),
+    signOut: vi.fn(),
+  }),
+}));
 
 describe('Wanger MedTrack application shell', () => {
   it('renders the Persian product navigation and preview warning', () => {
-    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
+    const markup = renderToStaticMarkup(<App />);
     expect(markup).toContain('Wanger');
     expect(markup).toContain('داروها');
     expect(markup).toContain('سوابق مصرف');
@@ -14,13 +25,13 @@ describe('Wanger MedTrack application shell', () => {
   });
 
   it('keeps AI assistance visibly disabled until safety work is complete', () => {
-    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
+    const markup = renderToStaticMarkup(<App />);
     expect(markup).toContain('دستیار هوشمند');
     expect(markup).toContain('آزمایشی');
   });
 
   it('uses the responsive workspace shell and semantic navigation landmarks', () => {
-    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
+    const markup = renderToStaticMarkup(<App />);
     expect(markup).toContain('class="app-shell"');
     expect(markup).toContain('aria-label="ناوبری اصلی"');
     expect(markup).toContain('class="sidebar"');
@@ -28,7 +39,7 @@ describe('Wanger MedTrack application shell', () => {
   });
 
   it('renders an explicit medical boundary', () => {
-    const markup = renderToStaticMarkup(<AuthProvider><App /></AuthProvider>);
+    const markup = renderToStaticMarkup(<App />);
     expect(markup).toContain('نه جایگزین مراقبت پزشکی');
   });
 });
