@@ -53,15 +53,15 @@ export async function scheduleNativeDoseAlarm(
   fireAt: string,
 ): Promise<void> {
   return serializeNativeAlarmOperation(async () => {
-  const plugin = nativeAlarmPlugin();
-  if (!plugin) throw new Error('Native alarm scheduler is unavailable.');
-  await plugin.schedule({ occurrenceId, fireAt: new Date(fireAt).toISOString() });
+    const plugin = nativeAlarmPlugin();
+    if (!plugin) throw new Error('Native alarm scheduler is unavailable.');
+    await plugin.schedule({ occurrenceId, fireAt: new Date(fireAt).toISOString() });
   });
 }
 export async function cancelNativeDoseAlarm(occurrenceId: string): Promise<void> {
   return serializeNativeAlarmOperation(async () => {
-  const plugin = nativeAlarmPlugin();
-  if (plugin) await plugin.cancel({ occurrenceId });
+    const plugin = nativeAlarmPlugin();
+    if (plugin) await plugin.cancel({ occurrenceId });
   });
 }
 export async function getScheduledNativeDoseAlarmIds(): Promise<string[]> {
@@ -140,13 +140,13 @@ export async function requestNativeAlarmAuthorization(): Promise<boolean> {
 
 export async function disableNativeDoseAlarms(): Promise<void> {
   return serializeNativeAlarmOperation(async () => {
-  const plugin = nativeAlarmPlugin();
-  try {
-    if (plugin) await plugin.cancelAll();
-  } finally {
-    if (typeof localStorage !== 'undefined') localStorage.removeItem('medtrack.nativeAlarms.enabled');
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
-  }
+    const plugin = nativeAlarmPlugin();
+    try {
+      if (plugin) await plugin.cancelAll();
+    } finally {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem('medtrack.nativeAlarms.enabled');
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
+    }
   });
 }
 export function selectUpcomingNativeDoseAlarms(
@@ -171,31 +171,31 @@ export async function syncNativeDoseAlarms(
   retainedOccurrenceIds: ReadonlySet<string> = new Set(occurrences.map((item) => item.occurrenceId)),
 ): Promise<void> {
   return serializeNativeAlarmOperation(async () => {
-  const plugin = nativeAlarmPlugin();
-  if (!plugin || !areNativeAlarmsEnabled()) return;
+    const plugin = nativeAlarmPlugin();
+    if (!plugin || !areNativeAlarmsEnabled()) return;
 
-  const upcoming = selectUpcomingNativeDoseAlarms(occurrences, completedOccurrenceIds);
-  const desiredIds = new Set([
-    ...occurrences.filter((item) => !completedOccurrenceIds.has(item.occurrenceId)).map((item) => item.occurrenceId),
-    ...retainedOccurrenceIds,
-  ]);
-  const scheduledIds = (await plugin.listScheduled()).occurrenceIds;
+    const upcoming = selectUpcomingNativeDoseAlarms(occurrences, completedOccurrenceIds);
+    const desiredIds = new Set([
+      ...occurrences.filter((item) => !completedOccurrenceIds.has(item.occurrenceId)).map((item) => item.occurrenceId),
+      ...retainedOccurrenceIds,
+    ]);
+    const scheduledIds = (await plugin.listScheduled()).occurrenceIds;
 
-  await Promise.all(scheduledIds
-    .filter((id) => !desiredIds.has(id) || completedOccurrenceIds.has(id))
-    .map((occurrenceId) => plugin.cancel({ occurrenceId })));
+    await Promise.all(scheduledIds
+      .filter((id) => !desiredIds.has(id) || completedOccurrenceIds.has(id))
+      .map((occurrenceId) => plugin.cancel({ occurrenceId })));
 
-  // Schedule earliest doses first. If iOS reaches its device-defined
-  // alarm limit, already accepted alarms remain intact and the nearest doses
-  // have priority over distant occurrences.
-  const orderedUpcoming = [...upcoming].sort(
-    (left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor),
-  );
-  for (const item of orderedUpcoming) {
-    await plugin.schedule({
-      occurrenceId: item.occurrenceId,
-      fireAt: new Date(item.scheduledFor).toISOString(),
-    });
-  }
+    // Schedule earliest doses first. If iOS reaches its device-defined
+    // alarm limit, already accepted alarms remain intact and the nearest doses
+    // have priority over distant occurrences.
+    const orderedUpcoming = [...upcoming].sort(
+      (left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor),
+    );
+    for (const item of orderedUpcoming) {
+      await plugin.schedule({
+        occurrenceId: item.occurrenceId,
+        fireAt: new Date(item.scheduledFor).toISOString(),
+      });
+    }
   });
 }
