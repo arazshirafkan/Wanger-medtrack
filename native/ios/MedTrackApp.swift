@@ -3,6 +3,15 @@ import WebKit
 
 @main
 struct WangerMedTrackApp: App {
+    init() {
+        let marker = "medtrack.native.installMarker"
+        if !UserDefaults.standard.bool(forKey: marker) {
+            try? NativeAlarmSessionStore.clear()
+            NativeAlarmScheduleStore.clear()
+            UserDefaults.standard.set(true, forKey: marker)
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             MedTrackWebView()
