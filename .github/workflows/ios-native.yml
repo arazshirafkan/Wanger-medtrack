@@ -74,7 +74,7 @@ jobs:
           sleep 10
           xcrun simctl io "$DEVICE_ID" screenshot "$GITHUB_WORKSPACE/medtrack-simulator-smoke.png"
           test -s "$GITHUB_WORKSPACE/medtrack-simulator-smoke.png"
-      - name: Build unsigned iPhone app
+      - name: Build unsigned iPhone debug app
         run: |
           xcodebuild \
             -project native/ios/WangerMedTrack.xcodeproj \
