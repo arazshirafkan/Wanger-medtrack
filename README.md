@@ -10,15 +10,19 @@ Personal Health Management Platform for medication routines, personal health rec
 - Privacy, accessibility, portability, and auditability are foundational.
 
 ## Current status
-- Phases 0–10: core code, SQL migrations, and synthetic tests implemented in the current development branch.
-- Phase 11: production readiness is not complete.
-- CI currently validates npm install/audit/lint/typecheck/tests/build, Edge Function typechecking, PostgreSQL migrations, RLS isolation, dose-event immutability/idempotency, timezone behavior, private document isolation, and caregiver scope/revocation tests.
-- A dedicated MedTrack Supabase project has not been provisioned. Google OAuth, GitHub Pages site settings, VAPID secrets/scheduler, and AI provider secrets are not configured. The Pages workflow is intentionally gated until `PAGES_ENABLED=true`.
-- The app runs in preview-only in-memory mode without Supabase environment variables. Do not enter real health information in preview mode.
+- Dedicated Supabase project is provisioned and active in `eu-central-1`.
+- All 7 committed database migrations are applied to the live project; all 18 application tables have RLS enabled.
+- Google OAuth is enabled and the live Auth database contains Google identity records.
+- GitHub Pages is configured by the repository owner to use GitHub Actions; the latest production deployment completed successfully.
+- CI, database security tests, and Pages deployment all pass on the current main commit.
+- Public OAuth release still requires confirming the Google consent screen is no longer in Testing and completing a fresh browser sign-in/session-refresh/sign-out test.
+- Production readiness is not complete. Do not enter real health information until the remaining security findings, live two-user isolation checks, Storage acceptance, backup/restore drill, and privacy/accessibility reviews are complete.
+
+See [Operational Phase 1–3 Closure Record](docs/engineering/PHASE_1_3_CLOSURE.md) for verified evidence and remaining owner actions.
 
 ## Implemented capabilities
 - Persian RTL responsive app shell and accessible UI foundations.
-- Google OAuth PKCE client integration.
+- Google OAuth PKCE sign-in and signed-out application gate.
 - Medication create/edit/archive and versioned daily schedules.
 - Planned dose occurrences and append-only user-reported dose events.
 - Opt-in Web Push client and server-side reminder worker.
@@ -41,9 +45,10 @@ Personal Health Management Platform for medication routines, personal health rec
 - [Production runbook](docs/engineering/PRODUCTION_RUNBOOK.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
-- [Phase 1 validation](docs/engineering/PHASE_1_VALIDATION.md)
-- [Phase 2 status](docs/engineering/PHASE_2_STATUS.md)
-- [Phase 3–10 status](docs/engineering/PHASE_3_10_STATUS.md)
+- [Operational phase 1–3 closure](docs/engineering/PHASE_1_3_CLOSURE.md)
+- [Phase 1 engineering validation](docs/engineering/PHASE_1_VALIDATION.md)
+- [Phase 2 identity/security status](docs/engineering/PHASE_2_STATUS.md)
+- [Phase 3–10 product implementation status](docs/engineering/PHASE_3_10_STATUS.md)
 - [Database bootstrap tests](supabase/tests/bootstrap.sql)
 - [RLS integration tests](supabase/tests/rls_isolation.sql)
 
@@ -56,6 +61,5 @@ Wanger MedTrack is an organizational and informational tool, not a medical devic
 ## License
 No license has been selected yet. All rights reserved by default until a license is explicitly added.
 
-
 ## Production hardening status
-Reminder delivery is opt-in and uses a separate scheduler secret, endpoint allowlisting, atomic queue claims, bounded retries, and immutable scheduled times. AI safety checks cover English and Persian prohibited dose-decision requests. CI runs database isolation, DST, AI safety, and push endpoint regression tests. Live service provisioning remains a separate release gate.
+Reminder delivery is opt-in and uses a separate scheduler secret, endpoint allowlisting, atomic queue claims, bounded retries, and immutable scheduled times. AI safety tests cover English and Persian prohibited dose-decision requests. CI runs database isolation, DST, AI safety, and push endpoint regression tests. Live reminder scheduling, AI provider credentials, backup/restore validation, and independent production reviews remain release gates.
