@@ -11,6 +11,7 @@ interface NativeAlarmPlugin {
   cancelAll(): Promise<void>;
   setSession(options: { accessToken: string; refreshToken: string; expiresAt: number; supabaseURL: string; publishableKey: string }): Promise<void>;
   clearSession(): Promise<void>;
+  getSession(): Promise<{ session: { accessToken: string; refreshToken: string; expiresAt: number } | null }>;
   getPendingActions(): Promise<{ actions: NativePendingAlarmAction[] }>;
   acknowledgePendingAction(options: { id: string }): Promise<void>;
   authenticate(options: { url: string }): Promise<{ url: string }>;
