@@ -273,3 +273,30 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #78b9
     grid-template-columns: 1fr;
   }
 }
+
+/* Desktop medication rows: dose occurrences must occupy their own full row. */
+@media (min-width: 701px) {
+  .medication-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .medication-row > .med-icon {
+    flex: 0 0 34px;
+  }
+  .medication-row > .med-info {
+    flex: 1 1 240px;
+    min-width: 220px;
+  }
+  .medication-row > .dose-actions {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+  }
+  .medication-row > .dose-occurrence {
+    flex: 1 1 calc(100% - 45px);
+    width: auto;
+    max-width: calc(100% - 45px);
+    min-width: 0;
+    margin-inline-start: 45px;
+  }
+}
