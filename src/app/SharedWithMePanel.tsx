@@ -68,7 +68,7 @@ export default function SharedWithMePanel({ userId }: { userId: string }) {
       <section className="panel full-panel">
         <span className="eyebrow">دسترسی‌های دریافتی</span>
         <h3>اطلاعاتی که با تو به اشتراک گذاشته شده</h3>
-        <p className="muted">دعوت فقط پس از پذیرش تو فعال می‌شود. پس از پذیرش، اطلاعات فقط خواندنی است و صاحب حساب می‌تواند دسترسی را هر زمان لغو کند.</p>
+        <p className="muted">دعوت فقط پس از پذیرش تو فعال می‌شود. پس از پذیرش، اطلاعات فقط خواندنی است و صاحب حساب می‌تواند دریافت‌های بعدی را هر زمان لغو کند؛ اطلاعاتی که قبلاً دیده یا ذخیره شده قابل پس‌گرفتن نیست.</p>
         {loading && <p className="loading-note" role="status">در حال بارگذاری…</p>}
         {!loading && invitations.length === 0 && snapshots.length === 0 && <div className="empty-state"><strong>دعوت یا دسترسی فعالی نداری</strong><p>اگر کسی اطلاعاتی را با تو به اشتراک بگذارد، دعوت اینجا نمایش داده می‌شود.</p></div>}
         {invitations.map((invitation) => (
