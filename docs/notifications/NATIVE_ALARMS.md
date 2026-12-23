@@ -2,28 +2,35 @@
 
 ## Decision
 
-Keep Web Push as the browser/desktop delivery path and add a native alarm adapter for installed mobile applications. The web app must not pretend that browser permissions grant access to the operating system's Clock app.
+Keep Web Push for browsers and desktops. On iOS 26+, use a native SwiftUI host and Apple's AlarmKit so alarms are scheduled by the operating system rather than relying on a web page or service worker.
 
-### iOS
+The native app lives in `native/ios/WangerMedTrack.xcodeproj`. It loads the existing GitHub Pages app in WKWebView and injects a narrow native bridge; the web product remains the shared UI and data layer.
 
-Use Apple's AlarmKit on iOS 26 and later. AlarmKit requires explicit per-app authorization and the `NSAlarmKitUsageDescription` Info.plist key. Its system alarm presentation can be delivered while the app is not running and can override Silent/Focus where the system permits. This is separate from the entitlement-controlled Critical Alerts API.
+## iOS behavior
 
-The native source is in `native/ios/MedTrackAlarmPlugin.swift`. The TypeScript boundary is `src/data/native-alarms.ts`.
+- AlarmKit authorization is requested only after the user presses the enable control in MedTrack settings.
+- Upcoming active dose occurrences are scheduled as fixed-date alarms in a rolling 14-day window.
+- AlarmKit's system-provided Stop control runs a background App Intent that records a user-reported `taken` event through `record_dose_event`.
+- The customizable secondary control is **۵ دقیقه دیگر**. AlarmKit repeats the same alarm after five minutes and the App Intent records an idempotent audit through `record_native_alarm_snooze`.
+- Apple's current AlarmKit API owns the primary Stop label; apps cannot rename it to **خوردم / الان می‌خورم**. The behavior maps to taken, but the control text is system-owned. Web Push and the in-app reminder panel retain the exact requested Persian labels.
+- Supabase access and refresh tokens are stored in the iOS Keychain. Alarm actions refresh expired sessions before calling the authenticated RPCs.
+- If an App Intent cannot reach Supabase, it queues the action locally. The web app retries the queued action on foreground/resume using the same idempotency key.
+- The current device's Web Push subscription is removed only after native permission succeeds, preventing duplicate alarms on that device. Other registered devices continue to receive Web Push.
+- Alarm identifiers are reconciled against dose completion, medication status, and schedule-version validity. Snoozed alarms remain active even after their original scheduled time passes.
 
-### Android
+## Authentication setup
 
-Use Android's native alarm scheduling APIs in a dedicated Capacitor plugin. Exact-alarm access is subject to Android version and user/system policy. Do not claim exact delivery until the app checks the relevant capability and handles revocation. This repository change does not implement the Android plugin.
+Add `wanger-medtrack://auth-callback` to Supabase Dashboard → Authentication → URL Configuration → Redirect URLs. Keep Google's authorized redirect URI unchanged at `https://qjuqhticwgpmpcibtxam.supabase.co/auth/v1/callback`.
 
-## Scheduling contract
+## Android
 
-- Only future, uncompleted occurrences are scheduled.
-- The first implementation keeps a rolling 14-day window.
-- Occurrence UUID is the stable native alarm identifier.
-- The lock-screen title/body remain generic; medication names and health details are never copied into alarm metadata.
-- Completed occurrences are cancelled from the native scheduler.
-- A five-minute repeat is configured in AlarmKit.
-- Web Push remains enabled as the cross-platform fallback, but native and server queues must be reconciled before both are enabled for the same mobile account to prevent duplicate alerts.
+Android native alarms are not implemented in this change. A future Android host should use exact-alarm APIs where authorized and provide an equivalent authenticated action bridge. Do not describe Android as supporting AlarmKit.
 
-## Current implementation boundary
+## Release gates
 
-The web adapter safely no-ops outside a Capacitor native runtime. The iOS plugin source is a native integration scaffold, not a released iOS app. The current native stop/repeat controls do not yet synchronize dose events or the server snooze queue. The release gate is physical-device testing and action reconciliation, not merely a successful TypeScript build.
+- Xcode 26+ simulator build must pass.
+- Google OAuth custom-scheme redirect must be allow-listed in Supabase.
+- A signed build and physical iPhone test are required before production use.
+- Test the locked-screen alert, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, schedule edits, timezone changes, and duplicate prevention.
+- Test AlarmKit authorization denial and revocation.
+- A simulator build is not proof of physical-device alarm delivery. TestFlight/App Store distribution requires the user's Apple Developer signing team.
