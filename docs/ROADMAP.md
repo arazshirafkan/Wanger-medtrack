@@ -28,7 +28,8 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 5 — Dose Tracking
 - Bounded occurrence generation, taken/skipped/uncertain/not-recorded states, append-only event ledger, corrections, idempotency.
-- Status: implemented with PostgreSQL tests for ownership, corrections, idempotency, and timezone behavior.
+- Status: implemented with PostgreSQL tests for ownership, corrections, idempotency, and timezone behavior. The user-facing history view now loads the full append-only dose ledger in pages, independently of the rolling 31-day occurrence window.
+- Product-scope acceptance record: [Phase 5 Product Completion](engineering/PHASE_5_PRODUCT_COMPLETION.md).
 - Safety: no inferred ingestion or dose advice.
 
 ## Phase 6 — Notification Engine
