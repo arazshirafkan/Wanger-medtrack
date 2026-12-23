@@ -8,7 +8,7 @@ on:
       - "src/data/native-alarms.ts"
       - "src/app/App.tsx"
       - "src/data/notifications.ts"
-      - "supabase/migrations/*native_alarm*"
+      - "supabase/**"
       - ".github/workflows/ios-native.yml"
   push:
     branches: [main]
