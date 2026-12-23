@@ -12,7 +12,10 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
     private var authenticationSession: ASWebAuthenticationSession?
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let payload = message.body as? [String: Any],
+        guard message.frameInfo.isMainFrame,
+              message.frameInfo.securityOrigin.protocol == "https",
+              message.frameInfo.securityOrigin.host == "arazshirafkan.github.io",
+              let payload = message.body as? [String: Any],
               let callId = payload["id"] as? String,
               let method = payload["method"] as? String,
               let args = payload["args"] as? [String: Any] else { return }
