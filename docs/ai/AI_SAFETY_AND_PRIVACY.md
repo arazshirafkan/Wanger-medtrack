@@ -38,8 +38,9 @@ The Edge Function depends on an internal `AiProvider` interface. The first adapt
 Deploy the function with JWT verification enabled. Never place the service-role key or OpenAI key in GitHub variables, `VITE_*` variables, source files, or client bundles.
 
 ## Operational controls
-- Maximum request size: 5,000 characters.
+- Maximum current message: 2,000 characters.
 - Maximum selected context: 5,000 characters.
+- Conversation history: at most four prior messages and 4,000 characters total.
 - Per-user rate limit: 15 requests per rolling hour and 50 requests per UTC day.
 - Global limit: 500 requests per UTC day across all users.
 - Maximum provider output: 700 tokens per request.
