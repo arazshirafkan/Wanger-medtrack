@@ -17,7 +17,7 @@ Requests that match prohibited patterns are blocked before the provider call. Th
 ## Data flow
 1. The signed-in user submits a request.
 2. The Edge Function verifies the user's Supabase session and checks `user_preferences.ai_enabled`.
-3. Only the message and optional context explicitly entered by the user are sent to the provider. The function does not query medications, dose history, documents, appointments, or other health records.
+3. The current message, up to four previous messages from the current browser session, and optional context explicitly entered by the user are sent to the provider. History is capped at 4,000 characters and is treated as untrusted input. The function does not query medications, dose history, documents, appointments, or other health records.
 4. The provider request uses the OpenAI Responses API with `store: false`.
 5. Only provider/model/task/outcome, request character count, and provider-reported token counts are written to `ai_request_audit`; prompt text and model output are not stored by this application.
 6. The conversation remains in browser memory and disappears when the page is reloaded.
