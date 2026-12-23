@@ -15,6 +15,12 @@ public struct MedTrackPromptIntent: LiveActivityIntent {
     public init(occurrenceId: String) { self.occurrenceId = occurrenceId }
 
     public func perform() async throws -> some IntentResult {
+        if let alarmId = UUID(uuidString: occurrenceId) {
+            await MainActor.run {
+                try? AlarmManager.shared.cancel(id: alarmId)
+                NativeAlarmScheduleStore.remove(occurrenceId)
+            }
+        }
         let key = NativeAlarmActionClient.stableIdempotencyKey(
             occurrenceId: occurrenceId,
             action: "prompt"
