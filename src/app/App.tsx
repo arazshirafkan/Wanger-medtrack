@@ -284,7 +284,9 @@ export default function App() {
         handledNativeAlarmActions.current.add(action.id);
         try {
           if (action.action === 'prompt') {
-            const alreadyCompleted = completedInBatch.has(action.occurrenceId)
+            const occurrenceIsActive = doseOccurrences.some((occurrence) => occurrence.id === action.occurrenceId);
+            const alreadyCompleted = !occurrenceIsActive
+              || completedInBatch.has(action.occurrenceId)
               || getDoseStatus(events.filter((event) => event.occurrenceId === action.occurrenceId)) !== 'not_recorded';
             if (!alreadyCompleted) enqueueReminderPrompt(action.occurrenceId);
             else await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
@@ -344,7 +346,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('online', onResume);
     };
-  }, [configured, user, workspaceLoadedUserId, events]);
+  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
