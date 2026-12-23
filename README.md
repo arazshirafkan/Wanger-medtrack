@@ -27,7 +27,7 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - Google OAuth PKCE sign-in, persistent session restoration, and explicit sign-out.
 - Medication create/edit/archive and versioned daily schedules.
 - Planned dose occurrences and append-only user-reported dose events.
-- Opt-in Web Push medication reminders, actionable service-worker notifications with exactly two actions, secure five-minute snooze, Vault-backed worker secrets, and 30-second Supabase Cron scheduling. Web delivery has been observed on desktop; full end-to-end action acceptance remains pending.
+- Opt-in Web Push medication reminders repeat every five minutes until the user records a dose status; actionable service-worker notifications provide exactly two actions, secure five-minute snooze, Vault-backed worker secrets, and 30-second Supabase Cron scheduling. Web delivery has been observed on desktop; full end-to-end repeat-and-stop acceptance remains pending.
 - Native iOS 26.1+ AlarmKit app host with an embedded WidgetKit countdown/paused Live Activity, system alarm scheduling, explicit in-app dose confirmation, authenticated snooze App Intents, Keychain-backed session refresh, offline action reconciliation, and active schedule cleanup. The iOS app loads the shared hosted UI; a physical-device signed build and acceptance remain pending.
 - Health conditions and private medical-document storage.
 - Consent-gated AI assistant for limited informational tasks.
