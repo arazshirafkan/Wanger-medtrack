@@ -49,6 +49,12 @@ export function isProhibitedAiOutput(message: string): boolean {
   return prohibitedOutputPatterns.some((pattern) => pattern.test(message));
 }
 
+export function filterSafeAiHistory(history: readonly AiHistoryMessage[] = []): AiHistoryMessage[] {
+  return history.filter((item) => item.role === 'user'
+    ? !isProhibitedMedicalRequest(item.text)
+    : !isProhibitedAiOutput(item.text));
+}
+
 export function buildBlockedAiMessage(languageText: string): string {
   const persian = /[آ-ی]/.test(languageText);
   return persian
