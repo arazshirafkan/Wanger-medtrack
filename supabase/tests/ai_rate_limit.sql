@@ -7,11 +7,24 @@ values
 on conflict (id) do nothing;
 
 set local role service_role;
+insert into public.ai_request_audit(user_id, provider, model, task_category, outcome)
+select '60000000-0000-4000-8000-000000000002', 'openai', 'test-model', 'blocked_prompt', 'rejected'
+from generate_series(1, 5);
+
 do $phase6$
 declare
   reservation_id uuid;
   request_number integer;
 begin
+  -- Pre-provider safety refusals are audited but must not consume API quota.
+  reservation_id := public.reserve_ai_request(
+    '60000000-0000-4000-8000-000000000002',
+    'explain_term', 'openai', 'test-model', 15, 50, 1
+  );
+  if reservation_id is null then
+    raise exception 'AI global-limit failure: pre-provider refusals incorrectly consumed API quota';
+  end if;
+
   -- Per-user hourly limit: request 16 must be rejected.
   for request_number in 1..15 loop
     reservation_id := public.reserve_ai_request(
@@ -53,7 +66,7 @@ begin
   -- Global daily limit applies across different users.
   reservation_id := public.reserve_ai_request(
     '60000000-0000-4000-8000-000000000002',
-    'explain_term', 'openai', 'test-model', 15, 50, 50
+    'explain_term', 'openai', 'test-model', 15, 50, 51
   );
   if reservation_id is not null then
     raise exception 'AI global-limit failure: a second user exceeded the global daily limit';
@@ -66,6 +79,9 @@ do $phase6_audit$
 begin
   if (select count(*) from public.ai_request_audit where user_id = '60000000-0000-4000-8000-000000000001' and outcome = 'started') <> 50 then
     raise exception 'AI audit failure: every reserved request must create one metadata-only audit row';
+  end if;
+  if (select count(*) from public.ai_request_audit where user_id = '60000000-0000-4000-8000-000000000002' and outcome = 'rejected') <> 5 then
+    raise exception 'AI audit failure: safety refusals must remain metadata-only audit events';
   end if;
   if has_function_privilege('authenticated', 'public.reserve_ai_request(uuid,text,text,text,integer,integer,integer)', 'execute')
     or has_function_privilege('anon', 'public.reserve_ai_request(uuid,text,text,text,integer,integer,integer)', 'execute') then
