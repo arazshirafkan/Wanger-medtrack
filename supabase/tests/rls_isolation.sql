@@ -69,6 +69,30 @@ begin
     raise exception 'Health record RLS failure: user A should see only their own condition';
   end if;
 
+  insert into public.prescriptions (user_id, medication_id, prescriber, prescribed_on, expires_on)
+  values ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'Synthetic clinician', current_date, current_date + 30);
+  if (select count(*) from public.prescriptions) <> 1 then
+    raise exception 'Prescription RLS failure: user A should see their own prescription';
+  end if;
+
+  insert into public.appointments (user_id, title, clinician, starts_at, timezone)
+  values ('10000000-0000-4000-8000-000000000001', 'Synthetic appointment A', 'Synthetic clinic', now() + interval '2 days', 'UTC');
+  if (select count(*) from public.appointments) <> 1 then
+    raise exception 'Appointment RLS failure: user A should see their own appointment';
+  end if;
+  update public.appointments set title = 'Updated synthetic appointment A'
+    where user_id = '10000000-0000-4000-8000-000000000001';
+  if not found then raise exception 'Appointment CRUD failure: owner could not update appointment'; end if;
+
+  insert into public.health_measurements (user_id, measurement_type, value, unit, measured_at)
+  values ('10000000-0000-4000-8000-000000000001', 'Synthetic measurement', 42, 'unit', now());
+  if (select count(*) from public.health_measurements) <> 1 then
+    raise exception 'Measurement RLS failure: user A should see their own measurement';
+  end if;
+  update public.health_measurements set value = 43
+    where user_id = '10000000-0000-4000-8000-000000000001';
+  if not found then raise exception 'Measurement CRUD failure: owner could not update measurement'; end if;
+
   insert into storage.objects (bucket_id, name, owner)
   values ('medical-documents', '10000000-0000-4000-8000-000000000001/test.pdf', '10000000-0000-4000-8000-000000000001');
   insert into public.medical_documents (user_id, storage_path, file_name, media_type, byte_size)
@@ -180,6 +204,20 @@ begin
   if (select count(*) from public.medical_conditions) <> 0 then
     raise exception 'Health record RLS failure: user B must not see user A conditions';
   end if;
+  if (select count(*) from public.prescriptions) <> 0 then
+    raise exception 'Prescription RLS failure: user B must not see user A prescriptions';
+  end if;
+  if (select count(*) from public.appointments) <> 0 then
+    raise exception 'Appointment RLS failure: user B must not see user A appointments';
+  end if;
+  if (select count(*) from public.health_measurements) <> 0 then
+    raise exception 'Measurement RLS failure: user B must not see user A measurements';
+  end if;
+  update public.appointments set title = 'Cross-tenant tampering'
+    where title = 'Updated synthetic appointment A';
+  if found then raise exception 'Appointment RLS failure: user B updated user A appointment'; end if;
+  delete from public.health_measurements where measurement_type = 'Synthetic measurement';
+  if found then raise exception 'Measurement RLS failure: user B deleted user A measurement'; end if;
   if (select count(*) from public.medical_documents) <> 0 then
     raise exception 'Document RLS failure: user B must not see user A metadata';
   end if;
@@ -190,7 +228,15 @@ end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $$
+do $phase5$
+begin
+  delete from public.appointments where title = 'Updated synthetic appointment A';
+  if not found then raise exception 'Appointment CRUD failure: owner could not delete appointment'; end if;
+  delete from public.health_measurements where measurement_type = 'Synthetic measurement';
+  if not found then raise exception 'Measurement CRUD failure: owner could not delete measurement'; end if;
+end; $phase5$;
+
+do $phase5$
 declare v_grant_id uuid;
 begin
   begin
@@ -210,7 +256,7 @@ begin
     now() + interval '30 days'
   ) into v_grant_id;
   perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
-end; $$;
+end; $phase5$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
