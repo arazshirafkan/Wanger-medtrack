@@ -49,8 +49,11 @@ public struct MedTrackPromptIntent: LiveActivityIntent {
             let backupTask = Task { @MainActor in
                 try await AlarmManager.shared.schedule(id: alarmId, configuration: backup)
             }
-            if (try? await backupTask.value) != nil {
+            do {
+                try await backupTask.value
                 NativeAlarmScheduleStore.insert(occurrenceId)
+            } catch {
+                // The in-app response remains available even if a backup alarm cannot be scheduled.
             }
         }
         let key = NativeAlarmActionClient.stableIdempotencyKey(
