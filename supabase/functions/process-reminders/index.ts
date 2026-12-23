@@ -1,6 +1,6 @@
 /* global Deno */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import webpush from "web-push";
+import webpush from "npm:web-push@3.6.7";
 import { isAllowedPushEndpoint } from "./policy.ts";
 
 type ReminderJob = {
