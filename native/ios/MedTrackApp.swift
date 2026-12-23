@@ -77,6 +77,7 @@ struct MedTrackWebView: UIViewRepresentable {
         clearSession: () => call('clearSession'),
         getSession: () => call('getSession'),
         getPendingActions: () => call('getPendingActions'),
+        queuePendingAction: (args) => call('queuePendingAction', args),
         acknowledgePendingAction: (args) => call('acknowledgePendingAction', args),
         authenticate: (args) => call('authenticate', args)
       };
