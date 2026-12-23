@@ -41,7 +41,7 @@ grant execute on function public.get_reminder_worker_config() to service_role;
 
 select cron.schedule(
   'wanger-medtrack-reminder-worker',
-  '* * * * *',
+  '30 seconds',
   $job$
     select net.http_post(
       url := (select decrypted_secret from vault.decrypted_secrets where name = 'wanger_medtrack_project_url')
