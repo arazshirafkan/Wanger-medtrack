@@ -307,6 +307,13 @@ begin
     raise exception 'Caregiver invitation failure: recipient cannot see their pending invitation';
   end if;
 
+  begin
+    update public.access_grants set scopes = array['dose_history:read']
+     where id = current_setting('test.caregiver_grant_id')::uuid;
+    raise exception 'Caregiver integrity failure: grantee changed the owner's permission scopes';
+  exception when insufficient_privilege then null;
+  end;
+
   perform public.accept_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
 
   select count(*) into visible_count from public.medications;
@@ -331,13 +338,6 @@ begin
     perform public.accept_caregiver_access(current_setting('test.caregiver_grant_id')::uuid);
     raise exception 'Caregiver decision failure: an invitation was accepted twice';
   exception when check_violation then null;
-  end;
-
-  begin
-    update public.access_grants set scopes = array['dose_history:read']
-     where id = current_setting('test.caregiver_grant_id')::uuid;
-    raise exception 'Caregiver integrity failure: grantee changed the owner's permission scopes';
-  exception when insufficient_privilege then null;
   end;
 
   update public.medications
