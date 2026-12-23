@@ -3,7 +3,7 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } 
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
-import { enablePushNotifications, recordNativeAlarmSnooze, recordNativeAlarmTaken, removeCurrentDevicePushSubscription, snoozeDoseReminder } from '../data/notifications';
+import { enablePushNotifications, isPushSupported, recordNativeAlarmSnooze, recordNativeAlarmTaken, removeCurrentDevicePushSubscription, snoozeDoseReminder } from '../data/notifications';
 import { acknowledgeNativeAlarmAction, areNativeAlarmsEnabled, cancelNativeDoseAlarm, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, isNativeAlarmAvailable, queueNativeAlarmAction, scheduleNativeDoseAlarm, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
@@ -187,13 +187,17 @@ export default function App() {
           } catch (cancelError) {
             console.error('Could not cancel alarms after AlarmKit permission was revoked.', cancelError);
           }
-          try {
-            await enablePushNotifications(user.id);
-            setDataError('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.');
-          } catch (fallbackError) {
-            setDataError(fallbackError instanceof Error
-              ? `مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود: ${fallbackError.message}`
-              : 'مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود.');
+          if (isPushSupported()) {
+            try {
+              await enablePushNotifications(user.id);
+              setDataError('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.');
+            } catch (fallbackError) {
+              setDataError(fallbackError instanceof Error
+                ? `مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود: ${fallbackError.message}`
+                : 'مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود.');
+            }
+          } else {
+            setDataError('مجوز آلارم بومی غیرفعال است و Web Push در این محیط پشتیبانی نمی‌شود؛ مجوز AlarmKit را دوباره فعال کن یا از PWA نصب‌شده در Safari استفاده کن.');
           }
         }
         return;
@@ -231,13 +235,17 @@ export default function App() {
         } catch (cancelError) {
           console.error('Could not roll back partially scheduled native alarms.', cancelError);
         }
-        try {
-          await enablePushNotifications(user.id);
-          setDataError('زمان‌بندی آلارم بومی انجام نشد؛ یادآوری وب برای این دستگاه دوباره فعال شد.');
-        } catch (pushError) {
-          setDataError(pushError instanceof Error
-            ? `آلارم بومی و یادآوری وب هر دو نیاز به بررسی دارند: ${pushError.message}`
-            : 'آلارم بومی و یادآوری وب هر دو نیاز به بررسی دارند.');
+        if (isPushSupported()) {
+          try {
+            await enablePushNotifications(user.id);
+            setDataError('زمان‌بندی آلارم بومی انجام نشد؛ یادآوری وب برای این دستگاه دوباره فعال شد.');
+          } catch (pushError) {
+            setDataError(pushError instanceof Error
+              ? `آلارم بومی و یادآوری وب هر دو نیاز به بررسی دارند: ${pushError.message}`
+              : 'آلارم بومی و یادآوری وب هر دو نیاز به بررسی دارند.');
+          }
+        } else {
+          setDataError('زمان‌بندی آلارم بومی انجام نشد و Web Push در این محیط پشتیبانی نمی‌شود؛ تنظیمات آلارم و مجوز AlarmKit را بررسی کن.');
         }
       }
     }).catch((error: unknown) => {
