@@ -22,6 +22,7 @@ enum NativeAlarmSessionStore {
     private static let account = "supabase-session"
 
     static func save(_ session: MedTrackSession) throws {
+        if let current = try? load(), current.expiresAt > session.expiresAt { return }
         let data = try JSONEncoder().encode(session)
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
