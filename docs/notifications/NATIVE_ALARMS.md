@@ -2,7 +2,7 @@
 
 ## Decision
 
-Keep Web Push for browsers and desktops. On iOS 26+, use a native SwiftUI host and Apple's AlarmKit so alarms are scheduled by the operating system rather than relying on a web page or service worker.
+Keep Web Push for browsers and desktops. On iOS 26.1+, use a native SwiftUI host and Apple's AlarmKit so alarms are scheduled by the operating system rather than relying on a web page or service worker.
 
 The native app lives in `native/ios/WangerMedTrack.xcodeproj`. It loads the existing GitHub Pages app in WKWebView and injects a narrow native bridge. A WidgetKit extension renders the AlarmKit countdown and paused states; the web product remains the shared UI and data layer.
 
