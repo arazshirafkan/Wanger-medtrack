@@ -65,7 +65,8 @@ export async function enablePushNotifications(userId: string): Promise<void> {
   if (!window.isSecureContext) throw new Error('اعلان‌ها فقط در اتصال امن HTTPS فعال می‌شوند.');
 
   const previous = await getReminderPreferences(userId);
-  const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+  // Public VAPID key is safe to ship to the browser; keep an env override for key rotation.
+  const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY || 'BG8xWm5X0VV_aX0GBNpIgpj9XLk7zQa6GNdZ1o4cWYNbvaH0pwnsoM_x5RrULJSz0nEeqvRIutCSq49dhfzO9Ac';
   if (!publicKey) throw new Error('کلید عمومی اعلان هنوز در تنظیمات انتشار قرار نگرفته است.');
 
   const permission = await Notification.requestPermission();
