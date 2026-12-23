@@ -33,11 +33,17 @@ describe('loadDoseHistory', () => {
     }));
     const occurrenceQuery = queryResult(occurrenceRows);
     const medicationQuery = queryResult([{ id: 'medication-1', display_name: 'Medication A' }]);
-    from.mockImplementation((table: string) => {
+    const tableSequence = [
+      'dose_events', 'dose_events',
+      'dose_occurrences', 'dose_occurrences', 'dose_occurrences',
+      'medications',
+    ];
+    from.mockImplementation(() => {
+      const table = tableSequence.shift();
       if (table === 'dose_events') return eventQueries.shift();
       if (table === 'dose_occurrences') return occurrenceQuery;
       if (table === 'medications') return medicationQuery;
-      throw new Error(`Unexpected table: ${table}`);
+      throw new Error(`Unexpected query sequence: ${String(table)}`);
     });
 
     const rows = await loadDoseHistory('user-1');
