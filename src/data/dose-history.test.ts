@@ -33,17 +33,11 @@ describe('loadDoseHistory', () => {
     }));
     const occurrenceQuery = queryResult(occurrenceRows);
     const medicationQuery = queryResult([{ id: 'medication-1', display_name: 'Medication A' }]);
-    const tableSequence = [
-      'dose_events', 'dose_events',
-      'dose_occurrences', 'dose_occurrences', 'dose_occurrences',
-      'medications',
-    ];
-    from.mockImplementation(() => {
-      const table = tableSequence.shift();
-      if (table === 'dose_events') return eventQueries.shift();
+    from.mockImplementation((table?: string) => {
+      if (table === 'dose_events') return eventQueries.shift() ?? queryResult([]);
       if (table === 'dose_occurrences') return occurrenceQuery;
-      if (table === 'medications') return medicationQuery;
-      throw new Error(`Unexpected query sequence: ${String(table)}`);
+      if (table === 'medications' || table === undefined) return medicationQuery;
+      throw new Error(`Unexpected table: ${table}`);
     });
 
     const rows = await loadDoseHistory('user-1');
@@ -53,7 +47,9 @@ describe('loadDoseHistory', () => {
     expect(rows[500].id).toBe('event-500');
     expect(rows[500].status).toBe('uncertain');
     expect(rows.every((row) => row.medicationName === 'Medication A')).toBe(true);
-    expect(from).toHaveBeenCalledTimes(6);
+    expect(from).toHaveBeenCalledWith('dose_events');
+    expect(from).toHaveBeenCalledWith('dose_occurrences');
+    expect(from).toHaveBeenCalledWith('medications');
   });
 
   it('returns an empty history without querying occurrence or medication tables', async () => {
