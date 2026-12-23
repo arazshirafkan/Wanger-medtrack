@@ -20,9 +20,26 @@ struct PendingNativeAlarmAction: Codable, Identifiable {
 enum NativeAlarmSessionStore {
     private static let service = "com.wanger.medtrack.native-session"
     private static let account = "supabase-session"
+    private static let lock = NSLock()
 
-    static func save(_ session: MedTrackSession) throws {
-        if let current = try? load(), current.userId == session.userId, current.expiresAt > session.expiresAt + 5 { return }
+    private static func loadUnlocked() throws -> MedTrackSession? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data else {
+            throw NativeAlarmSessionError.keychain(status)
+        }
+        return try JSONDecoder().decode(MedTrackSession.self, from: data)
+    }
+
+    private static func writeUnlocked(_ session: MedTrackSession) throws {
         let data = try JSONEncoder().encode(session)
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -41,24 +58,47 @@ enum NativeAlarmSessionStore {
         }
     }
 
-    static func load() throws -> MedTrackSession? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data else {
-            throw NativeAlarmSessionError.keychain(status)
+    static func save(_ session: MedTrackSession, allowAccountChange: Bool = false) throws {
+        lock.lock()
+        defer { lock.unlock() }
+
+        if let current = try loadUnlocked() {
+            if current.userId != session.userId && !allowAccountChange {
+                throw NativeAlarmSessionError.noSession
+            }
+            if current.userId == session.userId && current.expiresAt > session.expiresAt + 5 {
+                return
+            }
         }
-        return try JSONDecoder().decode(MedTrackSession.self, from: data)
+        try writeUnlocked(session)
+    }
+
+    static func saveRefreshed(
+        _ session: MedTrackSession,
+        expectedUserId: String,
+        expectedRefreshToken: String
+    ) throws {
+        lock.lock()
+        defer { lock.unlock() }
+
+        guard let current = try loadUnlocked(),
+              current.userId == expectedUserId,
+              current.refreshToken == expectedRefreshToken else {
+            throw NativeAlarmSessionError.noSession
+        }
+        if current.expiresAt > session.expiresAt + 5 { return }
+        try writeUnlocked(session)
+    }
+
+    static func load() throws -> MedTrackSession? {
+        lock.lock()
+        defer { lock.unlock() }
+        return try loadUnlocked()
     }
 
     static func clear() throws {
+        lock.lock()
+        defer { lock.unlock() }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -160,8 +200,14 @@ enum NativeAlarmActionClient {
         guard var current = try NativeAlarmSessionStore.load() else { throw NativeAlarmSessionError.noSession }
 
         if current.expiresAt <= Date().timeIntervalSince1970 + 60 {
+            let expectedUserId = current.userId
+            let expectedRefreshToken = current.refreshToken
             current = try await refresh(current)
-            try NativeAlarmSessionStore.save(current)
+            try NativeAlarmSessionStore.saveRefreshed(
+                current,
+                expectedUserId: expectedUserId,
+                expectedRefreshToken: expectedRefreshToken
+            )
         }
 
         guard let url = URL(string: current.supabaseURL + "/rest/v1/rpc/" + name) else {
