@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   ios-simulator-build:
-    runs-on: macos-26
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Show Xcode version
@@ -43,3 +43,12 @@ jobs:
             -derivedDataPath build/ios-derived \
             CODE_SIGNING_ALLOWED=NO \
             build
+      - name: Package simulator app
+        run: |
+          cd build/ios-derived/Build/Products/Debug-iphonesimulator
+          ditto -c -k --sequesterRsrc --keepParent WangerMedTrack.app "$GITHUB_WORKSPACE/WangerMedTrack-iOS-Simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wanger-medtrack-ios-simulator-app
+          path: WangerMedTrack-iOS-Simulator.zip
+          retention-days: 7
