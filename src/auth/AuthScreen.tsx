@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from './AuthProvider';
 
 export default function AuthScreen() {
-  const { signInWithGoogle } = useAuth();
+  const { signInWithGoogle, authError } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -32,7 +32,7 @@ export default function AuthScreen() {
         <button className="primary-button auth-button" onClick={handleSignIn} disabled={busy}>
           {busy ? 'در حال انتقال به Google…' : 'ادامه با Google'}
         </button>
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        {(error || authError) && <p className="auth-error" role="alert">{error || authError}</p>}
         <small>اتصال امن با Supabase Auth · ورود با جریان PKCE</small>
       </section>
     </main>
