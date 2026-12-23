@@ -135,6 +135,21 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 "expiresAt": session.expiresAt
             ]]
 
+        case "queuePendingAction":
+            guard let occurrenceId = args["occurrenceId"] as? String,
+                  let action = args["action"] as? String,
+                  ["taken", "snooze", "prompt"].contains(action),
+                  let idempotencyKey = args["idempotencyKey"] as? String else {
+                throw BridgeError.invalidArguments
+            }
+            NativeAlarmActionQueue.append(PendingNativeAlarmAction(
+                id: idempotencyKey,
+                occurrenceId: occurrenceId,
+                action: action,
+                idempotencyKey: idempotencyKey
+            ))
+            return ["queued": true]
+
         case "getPendingActions":
             return ["actions": NativeAlarmActionQueue.load().map {
                 [
