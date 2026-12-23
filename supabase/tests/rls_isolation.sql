@@ -401,7 +401,7 @@ select set_config('request.jwt.claim.sub', '', true);
 update public.access_grants set revoked_at = now()
  where id = current_setting('test.caregiver_decline_grant_id')::uuid;
 insert into public.access_grants (
-  id, owner_user_id, grantee_user_id, grantee_label, scopes, expires_at, created_at
+  id, owner_user_id, grantee_user_id, grantee_label, scopes, expires_at, accepted_at, created_at
 ) values (
   '60000000-0000-4000-8000-000000000004',
   '10000000-0000-4000-8000-000000000001',
@@ -409,6 +409,16 @@ insert into public.access_grants (
   'medtrack-c@example.invalid',
   array['appointments:read'],
   now() - interval '1 day',
+  now() - interval '2 days',
+  now() - interval '2 days'
+), (
+  '60000000-0000-4000-8000-000000000005',
+  '10000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000004',
+  'medtrack-c@example.invalid',
+  array['medications:read'],
+  now() - interval '1 day',
+  null,
   now() - interval '2 days'
 );
 
@@ -417,12 +427,13 @@ select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004
 
 do $phase7$
 begin
-  if (select count(*) from public.appointments where user_id = '10000000-0000-4000-8000-000000000001') <> 0 then
+  if (select count(*) from public.appointments where user_id = '10000000-0000-4000-8000-000000000001') <> 0
+      or public.has_active_access('10000000-0000-4000-8000-000000000001', 'appointments:read') then
     raise exception 'Caregiver expiry failure: expired accepted grant exposed owner data';
   end if;
   begin
-    perform public.accept_caregiver_access('60000000-0000-4000-8000-000000000004');
-    raise exception 'Caregiver expiry failure: expired invitation was accepted';
+    perform public.accept_caregiver_access('60000000-0000-4000-8000-000000000005');
+    raise exception 'Caregiver expiry failure: expired pending invitation was accepted';
   exception when check_violation then null;
   end;
 end; $phase7$;
