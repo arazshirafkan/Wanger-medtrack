@@ -236,7 +236,7 @@ begin
   if not found then raise exception 'Measurement CRUD failure: owner could not delete measurement'; end if;
 end; $phase5$;
 
-do $
+do $phase5$
 declare v_grant_id uuid;
 begin
   begin
@@ -256,7 +256,7 @@ begin
     now() + interval '30 days'
   ) into v_grant_id;
   perform set_config('test.caregiver_grant_id', v_grant_id::text, true);
-end; $$;
+end; $phase5$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
