@@ -28,7 +28,13 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
     }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        webView?.window ?? UIWindow()
+        if let window = webView?.window { return window }
+        guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first else {
+            fatalError("MedTrack requires an active window scene for secure sign-in.")
+        }
+        return scene.windows.first ?? UIWindow(windowScene: scene)
     }
 
     @MainActor
@@ -56,11 +62,21 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 textColor: .white,
                 systemImageName: "repeat"
             )
-            let alert = AlarmPresentation.Alert(
-                title: "وقت دارو",
-                secondaryButton: snoozeButton,
-                secondaryButtonBehavior: .countdown
-            )
+            let alert: AlarmPresentation.Alert
+            if #available(iOS 26.1, *) {
+                alert = AlarmPresentation.Alert(
+                    title: "وقت دارو",
+                    secondaryButton: snoozeButton,
+                    secondaryButtonBehavior: .countdown
+                )
+            } else {
+                alert = AlarmPresentation.Alert(
+                    title: "وقت دارو",
+                    stopButton: .stopButton,
+                    secondaryButton: snoozeButton,
+                    secondaryButtonBehavior: .countdown
+                )
+            }
             let countdown = AlarmPresentation.Countdown(title: "تکرار یادآوری دارو")
             let attributes = AlarmAttributes<MedTrackAlarmMetadata>(
                 presentation: AlarmPresentation(alert: alert, countdown: countdown),
@@ -79,7 +95,7 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 NativeAlarmScheduleStore.insert(occurrenceId)
                 return ["scheduled": true, "alreadyScheduled": true, "occurrenceId": occurrenceId]
             }
-            try await AlarmManager.shared.schedule(id: id, configuration: configuration)
+            _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
             NativeAlarmScheduleStore.insert(occurrenceId)
             return ["scheduled": true, "occurrenceId": occurrenceId]
 
