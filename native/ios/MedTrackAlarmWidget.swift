@@ -3,7 +3,7 @@ import AlarmKit
 import SwiftUI
 import WidgetKit
 
-@available(iOSApplicationExtension 26.0, *)
+@available(iOSApplicationExtension 26.1, *)
 struct MedTrackAlarmLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AlarmAttributes<MedTrackAlarmMetadata>.self) { context in
@@ -68,7 +68,7 @@ struct MedTrackAlarmLiveActivity: Widget {
     }
 }
 
-@available(iOSApplicationExtension 26.0, *)
+@available(iOSApplicationExtension 26.1, *)
 @main
 struct MedTrackWidgetBundle: WidgetBundle {
     var body: some Widget {
