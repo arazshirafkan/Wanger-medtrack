@@ -45,4 +45,4 @@ Generate a VAPID key pair with a trusted Web Push tooling installation. The publ
 
 ## Not yet live-verified
 
-No dedicated MedTrack Supabase project has been provisioned, no VAPID keys have been created, and no cron schedule has been configured. Until those account-level steps are complete, the interface can manage configuration only after the backend exists; actual push delivery is not active.
+The dedicated MedTrack Supabase project is provisioned and active, but live push delivery is not yet activated. VAPID keys, the required Edge Function secrets, the deployed reminder worker, a recurring scheduler, and end-to-end browser/device delivery acceptance still need to be completed. Do not treat the presence of the subscription UI or worker source code as proof that reminders are being delivered.
