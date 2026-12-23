@@ -100,6 +100,27 @@ end;
 $block$;
 reset role;
 
+-- Archived medication schedules cannot receive another native snooze.
+update public.medications
+set status = 'archived', archived_at = now()
+where id = '11111111-1111-4111-8111-111111111111';
+set local role authenticated;
+set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+do $block$
+begin
+  begin
+    perform public.record_native_alarm_snooze(
+      '55555555-5555-4555-8555-555555555555',
+      '88888888-8888-4888-8888-888888888888'
+    );
+    raise exception 'Native snooze unexpectedly succeeded for an archived medication';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$block$;
+reset role;
+
 -- Another authenticated user cannot snooze someone else's occurrence.
 set local role authenticated;
 set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
