@@ -1,59 +1,79 @@
-# Operational Activation Phases 1–3 — Closure Record
+# Operational Activation Phases 1–4 — Closure and Handoff Record
 
 Updated: 2026-12-23
 
-This document tracks the operational activation sequence agreed for Wanger MedTrack. It is separate from the product-development roadmap phases in `ROADMAP.md`.
+This document tracks the operational activation sequence agreed for Wanger MedTrack. It is separate from the product-development roadmap phases in `docs/ROADMAP.md`.
 
 ## Phase 1 — Accounts and access
 
 **Status: completed for project provisioning and baseline access controls.**
 
 Verified against the connected Supabase project:
-- Project `wanger-medtrack` (`qjuqhticwgpmpcibtxam`) is `ACTIVE_HEALTHY` in `eu-central-1`.
+- Project `wanger-medtrack` (`qjuqhticwgpmpcibtxam`) is active in `eu-central-1`.
 - All 7 repository migrations are present in the live migration history.
 - All 18 application tables in the `public` schema have RLS enabled.
 - The `medical-documents` Storage bucket exists, is private, and limits uploads to 20 MiB and PDF/JPEG/PNG/WebP.
-- The connected Supabase organization contains the dedicated MedTrack project; no second project was created.
 - The seven application SECURITY DEFINER RPCs reviewed for this phase have explicit `auth.uid()` checks and the observed ACL grants execution to `authenticated` and `service_role`, not `anon`. They remain in the broader security-audit backlog because the Supabase advisor flags authenticated execution.
 
-**Not a production-security certification:** the remaining Supabase security findings, backup/restore validation, and two-user live RLS acceptance remain release gates. Do not enter real health information yet.
+**Scope limitation:** this is not a production-security certification. Remaining security findings, backup/restore validation, and two-user live RLS acceptance remain release gates. Do not enter real health information yet.
 
 ## Phase 2 — Publication and domain
 
-**Status: deployment pipeline completed; owner-confirmed Pages source configuration.**
+**Status: closed for Pages configuration and automated deployment.**
 
-- The repository owner confirmed GitHub Pages **Source = GitHub Actions** was already configured.
-- The deployment workflow completed successfully on `main`, commit `77ff0adce7a084842127cfc8c241517808901a78`.
-- The build, production-artifact checks, Pages artifact upload, and deploy job all passed.
+- The repository owner confirmed GitHub Pages **Source = GitHub Actions**.
+- Build, production-artifact checks, Pages artifact upload, and deploy jobs passed.
 - The production build uses the `/wanger-medtrack/` base path and emits the manifest and favicon.
-
-The connected GitHub integration does not expose the Pages settings endpoint, and the web reader could not fetch the deployed site. Therefore the successful GitHub deployment is verified, but a fresh browser smoke test of the public URL and its assets is not independently recorded here.
+- The deployed app was opened and used by the owner for the live authentication acceptance test recorded in Phase 3 below.
 
 ## Phase 3 — Authentication
 
-**Status: Google provider and Supabase OAuth account creation verified; public OAuth release still gated.**
+**Status: CLOSED — live production browser acceptance passed on 2026-12-23.**
 
-- The application uses Supabase Auth with Google and PKCE.
+Implementation and configuration:
+- Supabase Auth with Google OAuth and PKCE is enabled.
 - The callback handler manually exchanges the authorization code, handles errors, and avoids duplicate exchange under React StrictMode.
-- The live Supabase Auth database currently contains 3 Google identity records. This confirms successful Google-provider identity creation in the project.
 - The production redirect is the GitHub Pages app URL; local development uses the same local origin that created the PKCE verifier.
+- The Google OAuth consent-screen Branding configuration was completed sufficiently for the owner to enable publishing; the owner confirmed that the Publish action was no longer disabled.
 
-**Remaining release checks:**
-1. The last recorded Google OAuth consent-screen state was **Testing**. The account owner must verify the current state and publish the OAuth app to **In production** before unrestricted public sign-in. If it remains in Testing, only configured test users can authenticate.
-2. Confirm Supabase Auth URL Configuration contains the production Site URL and exact production redirect URL, plus localhost only if local testing is needed. Google provider identity records prove that OAuth has worked for existing users, but do not prove the full allowlist is correct for every deployment.
-3. Complete one fresh browser test from the published app: sign in with Google, land back on the MedTrack app, confirm the signed-in state survives a refresh, then sign out. No secret or token should be copied into chat.
+The owner completed and explicitly confirmed all four acceptance checks on the published site:
+1. Google sign-in succeeds.
+2. The signed-in session remains active after a full page refresh.
+3. The visible **Sign out** action successfully signs the user out.
+4. After another refresh, the user remains signed out and is not silently authenticated again.
+
+The Sign out action was added to the responsive page header so it is available on mobile as well as desktop. Changes were committed in `bf973d7fc98bb24a8589abd3af83ac7809dc1e06` and `b4142b2e6ab87d79f6e0f31663ead998e906f316`.
+
+**Closure decision:** the operational authentication phase is complete for the tested Google sign-in/session persistence/sign-out flow. This does not certify every OAuth edge case, account recovery, multi-account switching, or the full security of the application.
+
+## Phase 4 — Notifications
+
+**Status: IN PROGRESS — implementation exists; live push activation and device acceptance remain.**
+
+The repository contains the Web Push subscription UI, reminder queue schema/trigger, and `process-reminders` Edge Function. To activate delivery, the project still needs:
+- VAPID public/private key pair and server-side secrets.
+- The public VAPID key in the GitHub Pages build configuration.
+- Required Edge Function secrets and deployment verification.
+- A trusted recurring scheduler using the separate `REMINDER_WORKER_SECRET`.
+- Owner acceptance on a supported browser/device: grant permission, subscribe, verify stored subscription, receive a test reminder, and verify opt-out/revocation.
+
+Do not place VAPID private keys, service-role keys, or scheduler secrets in browser variables or Git. Notifications must remain opt-in and must not expose medication names or health details.
+
+## Current release gates
+
+- Live two-user RLS and Storage acceptance.
+- Backup/restore drill.
+- Broader security and privacy review.
+- Live reminder delivery and failure/retry testing.
+- AI provider configuration and safety/privacy review.
+- Export/deletion acceptance and accessibility review.
+
+The application remains unsuitable for real health data until the applicable production-readiness gates are completed.
 
 ## Evidence
 
-- Latest CI: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51301203431
-- Latest database security tests: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51301203332
-- Latest Pages deployment: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51301203194
+- Latest CI: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51317410187
+- Latest database security tests: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51317410199
+- Latest Pages deployment: https://github.com/arazshirafkan/wanger-medtrack/actions/runs/51317410263
+- Sign-out UI implementation commit: https://github.com/arazshirafkan/wanger-medtrack/commit/b4142b2e6ab87d79f6e0f31663ead998e906f316
 - Supabase project: `qjuqhticwgpmpcibtxam`
-
-## Final closure decision
-
-- Phase 1: closed for provisioning and baseline account/access setup.
-- Phase 2: closed for Pages configuration as owner-confirmed and for automated deployment.
-- Phase 3: Google OAuth integration is operational for existing Google identities, but public authentication is not fully closed until the consent-screen audience and one fresh browser sign-in/session-refresh/sign-out cycle are verified.
-
-The application remains unsuitable for real health data until the separate security, backup/restore, and production-readiness gates are completed.
