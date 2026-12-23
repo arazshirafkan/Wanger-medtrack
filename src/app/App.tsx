@@ -3,8 +3,8 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } 
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
-import { snoozeDoseReminder } from '../data/notifications';
-import { disableNativeDoseAlarms, getNativeAlarmAuthorization, syncNativeDoseAlarms } from '../data/native-alarms';
+import { recordNativeAlarmSnooze, snoozeDoseReminder } from '../data/notifications';
+import { acknowledgeNativeAlarmAction, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
@@ -77,6 +77,7 @@ export default function App() {
   const [reminderPromptId, setReminderPromptId] = useState<string | null>(null);
   const [nativeAlarmPermissionRevision, setNativeAlarmPermissionRevision] = useState(0);
   const handledNotificationActions = useRef(new Set<string>());
+  const handledNativeAlarmActions = useRef(new Set<string>());
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [editingMedicationId, setEditingMedicationId] = useState<string | null>(null);
   const [medicationEditDraft, setMedicationEditDraft] = useState({ name: '', strength: '', instructions: '', schedule: '' });
@@ -182,6 +183,56 @@ export default function App() {
     });
     return () => { active = false; };
   }, [configured, user, doseOccurrences, events, nativeAlarmPermissionRevision]);
+
+  useEffect(() => {
+    if (!configured || !user) return;
+    let active = true;
+    const processPendingActions = async () => {
+      const actions = await getPendingNativeAlarmActions();
+      let changed = false;
+      for (const action of actions) {
+        if (!active || handledNativeAlarmActions.current.has(action.id)) continue;
+        handledNativeAlarmActions.current.add(action.id);
+        try {
+          if (action.action === 'taken') {
+            await saveDoseEvent(
+              action.occurrenceId,
+              'taken',
+              action.idempotencyKey,
+              'native_alarm_action:taken',
+            );
+          } else {
+            await recordNativeAlarmSnooze(action.occurrenceId, action.idempotencyKey);
+          }
+          await acknowledgeNativeAlarmAction(action.id);
+          changed = true;
+        } catch (error) {
+          handledNativeAlarmActions.current.delete(action.id);
+          setDataError(error instanceof Error
+            ? `همگام‌سازی پاسخ آلارم بومی انجام نشد: ${error.message}`
+            : 'همگام‌سازی پاسخ آلارم بومی انجام نشد.');
+        }
+      }
+      if (active && changed) {
+        const workspace = await loadWorkspace(user.id);
+        if (!active) return;
+        setMedications(workspace.medications);
+        setAppointments(workspace.appointments);
+        setMeasurements(workspace.measurements);
+        setDoseOccurrences(workspace.doseOccurrences);
+        setEvents(workspace.doseEvents);
+      }
+    };
+    const onResume = () => { void processPendingActions(); };
+    void processPendingActions();
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, [configured, user]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
