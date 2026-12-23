@@ -25,7 +25,8 @@ insert into public.dose_occurrences (id, medication_id, schedule_version_id, use
 values
   ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '1 minute', 'UTC'),
   ('44444444-4444-4444-8444-444444444444', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '2 minutes', 'UTC'),
-  ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '3 minutes', 'UTC');
+  ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '3 minutes', 'UTC'),
+  ('66666666-6666-4666-8666-666666666666', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '4 minutes', 'UTC');
 
 set local role authenticated;
 set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -58,6 +59,46 @@ begin
   if action_count <> 1 then
     raise exception 'Expected one native snooze audit row, got %', action_count;
   end if;
+end;
+$block$;
+reset role;
+
+-- Native Stop records a single taken event and is idempotent on retry.
+set local role authenticated;
+set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+do $block$
+declare
+  first_event uuid;
+  retry_event uuid;
+  event_count integer;
+begin
+  first_event := public.record_native_alarm_taken(
+    '66666666-6666-4666-8666-666666666666',
+    '99999999-9999-4999-8999-999999999999'
+  );
+  retry_event := public.record_native_alarm_taken(
+    '66666666-6666-4666-8666-666666666666',
+    '99999999-9999-4999-8999-999999999999'
+  );
+  if first_event <> retry_event then
+    raise exception 'Repeated native taken action did not return the same event';
+  end if;
+  select count(*) into event_count
+  from public.dose_events
+  where occurrence_id = '66666666-6666-4666-8666-666666666666'
+    and user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  if event_count <> 1 then
+    raise exception 'Expected one native taken event, got %', event_count;
+  end if;
+  begin
+    perform public.record_native_alarm_taken(
+      '66666666-6666-4666-8666-666666666666',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    );
+    raise exception 'A second native taken action with a different key unexpectedly succeeded';
+  exception when check_violation then
+    null;
+  end;
 end;
 $block$;
 reset role;
