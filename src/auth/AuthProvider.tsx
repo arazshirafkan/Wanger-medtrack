@@ -1,21 +1,41 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+
+const PRODUCTION_APP_URL = 'https://arazshirafkan.github.io/wanger-medtrack/';
 
 interface AuthContextValue {
   configured: boolean;
   loading: boolean;
   session: Session | null;
   user: User | null;
+  authError: string;
   signInWithGoogle: () => Promise<string | null>;
   signOut: () => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function getOAuthRedirectUrl() {
+  // Keep local PKCE verification on the same origin that created its verifier.
+  // Production always returns to the canonical GitHub Pages deployment.
+  if (['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    return new URL('/', window.location.origin).toString();
+  }
+  return PRODUCTION_APP_URL;
+}
+
+function cleanCallbackUrl() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('code');
+  window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [authError, setAuthError] = useState('');
+  const callbackStarted = useRef(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -24,19 +44,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let mounted = true;
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (mounted) {
-        setSession(nextSession);
-        setLoading(false);
-      }
-    });
+    const callbackCode = new URLSearchParams(window.location.search).get('code');
+    const callbackParams = new URLSearchParams(window.location.hash.slice(1));
+    const returnedError = callbackParams.get('error_description') || callbackParams.get('error');
 
-    void supabase.auth.getSession().then(({ data, error }) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
-      if (error) setSession(null);
-      else setSession(data.session);
+      if (callbackCode && event === 'INITIAL_SESSION') return;
+      setSession(nextSession);
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') setAuthError('');
       setLoading(false);
     });
+
+    if (callbackCode && !callbackStarted.current) {
+      callbackStarted.current = true;
+      setLoading(true);
+      void supabase.auth.exchangeCodeForSession(callbackCode).then(({ data, error }) => {
+        if (!mounted) return;
+        if (error) {
+          setSession(null);
+          setAuthError(`تکمیل ورود ناموفق بود: ${error.message}. دوباره از صفحه اصلی وارد شو.`);
+        } else {
+          setSession(data.session);
+          setAuthError('');
+        }
+        cleanCallbackUrl();
+        setLoading(false);
+      }).catch((error: unknown) => {
+        if (!mounted) return;
+        setSession(null);
+        setAuthError(error instanceof Error ? error.message : 'تبادل کد ورود ناموفق بود. دوباره تلاش کن.');
+        cleanCallbackUrl();
+        setLoading(false);
+      });
+    } else if (returnedError) {
+      setAuthError(returnedError);
+      cleanCallbackUrl();
+      setLoading(false);
+    } else {
+      void supabase.auth.getSession().then(({ data, error }) => {
+        if (!mounted) return;
+        if (error) {
+          setSession(null);
+          setAuthError(error.message);
+        } else {
+          setSession(data.session);
+        }
+        setLoading(false);
+      }).catch((error: unknown) => {
+        if (!mounted) return;
+        setSession(null);
+        setAuthError(error instanceof Error ? error.message : 'بررسی نشست ورود ناموفق بود.');
+        setLoading(false);
+      });
+    }
 
     return () => {
       mounted = false;
@@ -49,12 +110,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     session,
     user: session?.user ?? null,
+    authError,
     signInWithGoogle: async () => {
       if (!supabase) return 'اتصال پایگاه هویت پیکربندی نشده است.';
-      const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
+      setAuthError('');
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo },
+        options: { redirectTo: getOAuthRedirectUrl() },
       });
       return error?.message ?? null;
     },
@@ -63,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.signOut();
       return error?.message ?? null;
     },
-  }), [loading, session]);
+  }), [authError, loading, session]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
