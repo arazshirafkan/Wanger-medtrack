@@ -93,21 +93,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cleanCallbackUrl();
       setLoading(false);
     } else {
-      void supabase.auth.getSession().then(({ data, error }) => {
-        if (!mounted) return;
-        if (error) {
+      void (async () => {
+        try {
+          const { data, error } = await supabase.auth.getSession();
+          if (error) throw error;
+          let restoredSession = data.session;
+          const native = nativeAlarmPlugin();
+          if (native) {
+            const nativeSession = (await native.getSession()).session;
+            if (nativeSession && (!restoredSession || nativeSession.expiresAt > (restoredSession.expires_at ?? 0))) {
+              const restored = await supabase.auth.setSession({
+                access_token: nativeSession.accessToken,
+                refresh_token: nativeSession.refreshToken,
+              });
+              if (restored.error) throw restored.error;
+              restoredSession = restored.data.session;
+            }
+          }
+          if (!mounted) return;
+          setSession(restoredSession);
+          setLoading(false);
+        } catch (error: unknown) {
+          if (!mounted) return;
           setSession(null);
-          setAuthError(error.message);
-        } else {
-          setSession(data.session);
+          setAuthError(error instanceof Error ? error.message : 'بررسی نشست ورود ناموفق بود.');
+          setLoading(false);
         }
-        setLoading(false);
-      }).catch((error: unknown) => {
-        if (!mounted) return;
-        setSession(null);
-        setAuthError(error instanceof Error ? error.message : 'بررسی نشست ورود ناموفق بود.');
-        setLoading(false);
-      });
+      })();
     }
 
     return () => {
