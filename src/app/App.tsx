@@ -230,21 +230,31 @@ export default function App() {
         if (!active || handledNativeAlarmActions.current.has(action.id)) continue;
         handledNativeAlarmActions.current.add(action.id);
         try {
-          if (action.action === 'taken') {
-            const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
-            if (!recorded) {
-              setDataError('این نوبت قبلاً وضعیت دارد؛ برای جلوگیری از ثبت تکراری، پاسخ قدیمی آلارم نادیده گرفته شد.');
+          if (action.action === 'prompt') {
+            setReminderPromptId(action.occurrenceId);
+          } else if (action.action === 'taken') {
+            try {
+              await saveDoseEvent(
+                action.occurrenceId,
+                'taken',
+                action.idempotencyKey,
+                'native_alarm_action:taken',
+              );
+              changed = true;
+            } catch (error) {
+              if (!isTerminalNativeAlarmActionError(error)) throw error;
+              setDataError('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
             }
           } else {
             try {
               await recordNativeAlarmSnooze(action.occurrenceId, action.idempotencyKey);
+              changed = true;
             } catch (error) {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
               setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ تعویق قدیمی آلارم حذف شد.');
             }
           }
           await acknowledgeNativeAlarmAction(action.id);
-          changed = true;
         } catch (error) {
           handledNativeAlarmActions.current.delete(action.id);
           setDataError(error instanceof Error
