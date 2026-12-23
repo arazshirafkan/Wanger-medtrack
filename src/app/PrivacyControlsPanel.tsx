@@ -49,7 +49,12 @@ export default function PrivacyControlsPanel({ userId }: { userId: string }) {
       });
       if (functionError) throw functionError;
 
-      // The account is gone: remove its Keychain session and queued offline actions.
+      // The account is gone: clear the browser session, Keychain session, and queued offline actions.
+      try {
+        await supabase.auth.signOut({ scope: 'local' });
+      } catch (browserSessionError) {
+        console.error('The account was deleted, but the local browser session could not be cleared.', browserSessionError);
+      }
       try {
         await native?.clearSession();
       } catch (sessionError) {
