@@ -256,11 +256,13 @@ Deno.serve(async (request: Request) => {
           endpoint: subscription.endpoint,
           keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret },
         }, JSON.stringify({
-          title: "یادآوری Wanger MedTrack",
-          body: "زمان یک رویداد ثبت‌شده در برنامه سلامت توست.",
+          title: "وقت دارو",
+          body: "زمان نوبت ثبت‌شده مصرف دارو رسیده است. برای ثبت وضعیت، یکی از گزینه‌ها را انتخاب کن.",
           url: Deno.env.get("APP_BASE_URL") ?? "./",
+          occurrence_id: job.occurrence_id,
           tag: "medtrack-" + (job.occurrence_id ?? job.id),
-        }), { TTL: 300, urgency: "normal" });
+          timestamp: Date.parse(job.scheduled_for),
+        }), { TTL: 300, urgency: "high" });
 
         accepted = true;
         await recordAttempt(job, "accepted", "web_push_accepted");
