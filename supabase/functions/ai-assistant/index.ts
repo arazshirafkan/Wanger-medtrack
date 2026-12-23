@@ -9,7 +9,12 @@ type AiInput = {
   selectedContext?: string;
 };
 
-type ProviderResult = { text: string; model: string };
+type ProviderResult = {
+  text: string;
+  model: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+};
 
 interface AiProvider {
   generate(input: AiInput): Promise<ProviderResult>;
@@ -17,7 +22,8 @@ interface AiProvider {
 
 const SYSTEM_INSTRUCTIONS = [
   "You are Wanger MedTrack's health-information organizer, not a clinician.",
-  "Allowed tasks: explain general medical terminology in plain language, summarize only user-selected context, and help prepare questions for a qualified clinician.",
+  "Allowed tasks: explain general medical terminology in plain language, summarize or analyze only user-selected context, and help prepare questions for a qualified clinician.",
+  "For analysis, describe only patterns explicitly supported by the supplied text or numbers. Separate observations from unknowns and never infer a diagnosis or clinical risk.",
   "Never diagnose, prescribe, recommend starting/stopping/changing a medicine, calculate a dose, or advise what to do about a missed, late, duplicated, or uncertain dose.",
   "Never provide emergency triage. If the user describes an immediate emergency, tell them to contact local emergency services now.",
   "If the user asks for an individual treatment or dose decision, refuse that part and direct them to their prescriber or pharmacist and the official patient leaflet.",
@@ -73,7 +79,10 @@ class OpenAIResponsesProvider implements AiProvider {
       .trim();
 
     if (!text) throw new Error("AI provider returned no text");
-    return { text, model: this.model };
+    const usage = payload.usage ?? {};
+    const inputTokens = Number.isSafeInteger(usage.input_tokens) ? usage.input_tokens as number : null;
+    const outputTokens = Number.isSafeInteger(usage.output_tokens) ? usage.output_tokens as number : null;
+    return { text, model: this.model, inputTokens, outputTokens };
   }
 }
 
@@ -152,12 +161,13 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Selected context is too long" }, 400, appOrigin);
   }
 
-  if (isProhibitedMedicalRequest(body.message)) {
+  const safetyText = [body.message, body.selectedContext ?? ""].join("\n");
+  if (isProhibitedMedicalRequest(safetyText)) {
     await serviceDb.from("ai_request_audit").insert({
       user_id: authData.user.id, provider: "openai", model: model || "unconfigured",
       task_category: body.task, outcome: "blocked",
     });
-    return json({ blocked: true, text: buildBlockedAiMessage(body.message) }, 200, appOrigin);
+    return json({ blocked: true, text: buildBlockedAiMessage(safetyText) }, 200, appOrigin);
   }
 
   const { data: preferences, error: preferenceError } = await serviceDb
@@ -169,31 +179,43 @@ Deno.serve(async (request: Request) => {
   if (!preferences?.ai_enabled) return json({ error: "AI processing has not been enabled by this user" }, 403, appOrigin);
   if (!openAiKey || !model) return json({ error: "AI provider is not configured" }, 503, appOrigin);
 
+  const inputCharacters = body.message.length + (body.selectedContext?.length ?? 0);
   const { data: auditId, error: reservationError } = await serviceDb.rpc("reserve_ai_request", {
     p_user_id: authData.user.id,
     p_task_category: body.task,
     p_provider: "openai",
     p_model: model,
     p_hourly_limit: 15,
+    p_daily_limit: 50,
+    p_global_daily_limit: 500,
   });
   if (reservationError) return json({ error: "Could not reserve AI request capacity" }, 500, appOrigin);
-  if (!auditId) return json({ error: "Hourly AI request limit reached" }, 429, appOrigin);
+  if (!auditId) {
+    return json({ error: "AI request limit reached. Try again later." }, 429, appOrigin);
+  }
 
   const provider: AiProvider = new OpenAIResponsesProvider(openAiKey, model);
   try {
     const result = await provider.generate(body);
+    const usage = {
+      input_characters: inputCharacters,
+      input_tokens: result.inputTokens,
+      output_tokens: result.outputTokens,
+    };
     if (isProhibitedAiOutput(result.text)) {
-      await serviceDb.from("ai_request_audit").update({ outcome: "blocked" })
+      await serviceDb.from("ai_request_audit").update({ outcome: "blocked", ...usage })
         .eq("id", auditId).eq("user_id", authData.user.id);
       return json({ blocked: true, text: buildBlockedAiMessage(body.message) }, 200, appOrigin);
     }
 
-    await serviceDb.from("ai_request_audit").update({ outcome: "allowed" })
+    await serviceDb.from("ai_request_audit").update({ outcome: "allowed", ...usage })
       .eq("id", auditId).eq("user_id", authData.user.id);
     return json({ text: result.text, provider: "openai", model: result.model }, 200, appOrigin);
   } catch {
-    await serviceDb.from("ai_request_audit").update({ outcome: "error" })
-      .eq("id", auditId).eq("user_id", authData.user.id);
+    await serviceDb.from("ai_request_audit").update({
+      outcome: "error",
+      input_characters: inputCharacters,
+    }).eq("id", auditId).eq("user_id", authData.user.id);
     return json({ error: "AI request could not be completed" }, 502, appOrigin);
   }
 });
