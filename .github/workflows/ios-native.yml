@@ -64,8 +64,27 @@ jobs:
         run: |
           cd build/ios-derived/Build/Products/Debug-iphonesimulator
           ditto -c -k --sequesterRsrc --keepParent WangerMedTrack.app "$GITHUB_WORKSPACE/WangerMedTrack-iOS-Simulator.zip"
+      - name: Build unsigned iPhone app
+        run: |
+          xcodebuild \
+            -project native/ios/WangerMedTrack.xcodeproj \
+            -scheme WangerMedTrack \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build/ios-device-derived \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package unsigned iPhone IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/medtrack-ipa/Payload"
+          ditto "$GITHUB_WORKSPACE/build/ios-device-derived/Build/Products/Release-iphoneos/WangerMedTrack.app" "$RUNNER_TEMP/medtrack-ipa/Payload/WangerMedTrack.app"
+          cd "$RUNNER_TEMP/medtrack-ipa"
+          ditto -c -k --sequesterRsrc --keepParent Payload "$GITHUB_WORKSPACE/WangerMedTrack-unsigned.ipa"
       - uses: actions/upload-artifact@v4
         with:
-          name: wanger-medtrack-ios-simulator-app
-          path: WangerMedTrack-iOS-Simulator.zip
+          name: wanger-medtrack-ios-builds
+          path: |
+            WangerMedTrack-iOS-Simulator.zip
+            WangerMedTrack-unsigned.ipa
           retention-days: 7
