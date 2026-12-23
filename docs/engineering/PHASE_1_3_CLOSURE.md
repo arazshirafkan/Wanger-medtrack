@@ -69,7 +69,7 @@ The web and native reminder paths both preserve exactly two user choices:
 - If the system alarm is stopped but no response is selected, a safety re-alert is scheduled five minutes later.
 - Supabase access/refresh tokens are stored in Keychain. App Intents refresh sessions and queue actions locally if offline; the app retries on foreground and network recovery.
 - Native alarm IDs are reconciled against dose completion, medication status, and schedule-version validity.
-- The current device's Web Push subscription is removed only after native scheduling succeeds. If scheduling or AlarmKit permission fails, Web Push is restored as the fallback.
+- The current device's Web Push subscription is removed only after native scheduling succeeds. If scheduling or AlarmKit permission fails, the existing Web Push subscription remains active as the fallback.
 
 ### Live backend activation
 - Four native-alarm migrations are applied to the live database: `native_alarm_actions`, `guard_native_alarm_schedule`, `native_alarm_taken_action`, and `record_dose_event_conflict_compat`.
@@ -103,7 +103,7 @@ The application remains unsuitable for real health data until the applicable pro
 - Latest reminder snooze migration: `20261223112028_reminder_snooze_and_alarm_actions`
 - Vault-backed worker/scheduler migration: `20261223112426_vault_backed_reminder_worker_schedule`
 - `process-reminders` Edge Function version: 3 (active)
-- Cron job: `wanger-medtrack-reminder-worker` (`* * * * *`)
+- Cron job: `wanger-medtrack-reminder-worker` (every 30 seconds)
 - Supabase project: `qjuqhticwgpmpcibtxam`
 
 
