@@ -4,6 +4,7 @@ import {
   enablePushNotifications,
   getReminderPreferences,
   isPushSupported,
+  removeCurrentDevicePushSubscription,
   updateQuietHours,
 } from '../data/notifications';
 import { areNativeAlarmsEnabled, disableNativeDoseAlarms, getNativeAlarmAuthorization, isNativeAlarmAvailable, requestNativeAlarmAuthorization } from '../data/native-alarms';
@@ -62,10 +63,11 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     setMessage('');
     try {
       const granted = await requestNativeAlarmAuthorization();
+      if (granted) await removeCurrentDevicePushSubscription(userId);
       setNativeAuthorized(granted);
       setNativeEnabled(granted);
       setMessage(granted
-        ? 'مجوز آلارم بومی فعال شد؛ نوبت‌های آینده روی دستگاه زمان‌بندی می‌شوند.'
+        ? 'مجوز آلارم بومی فعال شد؛ نوبت‌های آینده روی دستگاه زمان‌بندی می‌شوند و اشتراک Web Push همین دستگاه برای جلوگیری از اعلان تکراری حذف شد.'
         : 'مجوز آلارم بومی داده نشد. یادآور وب همچنان جداگانه قابل استفاده است.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'فعال‌سازی آلارم بومی انجام نشد.');
