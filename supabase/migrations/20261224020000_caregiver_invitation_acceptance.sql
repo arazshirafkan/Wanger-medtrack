@@ -82,7 +82,7 @@ declare
   ]::text[];
 begin
   if v_owner_id is null then raise exception 'Authentication required' using errcode = '42501'; end if;
-  if v_email is null or v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$' then
+  if v_email is null or v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
     raise exception 'A valid account email is required' using errcode = '23514';
   end if;
   if p_scopes is null or cardinality(p_scopes) = 0 or not (p_scopes <@ v_allowed_scopes) then
