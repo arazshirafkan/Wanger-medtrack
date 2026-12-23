@@ -153,7 +153,7 @@ begin
   end if;
 
 end;
-$;
+$$;
 
 create or replace function public.decline_caregiver_access(p_grant_id uuid)
 returns void
@@ -180,7 +180,7 @@ begin
   end if;
 
 end;
-$;
+$$;
 
 revoke all on function public.accept_caregiver_access(uuid) from public;
 revoke all on function public.decline_caregiver_access(uuid) from public;
@@ -256,7 +256,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.audit_caregiver_grant_decision() from public;
 
