@@ -99,3 +99,38 @@ jobs:
             WangerMedTrack-unsigned.ipa
             medtrack-simulator-smoke.png
           retention-days: 30
+  ios-device-fallback:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.3
+        run: |
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Build unsigned iPhone debug app
+        run: |
+          xcodebuild \
+            -project native/ios/WangerMedTrack.xcodeproj \
+            -scheme WangerMedTrack \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Debug \
+            -derivedDataPath build/ios-device-fallback-derived \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned iPhone IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios-device-fallback-derived/Build/Products/Debug-iphoneos/WangerMedTrack.app Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload WangerMedTrack-unsigned-intel.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wanger-medtrack-ios-builds-intel
+          path: WangerMedTrack-unsigned-intel.ipa
+          retention-days: 30

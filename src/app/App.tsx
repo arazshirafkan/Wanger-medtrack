@@ -2,8 +2,9 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
-import { archiveMedication, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
-import { snoozeDoseReminder } from '../data/notifications';
+import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
+import { enablePushNotifications, isPushSupported, recordNativeAlarmSnooze, recordNativeAlarmTaken, removeCurrentDevicePushSubscription, snoozeDoseReminder } from '../data/notifications';
+import { acknowledgeNativeAlarmAction, areNativeAlarmsEnabled, cancelNativeDoseAlarm, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, isNativeAlarmAvailable, queueNativeAlarmAction, scheduleNativeDoseAlarm, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
@@ -52,6 +53,11 @@ const CaregiverSharingPanel = lazy(() => import('./CaregiverSharingPanel'));
 const PrivacyControlsPanel = lazy(() => import('./PrivacyControlsPanel'));
 const SharedWithMePanel = lazy(() => import('./SharedWithMePanel'));
 
+function isTerminalNativeAlarmActionError(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('code' in error)) return false;
+  return ['23514', '42501'].includes(String(error.code));
+}
+
 function createId() {
   return globalThis.crypto?.randomUUID?.() ?? `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
@@ -71,10 +77,25 @@ export default function App() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [workspaceLoadedUserId, setWorkspaceLoadedUserId] = useState<string | null>(null);
   const [dataError, setDataError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
-  const [reminderPromptId, setReminderPromptId] = useState<string | null>(null);
+  const [reminderPromptQueue, setReminderPromptQueue] = useState<string[]>([]);
+  const reminderPromptId = reminderPromptQueue[0] ?? null;
+
+  function enqueueReminderPrompt(occurrenceId: string) {
+    setReminderPromptQueue((current) => current.includes(occurrenceId) ? current : [...current, occurrenceId]);
+  }
+
+  function dismissReminderPrompt(occurrenceId: string) {
+    setReminderPromptQueue((current) => current[0] === occurrenceId
+      ? current.slice(1)
+      : current.filter((id) => id !== occurrenceId));
+  }
+  const [savingReminderAction, setSavingReminderAction] = useState(false);
+  const [nativeAlarmPermissionRevision, setNativeAlarmPermissionRevision] = useState(0);
   const handledNotificationActions = useRef(new Set<string>());
+  const handledNativeAlarmActions = useRef(new Set<string>());
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [editingMedicationId, setEditingMedicationId] = useState<string | null>(null);
   const [medicationEditDraft, setMedicationEditDraft] = useState({ name: '', strength: '', instructions: '', schedule: '' });
@@ -85,8 +106,12 @@ export default function App() {
   const [measurementDraft, setMeasurementDraft] = useState({ kind: '', value: '', unit: '' });
 
   useEffect(() => {
-    if (!configured || !user) return;
+    if (!configured || !user) {
+      setWorkspaceLoadedUserId(null);
+      return;
+    }
     let active = true;
+    setWorkspaceLoadedUserId(null);
     setWorkspaceLoading(true);
     setDataError('');
     void loadWorkspace(user.id).then((workspace) => {
@@ -96,6 +121,7 @@ export default function App() {
       setMeasurements(workspace.measurements);
       setDoseOccurrences(workspace.doseOccurrences);
       setEvents(workspace.doseEvents);
+      setWorkspaceLoadedUserId(user.id);
     }).catch((error: unknown) => {
       if (active) setDataError(error instanceof Error ? error.message : 'بارگذاری اطلاعات با خطا روبه‌رو شد.');
     }).finally(() => {
@@ -113,7 +139,7 @@ export default function App() {
     if (!occurrenceId) return;
 
     if (!action) {
-      if (url.searchParams.get('medtrack_prompt') === '1') setReminderPromptId(occurrenceId);
+      if (url.searchParams.get('medtrack_prompt') === '1') enqueueReminderPrompt(occurrenceId);
       return;
     }
     if (!actionId || handledNotificationActions.current.has(actionId)) return;
@@ -141,7 +167,7 @@ export default function App() {
         setMeasurements(workspace.measurements);
         setDoseOccurrences(workspace.doseOccurrences);
         setEvents(workspace.doseEvents);
-        setReminderPromptId(null);
+        dismissReminderPrompt(occurrenceId);
         url.searchParams.delete('medtrack_action');
         url.searchParams.delete('occurrence_id');
         url.searchParams.delete('action_id');
@@ -152,6 +178,173 @@ export default function App() {
       }
     })();
   }, [configured, user]);
+
+
+  useEffect(() => {
+    const onNativePermissionChange = () => setNativeAlarmPermissionRevision((value) => value + 1);
+    window.addEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
+    window.addEventListener('online', onNativePermissionChange);
+    window.addEventListener('focus', onNativePermissionChange);
+    return () => {
+      window.removeEventListener('medtrack-native-alarm-permission-changed', onNativePermissionChange);
+      window.removeEventListener('online', onNativePermissionChange);
+      window.removeEventListener('focus', onNativePermissionChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!configured || !user || workspaceLoadedUserId !== user.id) return;
+    let active = true;
+    void getNativeAlarmAuthorization().then(async (status) => {
+      if (!active) return;
+      if (status !== 'authorized') {
+        if (areNativeAlarmsEnabled()) {
+          try {
+            await disableNativeDoseAlarms();
+          } catch (cancelError) {
+            console.error('Could not cancel alarms after AlarmKit permission was revoked.', cancelError);
+          }
+          if (isPushSupported()) {
+            try {
+              await enablePushNotifications(user.id);
+              setDataError('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.');
+            } catch (fallbackError) {
+              setDataError(fallbackError instanceof Error
+                ? `مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود: ${fallbackError.message}`
+                : 'مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود.');
+            }
+          } else {
+            setDataError('مجوز آلارم بومی غیرفعال است و Web Push در این محیط پشتیبانی نمی‌شود؛ مجوز AlarmKit را دوباره فعال کن یا از PWA نصب‌شده در Safari استفاده کن.');
+          }
+        }
+        return;
+      }
+      if (!areNativeAlarmsEnabled()) return;
+      const scheduledIds = await getScheduledNativeDoseAlarmIds();
+      const nativeState = await loadNativeAlarmState([
+        ...scheduledIds,
+        ...doseOccurrences.map((occurrence) => occurrence.id),
+      ]);
+      if (!active) return;
+      const activeIds = new Set(nativeState.activeOccurrenceIds);
+      const completed = new Set([
+        ...nativeState.completedOccurrenceIds,
+        ...doseOccurrences
+          .filter((occurrence) => getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)) !== 'not_recorded')
+          .map((occurrence) => occurrence.id),
+      ]);
+      try {
+        await syncNativeDoseAlarms(
+          doseOccurrences
+            .filter((occurrence) => activeIds.has(occurrence.id))
+            .map((occurrence) => ({
+              occurrenceId: occurrence.id,
+              scheduledFor: occurrence.scheduledFor,
+            })),
+          completed,
+          new Set(nativeState.activeOccurrenceIds.filter((id) => scheduledIds.includes(id))),
+        );
+        await removeCurrentDevicePushSubscription(user.id);
+      } catch (alarmError) {
+        // Keep alarms that AlarmKit already accepted. Cancelling the entire
+        // schedule after one rejected occurrence could remove valid reminders.
+        console.error('Some native AlarmKit schedules could not be synchronized.', alarmError);
+        setDataError(alarmError instanceof Error
+          ? `بعضی آلارم‌ها زمان‌بندی نشدند؛ آلارم‌های قبلی حفظ شده‌اند. جزئیات: ${alarmError.message}`
+          : 'بعضی آلارم‌ها زمان‌بندی نشدند؛ آلارم‌های قبلی حفظ شده‌اند. تنظیمات AlarmKit را بررسی کن.');
+      }
+    }).catch((error: unknown) => {
+      console.error('Native medication alarm synchronization failed.', error);
+    });
+    return () => { active = false; };
+  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, nativeAlarmPermissionRevision]);
+
+  useEffect(() => {
+    if (reminderPromptQueue.length === 0 || workspaceLoading) return;
+    const activeOccurrenceIds = new Set(doseOccurrences.map((occurrence) => occurrence.id));
+    const completedIds = new Set(doseOccurrences
+      .filter((occurrence) => getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)) !== 'not_recorded')
+      .map((occurrence) => occurrence.id));
+    const staleIds = reminderPromptQueue.filter((id) => !activeOccurrenceIds.has(id) || completedIds.has(id));
+    if (staleIds.length > 0) {
+      void Promise.all(staleIds.map((id) => cancelNativeDoseAlarm(id).catch(() => undefined)));
+      setReminderPromptQueue((current) => current.filter((id) => activeOccurrenceIds.has(id) && !completedIds.has(id)));
+    }
+  }, [reminderPromptQueue.length, workspaceLoading, doseOccurrences, events]);
+
+  useEffect(() => {
+    if (!configured || !user) return;
+    let active = true;
+    const processPendingActions = async () => {
+      const actions = await getPendingNativeAlarmActions();
+      const completedInBatch = new Set<string>();
+      let changed = false;
+      for (const action of actions) {
+        if (!active || handledNativeAlarmActions.current.has(action.id)) continue;
+        handledNativeAlarmActions.current.add(action.id);
+        try {
+          if (action.action === 'prompt') {
+            const alreadyCompleted = completedInBatch.has(action.occurrenceId)
+              || getDoseStatus(events.filter((event) => event.occurrenceId === action.occurrenceId)) !== 'not_recorded';
+            if (!alreadyCompleted) enqueueReminderPrompt(action.occurrenceId);
+            else await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
+          } else if (action.action === 'taken') {
+            try {
+              const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
+              if (!recorded) {
+                setDataError('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
+              }
+              completedInBatch.add(action.occurrenceId);
+              changed = true;
+            } catch (error) {
+              if (!isTerminalNativeAlarmActionError(error)) throw error;
+              completedInBatch.add(action.occurrenceId);
+              await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
+              setDataError('این نوبت دیگر فعال نیست؛ پاسخ قدیمی آلارم ثبت نشد.');
+              changed = true;
+            }
+          } else {
+            try {
+              await recordNativeAlarmSnooze(action.occurrenceId, action.idempotencyKey);
+              changed = true;
+            } catch (error) {
+              if (!isTerminalNativeAlarmActionError(error)) throw error;
+              await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
+              setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ تعویق قدیمی آلارم حذف شد.');
+              changed = true;
+            }
+          }
+          await acknowledgeNativeAlarmAction(action.id);
+          handledNativeAlarmActions.current.delete(action.id);
+        } catch (error) {
+          handledNativeAlarmActions.current.delete(action.id);
+          setDataError(error instanceof Error
+            ? `همگام‌سازی پاسخ آلارم بومی انجام نشد: ${error.message}`
+            : 'همگام‌سازی پاسخ آلارم بومی انجام نشد.');
+        }
+      }
+      if (active && changed) {
+        const workspace = await loadWorkspace(user.id);
+        if (!active) return;
+        setMedications(workspace.medications);
+        setAppointments(workspace.appointments);
+        setMeasurements(workspace.measurements);
+        setDoseOccurrences(workspace.doseOccurrences);
+        setEvents(workspace.doseEvents);
+      }
+    };
+    const onResume = () => { void processPendingActions(); };
+    void processPendingActions();
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('online', onResume);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('online', onResume);
+    };
+  }, [configured, user, events]);
 
   const todayEvents = useMemo(() => events.filter((event) => {
     const eventDate = new Date(event.reportedAt);
@@ -167,6 +360,12 @@ export default function App() {
     if (error) {
       setDataError(`خروج انجام نشد: ${error}`);
       setSigningOut(false);
+      return;
+    }
+    try {
+      await disableNativeDoseAlarms();
+    } catch (alarmError) {
+      console.error('Could not cancel native alarms during sign-out.', alarmError);
     }
   }
 
@@ -175,10 +374,13 @@ export default function App() {
     if (!medicationDraft.name.trim()) return;
     setDataError('');
     try {
-      const record = configured && user
-        ? await saveMedication(user.id, medicationDraft)
-        : { ...medicationDraft, id: createId() };
-      setMedications((current) => [...current, record]);
+      if (configured && user) {
+        await saveMedication(user.id, medicationDraft);
+        await refreshWorkspace();
+      } else {
+        const record = { ...medicationDraft, id: createId() };
+        setMedications((current) => [...current, record]);
+      }
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'ثبت دارو انجام نشد.');
       return;
@@ -199,10 +401,12 @@ export default function App() {
           instructions: medicationEditDraft.instructions,
         });
         await reviseMedicationSchedule(editingMedicationId, medicationEditDraft.schedule);
+        await refreshWorkspace();
+      } else {
+        setMedications((current) => current.map((item) => item.id === editingMedicationId
+          ? { ...item, ...medicationEditDraft }
+          : item));
       }
-      setMedications((current) => current.map((item) => item.id === editingMedicationId
-        ? { ...item, ...medicationEditDraft }
-        : item));
       setEditingMedicationId(null);
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'ویرایش اطلاعات دارو انجام نشد.');
@@ -223,11 +427,25 @@ export default function App() {
   async function archiveMedicationEntry(medicationId: string) {
     setDataError('');
     try {
-      if (configured && user) await archiveMedication(user.id, medicationId);
-      setMedications((current) => current.filter((medication) => medication.id !== medicationId));
+      if (configured && user) {
+        await archiveMedication(user.id, medicationId);
+        await refreshWorkspace();
+      } else {
+        setMedications((current) => current.filter((medication) => medication.id !== medicationId));
+      }
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'بایگانی دارو انجام نشد.');
     }
+  }
+
+  async function refreshWorkspace() {
+    if (!configured || !user) return;
+    const workspace = await loadWorkspace(user.id);
+    setMedications(workspace.medications);
+    setAppointments(workspace.appointments);
+    setMeasurements(workspace.measurements);
+    setDoseOccurrences(workspace.doseOccurrences);
+    setEvents(workspace.doseEvents);
   }
 
   async function recordDose(occurrenceId: string, status: DoseEventStatus, note: string | null = null): Promise<boolean> {
@@ -261,26 +479,75 @@ export default function App() {
   }
 
   async function handleReminderPromptChoice(action: 'taken' | 'snooze') {
-    if (!reminderPromptId) return;
-    if (action === 'snooze') {
-      try {
-        const scheduledFor = await snoozeDoseReminder(reminderPromptId);
-        setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
-        setReminderPromptId(null);
-        clearReminderPromptUrl();
-      } catch (error) {
-        setDataError(error instanceof Error ? error.message : 'تعویق آلارم انجام نشد.');
-      }
+    if (!reminderPromptId || savingReminderAction) return;
+    if (!user) {
+      setDataError('برای ثبت پاسخ آلارم باید وارد حساب شوی.');
       return;
     }
-    const saved = await recordDose(
-      reminderPromptId,
-      'taken',
-      'notification_action:taken',
-    );
-    if (saved) {
-      setReminderPromptId(null);
-      clearReminderPromptUrl();
+    const occurrenceId = reminderPromptId;
+    setSavingReminderAction(true);
+    setDataError('');
+    try {
+      if (isNativeAlarmAvailable() && areNativeAlarmsEnabled()) {
+        const idempotencyKey = globalThis.crypto.randomUUID();
+        if (action === 'snooze') {
+          const fireAt = new Date(Date.now() + 5 * 60_000).toISOString();
+          await cancelNativeDoseAlarm(occurrenceId);
+          await scheduleNativeDoseAlarm(occurrenceId, fireAt);
+          try {
+            await recordNativeAlarmSnooze(occurrenceId, idempotencyKey);
+            setDataError('آلارم این نوبت پنج دقیقه دیگر دوباره فعال می‌شود.');
+          } catch (error) {
+            if (isTerminalNativeAlarmActionError(error)) {
+              await cancelNativeDoseAlarm(occurrenceId);
+              setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ آلارم تکراری لغو شد.');
+            } else {
+              await queueNativeAlarmAction({ occurrenceId, action: 'snooze', idempotencyKey });
+              setDataError('آلارم پنج‌دقیقه‌ای روی دستگاه تنظیم شد؛ ثبت سرور پس از اتصال دوباره انجام می‌شود.');
+            }
+          }
+        } else {
+          try {
+            const recorded = await recordNativeAlarmTaken(occurrenceId, idempotencyKey);
+            setDataError(recorded
+              ? 'مصرف این نوبت در سوابق ثبت شد.'
+              : 'این نوبت قبلاً وضعیت دارد؛ رویداد تکراری ثبت نشد.');
+            const workspace = await loadWorkspace(user.id);
+            setMedications(workspace.medications);
+            setAppointments(workspace.appointments);
+            setMeasurements(workspace.measurements);
+            setDoseOccurrences(workspace.doseOccurrences);
+            setEvents(workspace.doseEvents);
+          } catch (error) {
+            if (isTerminalNativeAlarmActionError(error)) {
+              setDataError('این نوبت دیگر فعال نیست؛ مصرف جدیدی ثبت نشد.');
+            } else {
+              await queueNativeAlarmAction({ occurrenceId, action: 'taken', idempotencyKey });
+              setDataError('پاسخ شما به‌صورت امن در دستگاه ذخیره شد و پس از اتصال دوباره ثبت می‌شود.');
+            }
+          }
+        }
+        dismissReminderPrompt(occurrenceId);
+        clearReminderPromptUrl();
+        return;
+      }
+
+      if (action === 'snooze') {
+        const scheduledFor = await snoozeDoseReminder(occurrenceId);
+        setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
+        dismissReminderPrompt(occurrenceId);
+        clearReminderPromptUrl();
+        return;
+      }
+      const saved = await recordDose(occurrenceId, 'taken', 'notification_action:taken');
+      if (saved) {
+        dismissReminderPrompt(occurrenceId);
+        clearReminderPromptUrl();
+      }
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : action === 'snooze' ? 'تعویق آلارم انجام نشد.' : 'ثبت مصرف انجام نشد.');
+    } finally {
+      setSavingReminderAction(false);
     }
   }
 
@@ -364,8 +631,8 @@ export default function App() {
             <h2 id="reminder-action-title">برای این نوبت چه اتفاقی افتاد؟</h2>
             <p>{doseOccurrences.find((item) => item.id === reminderPromptId)?.medicationName ?? 'نوبت دارو'} · {doseOccurrences.find((item) => item.id === reminderPromptId) ? formatDate(doseOccurrences.find((item) => item.id === reminderPromptId)!.scheduledFor) : 'نوبت ثبت‌شده'}</p>
             <div className="reminder-action-buttons">
-              <button className="primary-button" onClick={() => void handleReminderPromptChoice('taken')}>خوردم / الان می‌خورم</button>
-              <button className="secondary-button" onClick={() => void handleReminderPromptChoice('snooze')}>۵ دقیقه دیگر</button>
+              <button className="primary-button" onClick={() => void handleReminderPromptChoice('taken')} disabled={savingReminderAction}>{savingReminderAction ? 'در حال ثبت…' : 'خوردم / الان می‌خورم'}</button>
+              <button className="secondary-button" onClick={() => void handleReminderPromptChoice('snooze')} disabled={savingReminderAction}>{savingReminderAction ? 'در حال ثبت…' : '۵ دقیقه دیگر'}</button>
             </div>
           </section>
         )}

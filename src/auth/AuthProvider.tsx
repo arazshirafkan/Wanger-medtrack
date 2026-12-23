@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getSupabaseNativeConfig, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { nativeAlarmPlugin, syncNativeAlarmSession } from '../data/native-alarms';
 
 const PRODUCTION_APP_URL = 'https://arazshirafkan.github.io/wanger-medtrack/';
 
@@ -28,6 +29,7 @@ function exchangeCallbackCode(code: string) {
 }
 
 function getOAuthRedirectUrl() {
+  if (window.Capacitor?.isNativePlatform?.()) return 'wanger-medtrack://auth-callback';
   // Keep local PKCE verification on the same origin that created its verifier.
   // Production always returns to the canonical GitHub Pages deployment.
   if (['localhost', '127.0.0.1'].includes(window.location.hostname)) {
@@ -91,21 +93,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cleanCallbackUrl();
       setLoading(false);
     } else {
-      void supabase.auth.getSession().then(({ data, error }) => {
-        if (!mounted) return;
-        if (error) {
+      void (async () => {
+        try {
+          const { data, error } = await supabase.auth.getSession();
+          if (error) throw error;
+          let restoredSession = data.session;
+          const native = nativeAlarmPlugin();
+          if (native) {
+            const nativeSession = (await native.getSession()).session;
+            if (nativeSession && restoredSession && nativeSession.userId !== restoredSession.user.id) {
+              try {
+                await native.clearSession();
+              } catch (clearError) {
+                console.error('Could not clear a stale native session from another account.', clearError);
+              }
+            } else if (nativeSession && (!restoredSession || nativeSession.expiresAt > (restoredSession.expires_at ?? 0))) {
+              const restored = await supabase.auth.setSession({
+                access_token: nativeSession.accessToken,
+                refresh_token: nativeSession.refreshToken,
+              });
+              if (restored.error) throw restored.error;
+              restoredSession = restored.data.session;
+            }
+          }
+          if (!mounted) return;
+          setSession(restoredSession);
+          setLoading(false);
+        } catch (error: unknown) {
+          if (!mounted) return;
           setSession(null);
-          setAuthError(error.message);
-        } else {
-          setSession(data.session);
+          setAuthError(error instanceof Error ? error.message : 'بررسی نشست ورود ناموفق بود.');
+          setLoading(false);
         }
-        setLoading(false);
-      }).catch((error: unknown) => {
-        if (!mounted) return;
-        setSession(null);
-        setAuthError(error instanceof Error ? error.message : 'بررسی نشست ورود ناموفق بود.');
-        setLoading(false);
-      });
+      })();
     }
 
     return () => {
@@ -113,6 +133,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    const plugin = nativeAlarmPlugin();
+    if (!plugin) return;
+    if (!session) {
+      void syncNativeAlarmSession(null).catch((error: unknown) => {
+        console.error('Could not clear the native alarm session.', error);
+      });
+      return;
+    }
+    const config = getSupabaseNativeConfig();
+    void syncNativeAlarmSession({
+      userId: session.user.id,
+      accessToken: session.access_token,
+      refreshToken: session.refresh_token,
+      expiresAt: session.expires_at ?? Math.floor(Date.now() / 1000) + (session.expires_in ?? 3600),
+      ...config,
+    }).catch((error: unknown) => {
+      console.error('Could not securely sync the native alarm session.', error);
+    });
+  }, [loading, session]);
+
+  useEffect(() => {
+    const native = nativeAlarmPlugin();
+    const authClient = supabase;
+    if (!native || !authClient || !session) return;
+    let active = true;
+    const restoreLatestNativeSession = async () => {
+      try {
+        const stored = (await native.getSession()).session;
+        if (!active || !stored || stored.userId !== session.user.id || stored.expiresAt <= (session.expires_at ?? 0) + 1) return;
+        const result = await authClient.auth.setSession({
+          access_token: stored.accessToken,
+          refresh_token: stored.refreshToken,
+        });
+        if (result.error) throw result.error;
+      } catch (error) {
+        console.error('Could not restore the latest native alarm session.', error);
+      }
+    };
+    const onResume = () => {
+      if (document.visibilityState === 'visible') void restoreLatestNativeSession();
+    };
+    window.addEventListener('focus', onResume);
+    window.addEventListener('online', onResume);
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onResume);
+      window.removeEventListener('online', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, [session]);
 
   const value = useMemo<AuthContextValue>(() => ({
     configured: isSupabaseConfigured,
@@ -123,6 +197,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signInWithGoogle: async () => {
       if (!supabase) return 'اتصال پایگاه هویت پیکربندی نشده است.';
       setAuthError('');
+      const native = nativeAlarmPlugin();
+      if (native) {
+        try {
+          const { data, error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: getOAuthRedirectUrl(), skipBrowserRedirect: true },
+          });
+          if (error) return error.message;
+          if (!data.url) return 'لینک ورود گوگل ساخته نشد.';
+          const callback = await native.authenticate({ url: data.url });
+          const code = new URL(callback.url).searchParams.get('code');
+          if (!code) return 'گوگل کد بازگشت ورود را ارسال نکرد.';
+          const { data: exchanged, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+          if (exchangeError) return exchangeError.message;
+          setSession(exchanged.session);
+          return null;
+        } catch (error) {
+          return error instanceof Error ? error.message : 'ورود امن گوگل در نسخه بومی ناموفق بود.';
+        }
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: getOAuthRedirectUrl() },
