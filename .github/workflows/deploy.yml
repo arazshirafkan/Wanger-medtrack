@@ -32,6 +32,23 @@ jobs:
           enablement: true
       - run: npm ci
       - run: npm run build
+      - name: Verify production artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -s dist/manifest.webmanifest
+          test -s dist/favicon.svg
+          if grep -qE 'src=["\x27]/?src/main\.tsx|%BASE_URL%' dist/index.html; then
+            echo "Unprocessed Vite source path found in dist/index.html"
+            cat dist/index.html
+            exit 1
+          fi
+          grep -q 'assets/.*\.js' dist/index.html
+          echo "Verified production HTML:"
+          cat dist/index.html
+          echo "Verified public files:"
+          find dist -maxdepth 2 -type f -printf '%P (%s bytes)\n' | sort
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
