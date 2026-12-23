@@ -35,7 +35,7 @@ Requirements:
 - A signed-in Apple development team for installation on a physical iPhone.
 - The Supabase redirect URI above added before testing Google sign-in.
 
-Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds an unsigned simulator app; it cannot sign an app for a user's device or publish to TestFlight.
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds an unsigned simulator app; it cannot sign an app for a user's device or publish to TestFlight. The native build job uses the macOS 26 hosted image with Xcode 26.
 
 ## Alarm lifecycle
 
