@@ -35,7 +35,7 @@ Requirements:
 - A signed-in Apple development team for installation on a physical iPhone.
 - The Supabase redirect URI above added before testing Google sign-in.
 
-Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds, launches, and screenshots an unsigned simulator app, and builds an unsigned device IPA. It cannot sign an app for a user's device or publish to TestFlight. The native build job uses the macOS 26 Intel hosted image with its default Xcode 26 toolchain.
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI builds, launches, and screenshots an unsigned simulator app, and builds an unsigned device IPA. It cannot sign an app for a user's device or publish to TestFlight. The native build job uses the macOS 26 hosted image with its default Xcode 26 toolchain and produces a Debug-configured unsigned test IPA.
 
 ### Install on an iPhone from Windows (test build)
 
@@ -51,7 +51,7 @@ This unsigned IPA is for personal testing, not public distribution. A paid Apple
 
 1. After Google sign-in, the web app mirrors the current Supabase session into Keychain through the native bridge.
 2. The user explicitly grants AlarmKit authorization in MedTrack settings.
-3. The web app removes only this device's Web Push subscription after native permission succeeds, preventing duplicate delivery paths on the same phone. Other devices remain subscribed.
+3. The web app removes only this device's Web Push subscription after native alarms have been scheduled successfully, preventing duplicate delivery paths in the same app container. Safari's separately installed PWA has its own storage and subscription; disable its reminders separately if it is also installed on the same iPhone. Other devices remain subscribed.
 4. The web app schedules future, incomplete dose occurrences as fixed-date AlarmKit alarms. It schedules a rolling 30-day window.
 5. The system Stop action opens the app and queues the response prompt. The dose is not marked taken until the user chooses the explicit in-app **خوردم / الان می‌خورم** action.
 6. The in-app **۵ دقیقه دیگر** action schedules a new local alarm five minutes later. The lock-screen secondary action uses AlarmKit's native five-minute countdown.
