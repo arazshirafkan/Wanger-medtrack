@@ -1,3 +1,4 @@
+import AlarmKit
 import AppIntents
 import Foundation
 
@@ -51,6 +52,13 @@ public struct MedTrackSnoozeIntent: LiveActivityIntent {
         do {
             try await NativeAlarmActionClient.recordSnooze(occurrenceId: occurrenceId)
         } catch {
+            if NativeAlarmActionClient.isTerminalDoseActionError(error) {
+                if let id = UUID(uuidString: occurrenceId) {
+                    try? AlarmManager.shared.cancel(id: id)
+                }
+                NativeAlarmScheduleStore.remove(occurrenceId)
+                return .result()
+            }
             let key = NativeAlarmActionClient.stableIdempotencyKey(occurrenceId: occurrenceId, action: "snoozed")
             NativeAlarmActionQueue.append(PendingNativeAlarmAction(
                 id: key,
