@@ -13,7 +13,7 @@ describe('selectUpcomingNativeDoseAlarms', () => {
       alarm('future', '2026-12-23T12:05:00.000Z'),
       alarm('completed', '2026-12-23T12:10:00.000Z'),
       alarm('past', '2026-12-23T11:59:00.000Z'),
-      alarm('too-far', '2027-01-07T12:00:01.000Z'),
+      alarm('too-far', '2027-01-22T12:00:01.000Z'),
       alarm('invalid', 'not-a-date'),
     ];
 
@@ -25,7 +25,7 @@ describe('selectUpcomingNativeDoseAlarms', () => {
   });
 
   it('includes an occurrence exactly at the end of the scheduling horizon', () => {
-    const occurrence = alarm('edge', '2027-01-06T12:00:00.000Z');
+    const occurrence = alarm('edge', '2027-01-22T12:00:00.000Z');
     expect(selectUpcomingNativeDoseAlarms([occurrence], new Set(), now)).toEqual([occurrence]);
   });
 
