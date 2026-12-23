@@ -171,14 +171,16 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 url: url,
                 callbackURLScheme: "wanger-medtrack"
             ) { callbackURL, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else if let callbackURL {
-                    continuation.resume(returning: ["url": callbackURL.absoluteString])
-                } else {
-                    continuation.resume(throwing: BridgeError.authenticationCancelled)
+                Task { @MainActor in
+                    self.authenticationSession = nil
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else if let callbackURL {
+                        continuation.resume(returning: ["url": callbackURL.absoluteString])
+                    } else {
+                        continuation.resume(throwing: BridgeError.authenticationCancelled)
+                    }
                 }
-                self.authenticationSession = nil
             }
             session.presentationContextProvider = self
             session.prefersEphemeralWebBrowserSession = false
