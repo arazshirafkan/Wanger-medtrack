@@ -65,21 +65,11 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 textColor: .white,
                 systemImageName: "repeat"
             )
-            let alert: AlarmPresentation.Alert
-            if #available(iOS 26.1, *) {
-                alert = AlarmPresentation.Alert(
-                    title: "وقت دارو",
-                    secondaryButton: snoozeButton,
-                    secondaryButtonBehavior: .countdown
-                )
-            } else {
-                alert = AlarmPresentation.Alert(
-                    title: "وقت دارو",
-                    stopButton: .stopButton,
-                    secondaryButton: snoozeButton,
-                    secondaryButtonBehavior: .countdown
-                )
-            }
+            let alert = AlarmPresentation.Alert(
+                title: "وقت دارو",
+                secondaryButton: snoozeButton,
+                secondaryButtonBehavior: .countdown
+            )
             let countdown = AlarmPresentation.Countdown(title: "تکرار یادآوری دارو")
             let attributes = AlarmAttributes<MedTrackAlarmMetadata>(
                 presentation: AlarmPresentation(alert: alert, countdown: countdown),
