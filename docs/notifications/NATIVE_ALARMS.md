@@ -10,10 +10,12 @@ The native app lives in `native/ios/WangerMedTrack.xcodeproj`. It loads the exis
 
 - AlarmKit authorization is requested only after the user presses the enable control in MedTrack settings.
 - Upcoming active dose occurrences are scheduled as fixed-date alarms in a rolling 30-day window.
-- AlarmKit's system-provided Stop control runs a background App Intent that records a user-reported `taken` event through `record_dose_event`.
-- The customizable secondary control is **۵ دقیقه دیگر**. AlarmKit repeats the same alarm after five minutes and the App Intent records an idempotent audit through `record_native_alarm_snooze`.
-- Apple's current AlarmKit API owns the primary Stop label; apps cannot rename it to **خوردم / الان می‌خورم**. The behavior maps to taken, but the control text is system-owned. Web Push and the in-app reminder panel retain the exact requested Persian labels.
-- Supabase access and refresh tokens are stored in the iOS Keychain. Alarm actions refresh expired sessions before calling the authenticated RPCs.
+- AlarmKit's system-owned Stop control cannot be renamed. It opens MedTrack through a foreground App Intent and queues a prompt; it does not mark a dose taken.
+- After Stop opens the app, the response panel presents exactly two Persian choices: **خوردم / الان می‌خورم** and **۵ دقیقه دیگر**.
+- The in-app taken choice calls `record_native_alarm_taken`. This RPC validates the active medication/schedule, serializes with normal dose-event writes, and rejects duplicate dose events.
+- The customizable secondary lock-screen control is **۵ دقیقه دیگر**. AlarmKit repeats the same alarm after five minutes and the App Intent records an idempotent audit through `record_native_alarm_snooze`.
+- Choosing **۵ دقیقه دیگر** in the in-app prompt cancels any stale instance and schedules a new local AlarmKit alarm five minutes later. The server audit is recorded separately; if the network is unavailable, it is queued locally.
+- Supabase access and refresh tokens are stored in the iOS Keychain. Background alarm actions refresh expired sessions before calling authenticated RPCs.
 - If an App Intent cannot reach Supabase, it queues the action locally. The web app retries the queued action on foreground/resume using the same idempotency key.
 - The current device's Web Push subscription is removed only after native permission succeeds, preventing duplicate alarms on that device. Other registered devices continue to receive Web Push.
 - Alarm identifiers are reconciled against dose completion, medication status, and schedule-version validity. Snoozed alarms remain active even after their original scheduled time passes.
@@ -31,6 +33,6 @@ Android native alarms are not implemented in this change. A future Android host 
 - Xcode 26+ simulator build must pass.
 - Google OAuth custom-scheme redirect must be allow-listed in Supabase.
 - A signed build and physical iPhone test are required before production use.
-- Test the locked-screen alert, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, schedule edits, timezone changes, and duplicate prevention.
+- Test the locked-screen alert, Stop-to-app response flow, Silent/Focus behavior, force-quit, reboot, token refresh, offline action queue, schedule edits, timezone changes, and duplicate prevention.
 - Test AlarmKit authorization denial and revocation.
 - A simulator build is not proof of physical-device alarm delivery. TestFlight/App Store distribution requires the user's Apple Developer signing team.
