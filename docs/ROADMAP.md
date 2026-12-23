@@ -23,24 +23,24 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 4 — Medication Core
 - Medication create/update/archive, prescribed instructions, daily schedule validation, timezone capture, immutable version history.
-- Status: implemented with atomic schedule revision RPC and PostgreSQL migration tests.
-- Blocker: live Supabase acceptance.
+- Status: implementation complete; this foundation is included in the Phase 5 product acceptance boundary.
 
-## Phase 5 — Dose Tracking
-- Bounded occurrence generation, taken/skipped/uncertain/not-recorded states, append-only event ledger, corrections, idempotency.
-- Status: implemented with PostgreSQL tests for ownership, corrections, idempotency, and timezone behavior. The user-facing history view now loads the full append-only dose ledger in pages, independently of the rolling 31-day occurrence window.
+## Phase 5 — Product Completion
+- Medication records and schedules; planned occurrences and dose status capture; complete dose history and corrections.
+- Health conditions and prescription records; private medical documents; appointments; user-entered measurements.
+- Status: core flows are implemented. The current phase branch adds complete paginated dose history plus appointment and measurement update/delete operations.
+- Acceptance gates: CI, full cross-user isolation, live private Storage upload/open/delete, persistence after reload, schedule-version preservation, and full-history pagination.
 - Product-scope acceptance record: [Phase 5 Product Completion](engineering/PHASE_5_PRODUCT_COMPLETION.md).
-- Safety: no inferred ingestion or dose advice.
+- Safety: statuses are user reports, not proof of ingestion; no dose advice or diagnosis.
 
 ## Phase 6 — Notification Engine
 - Opt-in Web Push subscriptions, reminder queue, delivery attempts, retries, expired endpoint cleanup, quiet hours.
 - Status: Web Push is live with Vault-backed worker secrets, a 30-second scheduler, per-device subscriptions, quiet hours, delivery retries, and five-minute repeats until a dose status is recorded. An ignored notification is repeated even when no notification action is pressed; a recorded taken/skipped/uncertain status stops the chain.
 - Native iOS AlarmKit remains a separate deferred delivery path requiring signing and physical-device acceptance.
 
-## Phase 7 — Health Records
-- Conditions, measurements, appointments, private documents, authorized exports.
-- Status: conditions, prescription records, and private document upload/open/delete UI implemented; appointments and measurements persist.
-- Blocker: export/deletion and live Storage acceptance.
+## Phase 7 — Health Records Extensions
+- Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
+- Status: Phase 5 delivers the core conditions, prescriptions, documents, appointments, and measurements. Export/deletion verification remains a production acceptance gate.
 
 ## Phase 8 — AI Foundation and Assistant
 - Provider abstraction, explicit consent, context minimization, safety filters, metadata audit, evaluation suite.
