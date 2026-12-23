@@ -54,10 +54,10 @@ Browser and operating-system support varies. The implementation requests persist
 
 ## Remaining device acceptance
 
-The backend scheduler and worker path are active. The owner still needs to grant notification permission and enable reminders on a supported browser/device, then verify subscription, a real test alarm, each of the three actions, the five-minute re-alert, and opt-out/revocation. Until that acceptance is complete, do not claim end-to-end delivery to the user's device.
+The backend scheduler and worker path are active. The owner still needs to grant notification permission and enable reminders on a supported browser/device, then verify subscription, a real test alarm, both requested actions, the five-minute re-alert, and opt-out/revocation. Until that acceptance is complete, do not claim end-to-end delivery to the user's device.
 
 ## Native iOS alarms
 
-See [Native medication alarms](NATIVE_ALARMS.md). The native iOS app is a separate SwiftUI host with an AlarmKit bridge and WidgetKit extension. On iOS 26+, the system Stop control opens the app for explicit confirmation; the app then shows the two requested Persian choices. The lock-screen secondary action snoozes natively for five minutes. The native path removes only the same device's Web Push subscription after permission succeeds, preventing duplicate mobile delivery while leaving other devices unaffected.
+See [Native medication alarms](NATIVE_ALARMS.md). The native iOS app is a separate SwiftUI host with an AlarmKit bridge and WidgetKit extension. On iOS 26+, the system Stop control opens the app for explicit confirmation; the app then shows the two requested Persian choices. The lock-screen secondary action snoozes natively for five minutes. The native path removes only the subscription visible inside its own WKWebView after permission succeeds, leaving other registered devices unaffected. Safari's separately installed PWA has a separate service-worker store; if the same user also enabled push there, that subscription must be disabled from Safari to avoid duplicate alerts.
 
 The native app requires a signed physical-device build and an owner-supplied Supabase redirect allow-list entry before Google OAuth can be tested on-device. Xcode simulator CI does not prove physical alarm delivery.
