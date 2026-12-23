@@ -1,7 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+// Supabase publishable keys are designed for browser use. Keep environment
+// overrides for other deployments, but make the canonical Pages deployment
+// work even when GitHub Actions repository variables have not been configured.
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://qjuqhticwgpmpcibtxam.supabase.co';
+const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_uI9RAGL8WyceHS0kOt8i4g_ppm_KDe6';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
 
@@ -12,7 +15,8 @@ export const supabase = isSupabaseConfigured
         persistSession: true,
         detectSessionInUrl: true,
         flowType: 'pkce',
-        storage: typeof window === 'undefined' ? undefined : window.sessionStorage,
+        // Use the SDK's persistent browser storage so the PKCE verifier survives
+        // provider redirects and browser tab hand-offs.
       },
     })
   : null;
