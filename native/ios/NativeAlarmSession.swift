@@ -22,7 +22,7 @@ enum NativeAlarmSessionStore {
     private static let account = "supabase-session"
 
     static func save(_ session: MedTrackSession) throws {
-        if let current = try? load(), current.expiresAt > session.expiresAt { return }
+        if let current = try? load(), current.expiresAt > session.expiresAt + 5 { return }
         let data = try JSONEncoder().encode(session)
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -140,13 +140,11 @@ enum NativeAlarmActionClient {
     }
 
     private static func rpc<T: Decodable>(name: String, body: [String: Any], response: T.Type) async throws -> T {
-        var session = try NativeAlarmSessionStore.load()
-        guard var current = session else { throw NativeAlarmSessionError.noSession }
+        guard var current = try NativeAlarmSessionStore.load() else { throw NativeAlarmSessionError.noSession }
 
         if current.expiresAt <= Date().timeIntervalSince1970 + 60 {
             current = try await refresh(current)
             try NativeAlarmSessionStore.save(current)
-            session = current
         }
 
         guard let url = URL(string: current.supabaseURL + "/rest/v1/rpc/" + name) else {
