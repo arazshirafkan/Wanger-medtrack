@@ -35,6 +35,14 @@ declare global {
   }
 }
 
+let nativeAlarmOperationQueue: Promise<void> = Promise.resolve();
+
+function serializeNativeAlarmOperation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = nativeAlarmOperationQueue.then(operation, operation);
+  nativeAlarmOperationQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
 export function nativeAlarmPlugin(): NativeAlarmPlugin | null {
   if (typeof window === 'undefined' || !window.Capacitor?.isNativePlatform?.()) return null;
   return window.Capacitor.Plugins?.MedTrackAlarm ?? null;
@@ -44,16 +52,18 @@ export async function scheduleNativeDoseAlarm(
   occurrenceId: string,
   fireAt: string,
 ): Promise<void> {
+  return serializeNativeAlarmOperation(async () => {
   const plugin = nativeAlarmPlugin();
   if (!plugin) throw new Error('Native alarm scheduler is unavailable.');
   await plugin.schedule({ occurrenceId, fireAt: new Date(fireAt).toISOString() });
+  });
 }
-
 export async function cancelNativeDoseAlarm(occurrenceId: string): Promise<void> {
+  return serializeNativeAlarmOperation(async () => {
   const plugin = nativeAlarmPlugin();
   if (plugin) await plugin.cancel({ occurrenceId });
+  });
 }
-
 export async function getScheduledNativeDoseAlarmIds(): Promise<string[]> {
   const plugin = nativeAlarmPlugin();
   if (!plugin) return [];
@@ -129,6 +139,7 @@ export async function requestNativeAlarmAuthorization(): Promise<boolean> {
 }
 
 export async function disableNativeDoseAlarms(): Promise<void> {
+  return serializeNativeAlarmOperation(async () => {
   const plugin = nativeAlarmPlugin();
   try {
     if (plugin) await plugin.cancelAll();
@@ -136,8 +147,8 @@ export async function disableNativeDoseAlarms(): Promise<void> {
     if (typeof localStorage !== 'undefined') localStorage.removeItem('medtrack.nativeAlarms.enabled');
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('medtrack-native-alarm-permission-changed'));
   }
+  });
 }
-
 export function selectUpcomingNativeDoseAlarms(
   occurrences: readonly NativeDoseAlarm[],
   completedOccurrenceIds: ReadonlySet<string>,
@@ -159,6 +170,7 @@ export async function syncNativeDoseAlarms(
   completedOccurrenceIds: ReadonlySet<string>,
   retainedOccurrenceIds: ReadonlySet<string> = new Set(occurrences.map((item) => item.occurrenceId)),
 ): Promise<void> {
+  return serializeNativeAlarmOperation(async () => {
   const plugin = nativeAlarmPlugin();
   if (!plugin || !areNativeAlarmsEnabled()) return;
 
@@ -185,4 +197,5 @@ export async function syncNativeDoseAlarms(
       fireAt: new Date(item.scheduledFor).toISOString(),
     });
   }
+  });
 }
