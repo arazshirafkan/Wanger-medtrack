@@ -24,6 +24,7 @@ export async function setAiEnabled(userId: string, enabled: boolean): Promise<vo
 }
 
 export interface AiRequest {
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>;
   task: 'explain_term' | 'summarize_selected_context' | 'prepare_clinician_questions' | 'analyze_selected_context';
   message: string;
   selectedContext?: string;
