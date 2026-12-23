@@ -7,11 +7,17 @@ export default function AuthScreen() {
   const [error, setError] = useState('');
 
   async function handleSignIn() {
+    if (busy) return;
     setBusy(true);
     setError('');
-    const message = await signInWithGoogle();
-    if (message) {
-      setError(message);
+    try {
+      const message = await signInWithGoogle();
+      if (message) {
+        setError(message);
+        setBusy(false);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'شروع ورود با Google ناموفق بود. اتصال اینترنت و تنظیمات مرورگر را بررسی کن.');
       setBusy(false);
     }
   }
