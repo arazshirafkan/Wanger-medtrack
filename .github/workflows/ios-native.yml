@@ -65,7 +65,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent WangerMedTrack.app "$GITHUB_WORKSPACE/WangerMedTrack-iOS-Simulator.zip"
       - name: Launch app in iOS Simulator
         run: |
-          DEVICE_ID="$(xcrun simctl list devices available | sed -nE 's/.*iPhone[^()]*\\(([0-9A-Fa-f-]{36})\\).*/\\1/p' | head -n1)"
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
           test -n "$DEVICE_ID"
           xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
