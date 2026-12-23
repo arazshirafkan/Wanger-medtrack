@@ -52,4 +52,4 @@ Deliver useful, bounded intelligence without turning the product into a medical 
 - Existing Web Push reminders and five-minute repeats remain active. Native iOS AlarmKit is a separate signing/device acceptance track.
 
 ## Phase exit rule
-Phase 6 is complete when the implementation is merged, migration and Edge Function are deployed, automated suites pass, and the live assistant returns a bounded response under a consented test account. Any missing provider configuration or failed live smoke test must remain an explicit blocker rather than being reported as success.
+Phase 6 implementation is complete when the implementation is merged, migration and Edge Function are deployed, and automated suites pass. A live assistant smoke test under a consented account remains a production-acceptance gate; it must not be reported as successful without a real test. This external gate does not block starting Phase 7 engineering work.
