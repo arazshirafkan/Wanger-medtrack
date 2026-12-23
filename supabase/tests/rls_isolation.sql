@@ -228,13 +228,13 @@ end; $$;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 
-do $
+do $phase5$
 begin
   delete from public.appointments where title = 'Updated synthetic appointment A';
   if not found then raise exception 'Appointment CRUD failure: owner could not delete appointment'; end if;
   delete from public.health_measurements where measurement_type = 'Synthetic measurement';
   if not found then raise exception 'Measurement CRUD failure: owner could not delete measurement'; end if;
-end; $;
+end; $phase5$;
 
 do $
 declare v_grant_id uuid;
