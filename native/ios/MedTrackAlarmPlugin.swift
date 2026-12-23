@@ -4,7 +4,9 @@ import Capacitor
 import SwiftUI
 
 @available(iOS 26.0, *)
-nonisolated struct MedTrackAlarmMetadata: AlarmMetadata {}
+struct MedTrackAlarmMetadata: AlarmMetadata {
+    let occurrenceId: String
+}
 
 @objc(MedTrackAlarmPlugin)
 @available(iOS 26.0, *)
@@ -16,12 +18,15 @@ public class MedTrackAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "schedule", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "cancelAll", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "cancelAll", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getPendingActions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "acknowledgePendingAction", returnType: CAPPluginReturnPromise)
     ]
 
     @objc public func getAuthorizationStatus(_ call: CAPPluginCall) {
-        let state = AlarmManager.shared.authorizationState
-        call.resolve(["status": Self.statusName(state)])
+        call.resolve(["status": Self.statusName(AlarmManager.shared.authorizationState)])
     }
 
     @objc public func requestAuthorization(_ call: CAPPluginCall) {
@@ -49,42 +54,41 @@ public class MedTrackAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
                 guard AlarmManager.shared.authorizationState == .authorized else {
                     throw NativeAlarmError.notAuthorized
                 }
-                let seconds = fireAt.timeIntervalSinceNow
-                guard seconds > 1 else {
-                    throw NativeAlarmError.invalidDate
-                }
+                guard fireAt.timeIntervalSinceNow > 2 else { throw NativeAlarmError.invalidDate }
 
+                let stopButton = AlarmButton(
+                    text: "خوردم / الان می‌خورم",
+                    textColor: .white,
+                    systemImageName: "checkmark.circle.fill"
+                )
+                let snoozeButton = AlarmButton(
+                    text: "۵ دقیقه دیگر",
+                    textColor: .white,
+                    systemImageName: "repeat"
+                )
                 let alert = AlarmPresentation.Alert(
                     title: "وقت دارو",
-                    stopButton: AlarmButton(
-                        text: "خوردم / الان می‌خورم",
-                        textColor: .white,
-                        systemImageName: "checkmark"
-                    ),
-                    secondaryButton: AlarmButton(
-                        text: "۵ دقیقه دیگر",
-                        textColor: .white,
-                        systemImageName: "repeat"
-                    ),
+                    stopButton: stopButton,
+                    secondaryButton: snoozeButton,
                     secondaryButtonBehavior: .countdown
                 )
                 let attributes = AlarmAttributes<MedTrackAlarmMetadata>(
                     presentation: AlarmPresentation(alert: alert),
+                    metadata: MedTrackAlarmMetadata(occurrenceId: occurrenceId),
                     tintColor: Color.blue
                 )
                 let configuration = AlarmManager.AlarmConfiguration(
-                    countdownDuration: Alarm.CountdownDuration(
-                        preAlert: seconds,
-                        postAlert: 5 * 60
-                    ),
-                    schedule: nil,
+                    countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: 5 * 60),
+                    schedule: .fixed(fireAt),
                     attributes: attributes,
+                    stopIntent: MedTrackTakenIntent(occurrenceId: occurrenceId),
+                    secondaryIntent: MedTrackSnoozeIntent(occurrenceId: occurrenceId),
                     sound: .default
                 )
-                try await AlarmManager.shared.schedule(
-                    id: occurrenceUUID,
-                    configuration: configuration
-                )
+                if AlarmManager.shared.alarms.contains(where: { $0.id == occurrenceUUID }) {
+                    try AlarmManager.shared.cancel(id: occurrenceUUID)
+                }
+                try await AlarmManager.shared.schedule(id: occurrenceUUID, configuration: configuration)
                 call.resolve(["scheduled": true, "occurrenceId": occurrenceId])
             } catch {
                 call.reject("Could not schedule native medication alarm: \(error.localizedDescription)")
@@ -115,6 +119,59 @@ public class MedTrackAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
         } catch {
             call.reject("Could not cancel native medication alarms: \(error.localizedDescription)")
         }
+    }
+
+    @objc public func setSession(_ call: CAPPluginCall) {
+        guard let accessToken = call.getString("accessToken"),
+              let refreshToken = call.getString("refreshToken"),
+              let expiresAt = call.getDouble("expiresAt"),
+              let supabaseURL = call.getString("supabaseURL"),
+              let publishableKey = call.getString("publishableKey") else {
+            call.reject("Incomplete Supabase session data.")
+            return
+        }
+        do {
+            try NativeAlarmSessionStore.save(MedTrackSession(
+                accessToken: accessToken,
+                refreshToken: refreshToken,
+                expiresAt: expiresAt,
+                supabaseURL: supabaseURL,
+                publishableKey: publishableKey
+            ))
+            call.resolve(["saved": true])
+        } catch {
+            call.reject("Could not securely store the session: \(error.localizedDescription)")
+        }
+    }
+
+    @objc public func clearSession(_ call: CAPPluginCall) {
+        do {
+            try NativeAlarmSessionStore.clear()
+            call.resolve(["cleared": true])
+        } catch {
+            call.reject("Could not clear the native session: \(error.localizedDescription)")
+        }
+    }
+
+    @objc public func getPendingActions(_ call: CAPPluginCall) {
+        let actions = NativeAlarmActionQueue.load().map {
+            [
+                "id": $0.id,
+                "occurrenceId": $0.occurrenceId,
+                "action": $0.action,
+                "idempotencyKey": $0.idempotencyKey
+            ]
+        }
+        call.resolve(["actions": actions])
+    }
+
+    @objc public func acknowledgePendingAction(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else {
+            call.reject("Pending action ID is required.")
+            return
+        }
+        NativeAlarmActionQueue.acknowledge(id)
+        call.resolve(["acknowledged": true])
     }
 
     private static func statusName(_ state: AlarmManager.AuthorizationState) -> String {
