@@ -80,7 +80,8 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
                 sound: .default
             )
             if try AlarmManager.shared.alarms.contains(where: { $0.id == id }) {
-                try AlarmManager.shared.cancel(id: id)
+                NativeAlarmScheduleStore.insert(occurrenceId)
+                return ["scheduled": true, "alreadyScheduled": true, "occurrenceId": occurrenceId]
             }
             try await AlarmManager.shared.schedule(id: id, configuration: configuration)
             NativeAlarmScheduleStore.insert(occurrenceId)
