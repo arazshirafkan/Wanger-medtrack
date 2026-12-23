@@ -53,6 +53,11 @@ const CaregiverSharingPanel = lazy(() => import('./CaregiverSharingPanel'));
 const PrivacyControlsPanel = lazy(() => import('./PrivacyControlsPanel'));
 const SharedWithMePanel = lazy(() => import('./SharedWithMePanel'));
 
+function isTerminalNativeAlarmActionError(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('code' in error)) return false;
+  return ['23514', '42501'].includes(String(error.code));
+}
+
 function createId() {
   return globalThis.crypto?.randomUUID?.() ?? `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
@@ -226,14 +231,17 @@ export default function App() {
         handledNativeAlarmActions.current.add(action.id);
         try {
           if (action.action === 'taken') {
-            await saveDoseEvent(
-              action.occurrenceId,
-              'taken',
-              action.idempotencyKey,
-              'native_alarm_action:taken',
-            );
+            const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
+            if (!recorded) {
+              setDataError('این نوبت قبلاً وضعیت دارد؛ برای جلوگیری از ثبت تکراری، پاسخ قدیمی آلارم نادیده گرفته شد.');
+            }
           } else {
-            await recordNativeAlarmSnooze(action.occurrenceId, action.idempotencyKey);
+            try {
+              await recordNativeAlarmSnooze(action.occurrenceId, action.idempotencyKey);
+            } catch (error) {
+              if (!isTerminalNativeAlarmActionError(error)) throw error;
+              setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ تعویق قدیمی آلارم حذف شد.');
+            }
           }
           await acknowledgeNativeAlarmAction(action.id);
           changed = true;
