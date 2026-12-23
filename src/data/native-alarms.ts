@@ -9,6 +9,18 @@ interface NativeAlarmPlugin {
   schedule(options: { occurrenceId: string; fireAt: string }): Promise<void>;
   cancel(options: { occurrenceId: string }): Promise<void>;
   cancelAll(): Promise<void>;
+  setSession(options: { accessToken: string; refreshToken: string; expiresAt: number; supabaseURL: string; publishableKey: string }): Promise<void>;
+  clearSession(): Promise<void>;
+  getPendingActions(): Promise<{ actions: NativePendingAlarmAction[] }>;
+  acknowledgePendingAction(options: { id: string }): Promise<void>;
+  authenticate(options: { url: string }): Promise<{ url: string }>;
+}
+
+export interface NativePendingAlarmAction {
+  id: string;
+  occurrenceId: string;
+  action: 'taken' | 'snooze';
+  idempotencyKey: string;
 }
 
 declare global {
@@ -23,6 +35,33 @@ declare global {
 export function nativeAlarmPlugin(): NativeAlarmPlugin | null {
   if (typeof window === 'undefined' || !window.Capacitor?.isNativePlatform?.()) return null;
   return window.Capacitor.Plugins?.MedTrackAlarm ?? null;
+}
+
+export async function getPendingNativeAlarmActions(): Promise<NativePendingAlarmAction[]> {
+  const plugin = nativeAlarmPlugin();
+  if (!plugin) return [];
+  return (await plugin.getPendingActions()).actions;
+}
+
+export async function acknowledgeNativeAlarmAction(id: string): Promise<void> {
+  const plugin = nativeAlarmPlugin();
+  if (plugin) await plugin.acknowledgePendingAction({ id });
+}
+
+export async function syncNativeAlarmSession(session: {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  supabaseURL: string;
+  publishableKey: string;
+} | null): Promise<void> {
+  const plugin = nativeAlarmPlugin();
+  if (!plugin) return;
+  if (!session) {
+    await plugin.clearSession();
+    return;
+  }
+  await plugin.setSession(session);
 }
 
 export function areNativeAlarmsEnabled(): boolean {
