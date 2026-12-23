@@ -1,0 +1,102 @@
+-- Native AlarmKit snooze is independent of Web Push subscriptions and idempotent.
+begin;
+
+insert into auth.users (id, email, email_confirmed_at)
+values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'native-alarm-owner@example.test', now()),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'native-alarm-other@example.test', now());
+
+insert into public.medications (id, user_id, display_name, status)
+values
+  ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Synthetic native alarm medication', 'active');
+
+insert into public.medication_schedule_versions (
+  id, medication_id, user_id, effective_from, schedule_timezone, schedule
+) values (
+  '22222222-2222-4222-8222-222222222222',
+  '11111111-1111-4111-8111-111111111111',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  now() - interval '1 day',
+  'UTC',
+  '[{"local_time":"08:00","days_of_week":[0,1,2,3,4,5,6]}]'::jsonb
+);
+
+insert into public.dose_occurrences (id, medication_id, schedule_version_id, user_id, scheduled_for, timezone)
+values
+  ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '1 minute', 'UTC'),
+  ('44444444-4444-4444-8444-444444444444', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', now() - interval '2 minutes', 'UTC');
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+do $block$
+declare
+  first_time timestamptz;
+  second_time timestamptz;
+  action_count integer;
+begin
+  first_time := public.record_native_alarm_snooze(
+    '33333333-3333-4333-8333-333333333333',
+    '55555555-5555-4555-8555-555555555555'
+  );
+  second_time := public.record_native_alarm_snooze(
+    '33333333-3333-4333-8333-333333333333',
+    '55555555-5555-4555-8555-555555555555'
+  );
+
+  if first_time <> second_time then
+    raise exception 'Repeated native snooze actions were not idempotent';
+  end if;
+  if first_time < clock_timestamp() + interval '4 minutes'
+     or first_time > clock_timestamp() + interval '6 minutes' then
+    raise exception 'Native snooze was not recorded approximately five minutes later';
+  end if;
+  select count(*) into action_count
+  from public.native_alarm_actions
+  where user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    and occurrence_id = '33333333-3333-4333-8333-333333333333';
+  if action_count <> 1 then
+    raise exception 'Expected one native snooze audit row, got %', action_count;
+  end if;
+end;
+$block$;
+reset role;
+
+-- A completed dose cannot be snoozed.
+insert into public.dose_events (occurrence_id, user_id, event_type, note)
+values ('44444444-4444-4444-8444-444444444444', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'taken', 'synthetic native test');
+set local role authenticated;
+set local request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+do $block$
+begin
+  begin
+    perform public.record_native_alarm_snooze(
+      '44444444-4444-4444-8444-444444444444',
+      '66666666-6666-4666-8666-666666666666'
+    );
+    raise exception 'Native snooze unexpectedly succeeded for a completed dose';
+  exception when check_violation then
+    null;
+  end;
+end;
+$block$;
+reset role;
+
+-- Another authenticated user cannot snooze someone else's occurrence.
+set local role authenticated;
+set local request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+do $block$
+begin
+  begin
+    perform public.record_native_alarm_snooze(
+      '33333333-3333-4333-8333-333333333333',
+      '77777777-7777-4777-8777-777777777777'
+    );
+    raise exception 'Cross-user native snooze unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$block$;
+reset role;
+
+rollback;
