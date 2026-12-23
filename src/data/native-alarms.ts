@@ -114,7 +114,7 @@ export function selectUpcomingNativeDoseAlarms(
   occurrences: readonly NativeDoseAlarm[],
   completedOccurrenceIds: ReadonlySet<string>,
   now = Date.now(),
-  horizonMs = 14 * 24 * 60 * 60 * 1000,
+  horizonMs = 30 * 24 * 60 * 60 * 1000,
 ): NativeDoseAlarm[] {
   const horizon = now + horizonMs;
   return occurrences.filter((item) => {
