@@ -3,8 +3,8 @@ import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } 
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
-import { enablePushNotifications, recordNativeAlarmSnooze, removeCurrentDevicePushSubscription, snoozeDoseReminder } from '../data/notifications';
-import { acknowledgeNativeAlarmAction, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, syncNativeDoseAlarms } from '../data/native-alarms';
+import { recordNativeAlarmSnooze, recordNativeAlarmTaken, snoozeDoseReminder } from '../data/notifications';
+import { acknowledgeNativeAlarmAction, areNativeAlarmsEnabled, cancelNativeDoseAlarm, disableNativeDoseAlarms, getNativeAlarmAuthorization, getPendingNativeAlarmActions, getScheduledNativeDoseAlarmIds, isNativeAlarmAvailable, queueNativeAlarmAction, scheduleNativeDoseAlarm, syncNativeDoseAlarms } from '../data/native-alarms';
 
 type Section = 'overview' | 'medications' | 'dose-log' | 'appointments' | 'measurements' | 'documents' | 'shared' | 'reports' | 'assistant' | 'settings';
 
@@ -80,6 +80,7 @@ export default function App() {
   const [dataError, setDataError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const [reminderPromptId, setReminderPromptId] = useState<string | null>(null);
+  const [savingReminderAction, setSavingReminderAction] = useState(false);
   const [nativeAlarmPermissionRevision, setNativeAlarmPermissionRevision] = useState(0);
   const handledNotificationActions = useRef(new Set<string>());
   const handledNativeAlarmActions = useRef(new Set<string>());
@@ -234,16 +235,14 @@ export default function App() {
             setReminderPromptId(action.occurrenceId);
           } else if (action.action === 'taken') {
             try {
-              await saveDoseEvent(
-                action.occurrenceId,
-                'taken',
-                action.idempotencyKey,
-                'native_alarm_action:taken',
-              );
-              changed = true;
+              const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
+              if (!recorded) {
+                setDataError('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
+              }
+              changed = recorded;
             } catch (error) {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
-              setDataError('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
+              setDataError('این نوبت دیگر فعال نیست؛ پاسخ قدیمی آلارم ثبت نشد.');
             }
           } else {
             try {
@@ -255,6 +254,7 @@ export default function App() {
             }
           }
           await acknowledgeNativeAlarmAction(action.id);
+          handledNativeAlarmActions.current.delete(action.id);
         } catch (error) {
           handledNativeAlarmActions.current.delete(action.id);
           setDataError(error instanceof Error
@@ -397,26 +397,64 @@ export default function App() {
   }
 
   async function handleReminderPromptChoice(action: 'taken' | 'snooze') {
-    if (!reminderPromptId) return;
-    if (action === 'snooze') {
-      try {
-        const scheduledFor = await snoozeDoseReminder(reminderPromptId);
+    if (!reminderPromptId || savingReminderAction) return;
+    const occurrenceId = reminderPromptId;
+    setSavingReminderAction(true);
+    setDataError('');
+    try {
+      if (isNativeAlarmAvailable() && areNativeAlarmsEnabled()) {
+        const idempotencyKey = globalThis.crypto.randomUUID();
+        if (action === 'snooze') {
+          const fireAt = new Date(Date.now() + 5 * 60_000).toISOString();
+          await scheduleNativeDoseAlarm(occurrenceId, fireAt);
+          try {
+            await recordNativeAlarmSnooze(occurrenceId, idempotencyKey);
+            setDataError('آلارم این نوبت پنج دقیقه دیگر دوباره فعال می‌شود.');
+          } catch (error) {
+            if (isTerminalNativeAlarmActionError(error)) {
+              await cancelNativeDoseAlarm(occurrenceId);
+              setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ آلارم تکراری لغو شد.');
+            } else {
+              await queueNativeAlarmAction({ occurrenceId, action: 'snooze', idempotencyKey });
+              setDataError('آلارم پنج‌دقیقه‌ای روی دستگاه تنظیم شد؛ ثبت سرور پس از اتصال دوباره انجام می‌شود.');
+            }
+          }
+        } else {
+          try {
+            const recorded = await recordNativeAlarmTaken(occurrenceId, idempotencyKey);
+            setDataError(recorded
+              ? 'مصرف این نوبت در سوابق ثبت شد.'
+              : 'این نوبت قبلاً وضعیت دارد؛ رویداد تکراری ثبت نشد.');
+          } catch (error) {
+            if (isTerminalNativeAlarmActionError(error)) {
+              setDataError('این نوبت دیگر فعال نیست؛ مصرف جدیدی ثبت نشد.');
+            } else {
+              await queueNativeAlarmAction({ occurrenceId, action: 'taken', idempotencyKey });
+              setDataError('پاسخ شما به‌صورت امن در دستگاه ذخیره شد و پس از اتصال دوباره ثبت می‌شود.');
+            }
+          }
+        }
+        setReminderPromptId(null);
+        clearReminderPromptUrl();
+        return;
+      }
+
+      if (action === 'snooze') {
+        const scheduledFor = await snoozeDoseReminder(occurrenceId);
         setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
         setReminderPromptId(null);
         clearReminderPromptUrl();
-      } catch (error) {
-        setDataError(error instanceof Error ? error.message : 'تعویق آلارم انجام نشد.');
+        return;
       }
-      return;
-    }
-    const saved = await recordDose(
-      reminderPromptId,
-      'taken',
-      'notification_action:taken',
-    );
-    if (saved) {
-      setReminderPromptId(null);
-      clearReminderPromptUrl();
+      const saved = await recordDose(occurrenceId, 'taken', 'notification_action:taken');
+      if (saved) {
+        setReminderPromptId(null);
+        clearReminderPromptUrl();
+      }
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : action === 'snooze' ? 'تعویق آلارم انجام نشد.' : 'ثبت مصرف انجام نشد.');
+    } finally {
+      setSavingReminderAction(false);
     }
   }
 
@@ -500,8 +538,8 @@ export default function App() {
             <h2 id="reminder-action-title">برای این نوبت چه اتفاقی افتاد؟</h2>
             <p>{doseOccurrences.find((item) => item.id === reminderPromptId)?.medicationName ?? 'نوبت دارو'} · {doseOccurrences.find((item) => item.id === reminderPromptId) ? formatDate(doseOccurrences.find((item) => item.id === reminderPromptId)!.scheduledFor) : 'نوبت ثبت‌شده'}</p>
             <div className="reminder-action-buttons">
-              <button className="primary-button" onClick={() => void handleReminderPromptChoice('taken')}>خوردم / الان می‌خورم</button>
-              <button className="secondary-button" onClick={() => void handleReminderPromptChoice('snooze')}>۵ دقیقه دیگر</button>
+              <button className="primary-button" onClick={() => void handleReminderPromptChoice('taken')} disabled={savingReminderAction}>{savingReminderAction ? 'در حال ثبت…' : 'خوردم / الان می‌خورم'}</button>
+              <button className="secondary-button" onClick={() => void handleReminderPromptChoice('snooze')} disabled={savingReminderAction}>{savingReminderAction ? 'در حال ثبت…' : '۵ دقیقه دیگر'}</button>
             </div>
           </section>
         )}
