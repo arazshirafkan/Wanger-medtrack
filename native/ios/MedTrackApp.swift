@@ -62,6 +62,7 @@ struct MedTrackWebView: UIViewRepresentable {
         schedule: (args) => call('schedule', args),
         cancel: (args) => call('cancel', args),
         cancelAll: () => call('cancelAll'),
+        listScheduled: () => call('listScheduled'),
         setSession: (args) => call('setSession', args),
         clearSession: () => call('clearSession'),
         getSession: () => call('getSession'),
