@@ -83,6 +83,16 @@ async function retryOrFail(job: ReminderJob, attemptNumber: number, now: Date) {
   }).eq("id", job.id).eq("status", "processing");
 }
 
+async function retryRepeatQueue(job: ReminderJob, attemptNumber: number) {
+  const backoffMinutes = Math.min(2 ** attemptNumber, 60);
+  await db.from("notification_jobs").update({
+    status: "pending",
+    attempts: attemptNumber,
+    processing_started_at: null,
+    next_attempt_at: new Date(Date.now() + backoffMinutes * 60_000).toISOString(),
+  }).eq("id", job.id).eq("status", "sent");
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return response({ error: "Method not allowed" }, 405);
   if (!supabaseUrl || !serviceRoleKey) {
@@ -310,6 +320,7 @@ Deno.serve(async (request: Request) => {
 
         if (latestEventError) {
           await recordAttempt(job, "error", "repeat_dose_event_lookup_failed");
+          await retryRepeatQueue(job, attemptNumber);
           failed += 1;
         } else if (!latestEvents?.length) {
           const repeatAt = nextRepeatReminderAt(job.scheduled_for);
@@ -329,12 +340,7 @@ Deno.serve(async (request: Request) => {
             await recordAttempt(job, "error", "repeat_reminder_enqueue_failed");
             // Retry this delivery path after backoff. The stable notification tag
             // coalesces a duplicate at the client if the original push was accepted.
-            await db.from("notification_jobs").update({
-              status: "pending",
-              attempts: attemptNumber,
-              processing_started_at: null,
-              next_attempt_at: new Date(Date.now() + Math.min(2 ** attemptNumber, 60) * 60_000).toISOString(),
-            }).eq("id", job.id).eq("status", "sent");
+            await retryRepeatQueue(job, attemptNumber);
             failed += 1;
           }
         }
