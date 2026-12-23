@@ -125,6 +125,16 @@ final class MedTrackAlarmBridge: NSObject, WKScriptMessageHandler, ASWebAuthenti
             try NativeAlarmSessionStore.clear()
             return ["cleared": true]
 
+        case "getSession":
+            guard let session = try NativeAlarmSessionStore.load() else {
+                return ["session": NSNull()]
+            }
+            return ["session": [
+                "accessToken": session.accessToken,
+                "refreshToken": session.refreshToken,
+                "expiresAt": session.expiresAt
+            ]]
+
         case "getPendingActions":
             return ["actions": NativeAlarmActionQueue.load().map {
                 [
