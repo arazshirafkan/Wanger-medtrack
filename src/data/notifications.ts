@@ -104,6 +104,15 @@ export async function enablePushNotifications(userId: string): Promise<void> {
   if (preferenceError) throw preferenceError;
 }
 
+
+export async function snoozeDoseReminder(occurrenceId: string): Promise<string> {
+  const { data, error } = await client().rpc('snooze_reminder', {
+    p_occurrence_id: occurrenceId,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
 export async function disablePushNotifications(userId: string): Promise<void> {
   const previous = await getReminderPreferences(userId);
   const { error: preferenceError } = await client().rpc('set_reminder_preferences', {
