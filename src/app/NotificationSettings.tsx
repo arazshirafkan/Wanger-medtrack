@@ -41,7 +41,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
       } else {
         await enablePushNotifications(userId);
         setEnabled(true);
-        setMessage('مجوز و اشتراک این دستگاه ثبت شد. دریافت آلارم پس از فعال بودن زمان‌بند سرور انجام می‌شود.');
+        setMessage('مجوز و اشتراک این دستگاه ثبت شد. آلارم نوبت‌های آینده طبق برنامه مصرف ارسال می‌شود.');
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'تغییر تنظیمات اعلان انجام نشد.');
@@ -86,7 +86,7 @@ export default function NotificationSettings({ userId }: { userId: string }) {
         </div>
       </div>
       {message && <p className="settings-message" role="status">{message}</p>}
-      <small className="settings-footnote">فعال‌سازی اعلان در مرورگر به‌تنهایی به معنی راه‌اندازی زمان‌بند سمت سرور نیست.</small>
+      <small className="settings-footnote">برای دریافت آلارم، مجوز مرورگر و اشتراک اعلان همین دستگاه باید فعال باشد.</small>
     </section>
   );
 }
