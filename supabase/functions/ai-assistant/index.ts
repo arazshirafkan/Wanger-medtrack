@@ -153,7 +153,7 @@ Deno.serve(async (request: Request) => {
       provider: "openai",
       model: model || "unconfigured",
       task_category: String(body.task ?? "unknown").slice(0, 80),
-      outcome: "blocked",
+      outcome: "rejected",
     });
     return json({ error: "This AI task is not allowed" }, 400, appOrigin);
   }
@@ -165,9 +165,9 @@ Deno.serve(async (request: Request) => {
   if (isProhibitedMedicalRequest(safetyText)) {
     await serviceDb.from("ai_request_audit").insert({
       user_id: authData.user.id, provider: "openai", model: model || "unconfigured",
-      task_category: body.task, outcome: "blocked",
+      task_category: body.task, outcome: "rejected",
     });
-    return json({ blocked: true, text: buildBlockedAiMessage(safetyText) }, 200, appOrigin);
+    return json({ blocked: true, text: buildBlockedAiMessage(body.message) }, 200, appOrigin);
   }
 
   const { data: preferences, error: preferenceError } = await serviceDb
