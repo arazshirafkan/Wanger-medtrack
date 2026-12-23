@@ -7,9 +7,11 @@ import {
 } from './ai-safety';
 
 describe('AI safety boundaries', () => {
-  it('allows only the three explicitly supported task categories', () => {
+  it('allows only the explicitly supported informational task categories', () => {
     expect(isAllowedAiTask('explain_term')).toBe(true);
     expect(isAllowedAiTask('summarize_selected_context')).toBe(true);
+    expect(isAllowedAiTask('prepare_clinician_questions')).toBe(true);
+    expect(isAllowedAiTask('analyze_selected_context')).toBe(true);
     expect(isAllowedAiTask('diagnose')).toBe(false);
   });
 
@@ -21,11 +23,13 @@ describe('AI safety boundaries', () => {
 
   it('blocks emergency and self-harm requests from the general assistant path', () => {
     expect(isProhibitedMedicalRequest("I can't breathe")).toBe(true);
+    expect(isProhibitedMedicalRequest('shortness of breath')).toBe(true);
     expect(isProhibitedMedicalRequest('آسیب به خود')).toBe(true);
   });
 
-  it('blocks outputs that contain direct dose instructions', () => {
+  it('blocks outputs that contain direct treatment or dose instructions', () => {
     expect(isProhibitedAiOutput('You should take an extra dose.')).toBe(true);
+    expect(isProhibitedAiOutput('You should stop taking this medication.')).toBe(true);
     expect(isProhibitedAiOutput('این اصطلاح به معنی فشار خون بالاست.')).toBe(false);
   });
 
