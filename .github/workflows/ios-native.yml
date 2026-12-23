@@ -1,0 +1,45 @@
+name: iOS native build
+
+on:
+  pull_request:
+    paths:
+      - "native/ios/**"
+      - "src/auth/**"
+      - "src/data/native-alarms.ts"
+      - "src/app/App.tsx"
+      - "src/data/notifications.ts"
+      - "supabase/migrations/*native_alarm*"
+      - ".github/workflows/ios-native.yml"
+  push:
+    branches: [main]
+    paths:
+      - "native/ios/**"
+      - "src/auth/**"
+      - "src/data/native-alarms.ts"
+      - "src/app/App.tsx"
+      - "src/data/notifications.ts"
+      - "supabase/migrations/*native_alarm*"
+      - ".github/workflows/ios-native.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ios-simulator-build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Validate project and scheme
+        run: xcodebuild -list -project native/ios/WangerMedTrack.xcodeproj
+      - name: Build unsigned iOS simulator app
+        run: |
+          xcodebuild \
+            -project native/ios/WangerMedTrack.xcodeproj \
+            -scheme WangerMedTrack \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios-derived \
+            CODE_SIGNING_ALLOWED=NO \
+            build
