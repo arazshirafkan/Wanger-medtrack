@@ -239,7 +239,7 @@ export default function App() {
               if (!recorded) {
                 setDataError('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
               }
-              changed = recorded;
+              changed = true;
             } catch (error) {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
               setDataError('این نوبت دیگر فعال نیست؛ پاسخ قدیمی آلارم ثبت نشد.');
@@ -425,6 +425,12 @@ export default function App() {
             setDataError(recorded
               ? 'مصرف این نوبت در سوابق ثبت شد.'
               : 'این نوبت قبلاً وضعیت دارد؛ رویداد تکراری ثبت نشد.');
+            const workspace = await loadWorkspace(user.id);
+            setMedications(workspace.medications);
+            setAppointments(workspace.appointments);
+            setMeasurements(workspace.measurements);
+            setDoseOccurrences(workspace.doseOccurrences);
+            setEvents(workspace.doseEvents);
           } catch (error) {
             if (isTerminalNativeAlarmActionError(error)) {
               setDataError('این نوبت دیگر فعال نیست؛ مصرف جدیدی ثبت نشد.');
