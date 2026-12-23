@@ -92,7 +92,7 @@ The application remains unsuitable for real health data until the applicable pro
 
 - Sign-out UI implementation: https://github.com/arazshirafkan/wanger-medtrack/commit/b4142b2e6ab87d79f6e0f31663ead998e906f316
 - Latest reminder snooze migration: `20261223112028_reminder_snooze_and_alarm_actions`
-- Vault-backed worker/scheduler migration: `20261223153000_vault_backed_reminder_worker_schedule`
+- Vault-backed worker/scheduler migration: `20261223112426_vault_backed_reminder_worker_schedule`
 - `process-reminders` Edge Function version: 3 (active)
 - Cron job: `wanger-medtrack-reminder-worker` (`* * * * *`)
 - Supabase project: `qjuqhticwgpmpcibtxam`
