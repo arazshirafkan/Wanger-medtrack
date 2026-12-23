@@ -245,7 +245,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 begin
   if old.accepted_at is null and new.accepted_at is not null then
     insert into public.security_audit_events (user_id, event_type, resource_type, resource_id)
