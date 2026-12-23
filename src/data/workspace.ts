@@ -60,7 +60,7 @@ export async function loadWorkspace(userId: string) {
   const generationStart = new Date(now);
   generationStart.setDate(generationStart.getDate() - 1);
   const end = new Date(now);
-  end.setDate(end.getDate() + 14);
+  end.setDate(end.getDate() + 29);
 
   const profile = await db.from('profiles').upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
   if (profile.error) throw profile.error;
