@@ -46,6 +46,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
 
 const NotificationSettings = lazy(() => import('./NotificationSettings'));
 const HealthRecordsPanel = lazy(() => import('./HealthRecordsPanel'));
+const DoseHistoryPanel = lazy(() => import('./DoseHistoryPanel'));
 const AiConsentSettings = lazy(() => import('./AiConsentSettings'));
 const AiAssistantPanel = lazy(() => import('./AiAssistantPanel'));
 const ReportsPanel = lazy(() => import('./ReportsPanel'));
@@ -703,9 +704,9 @@ export default function App() {
           {medications.length === 0 ? <EmptyState title="فهرست داروها خالی است" text="در نسخه نهایی، داروها و نسخه‌های زمانی با تاریخچه تغییرات ذخیره خواهند شد." /> : medications.map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => doseOccurrences.some((occurrence) => occurrence.id === e.occurrenceId && occurrence.medicationId === med.id))} occurrences={doseOccurrences.filter((occurrence) => occurrence.medicationId === med.id)} pendingOccurrenceIds={pendingOccurrenceIds} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={beginMedicationEdit} />)}
         </section>}
 
-        {section === 'dose-log' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">تاریخچه رویدادها</span><h3>سوابق مصرف</h3><p className="muted">وضعیت‌ها فقط گزارش کاربر هستند و اثبات مصرف دارو محسوب نمی‌شوند.</p></div></div>
-          {events.length === 0 ? <EmptyState title="هنوز رویدادی ثبت نشده" text="برای هر دارو می‌توانی وضعیت گزارش‌شده را ثبت کنی." /> : [...events].reverse().map((event) => <div className="list-row" key={event.id}><span className="list-icon">✓</span><div><strong>{doseOccurrences.find((occurrence) => occurrence.id === event.occurrenceId)?.medicationName ?? 'دارو'}</strong><small>{statusLabel(event.status)} · {formatDate(event.reportedAt)}</small></div></div>)}
-        </section>}
+        {section === 'dose-log' && (user
+          ? <Suspense fallback={<div className="loading-note" role="status">در حال بارگذاری سوابق…</div>}><DoseHistoryPanel userId={user.id} /></Suspense>
+          : <Placeholder title="سوابق مصرف" text="برای مشاهده تاریخچه کامل مصرف، ابتدا وارد حساب امن شو." />)}
 
         {section === 'appointments' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">مراجعه و پیگیری</span><h3>قرارهای پزشکی</h3></div><button className="primary-button" onClick={() => setShowAppointmentForm(true)}>＋ ثبت قرار</button></div>
           {showAppointmentForm && <form className="entry-form" onSubmit={addAppointment}><label>عنوان قرار<input required value={appointmentDraft.title} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, title: e.target.value })} /></label><label>پزشک / مرکز<input value={appointmentDraft.clinician} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, clinician: e.target.value })} /></label><label>تاریخ و زمان<input required type="datetime-local" value={appointmentDraft.startsAt} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, startsAt: e.target.value })} /></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowAppointmentForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
