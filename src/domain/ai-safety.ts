@@ -7,6 +7,24 @@ export const ALLOWED_AI_TASKS = [
 
 export type AllowedAiTask = (typeof ALLOWED_AI_TASKS)[number];
 
+export interface AiHistoryMessage {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export function isValidAiHistory(value: unknown): value is AiHistoryMessage[] {
+  if (!Array.isArray(value) || value.length > 4) return false;
+  let totalCharacters = 0;
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return false;
+    const message = item as Record<string, unknown>;
+    if (message.role !== 'user' && message.role !== 'assistant') return false;
+    if (typeof message.text !== 'string' || !message.text.trim() || message.text.length > 2000) return false;
+    totalCharacters += message.text.length;
+  }
+  return totalCharacters <= 4000;
+}
+
 const prohibitedRequestPatterns = [
   /missed dose|missed (?:my )?(?:medication|pill|tablet)|forgot (?:to )?take|forgot (?:my |the )?(?:medication|dose|pill|tablet)|should i take|double dose|double (?:my |the )?dose|take (?:an extra|another) dose|catch.?up dose|late dose|change (?:my )?dose|increase (?:my )?dose|decrease (?:my )?dose|stop taking/i,
   /دوزم را دو برابر|دوز را دو برابر|نوبت دارو را فراموش|نوبت دارو فراموش|دوز (?:فراموش|جا.?افتاده|اضافه|دوبرابر)|دو برابر (?:دوز|دارو)|دوزم را (?:کم|زیاد)|دارو را قطع|دارو رو قطع|الان (?:بخورم|مصرف کنم)/i,
