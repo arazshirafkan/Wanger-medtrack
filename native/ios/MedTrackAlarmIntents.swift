@@ -21,6 +21,37 @@ public struct MedTrackPromptIntent: LiveActivityIntent {
                 try? AlarmManager.shared.cancel(id: alarmId)
                 NativeAlarmScheduleStore.remove(occurrenceId)
             }
+            let snoozeButton = AlarmButton(
+                text: "۵ دقیقه دیگر",
+                textColor: .white,
+                systemImageName: "repeat"
+            )
+            let alert = AlarmPresentation.Alert(
+                title: "وقت دارو",
+                secondaryButton: snoozeButton,
+                secondaryButtonBehavior: .countdown
+            )
+            let countdown = AlarmPresentation.Countdown(title: "تکرار یادآوری دارو")
+            let paused = AlarmPresentation.Paused(title: "یادآوری متوقف شده", resumeButton: nil)
+            let attributes = AlarmAttributes<MedTrackAlarmMetadata>(
+                presentation: AlarmPresentation(alert: alert, countdown: countdown, paused: paused),
+                metadata: MedTrackAlarmMetadata(occurrenceId: occurrenceId),
+                tintColor: .blue
+            )
+            let backup = AlarmManager.AlarmConfiguration(
+                countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: 5 * 60),
+                schedule: .fixed(Date().addingTimeInterval(5 * 60)),
+                attributes: attributes,
+                stopIntent: MedTrackPromptIntent(occurrenceId: occurrenceId),
+                secondaryIntent: MedTrackSnoozeIntent(occurrenceId: occurrenceId),
+                sound: .default
+            )
+            let backupTask = Task { @MainActor in
+                try await AlarmManager.shared.schedule(id: alarmId, configuration: backup)
+            }
+            if (try? await backupTask.value) != nil {
+                NativeAlarmScheduleStore.insert(occurrenceId)
+            }
         }
         let key = NativeAlarmActionClient.stableIdempotencyKey(
             occurrenceId: occurrenceId,
