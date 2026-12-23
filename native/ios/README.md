@@ -1,6 +1,6 @@
 # Wanger MedTrack native iOS app
 
-This directory contains a standalone SwiftUI + WKWebView iOS application host for the existing MedTrack web product. It deliberately avoids adding a JavaScript native-runtime dependency to the web build.
+This directory contains a standalone SwiftUI + WKWebView iOS application host and WidgetKit Live Activity extension for the existing MedTrack web product. It deliberately avoids adding a JavaScript native-runtime dependency to the web build.
 
 ## Native capabilities
 
