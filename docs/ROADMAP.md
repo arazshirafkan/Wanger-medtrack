@@ -48,7 +48,7 @@ Every phase requires implementation, automated tests, documentation, and a phase
 
 ## Phase 8 — Security and Privacy
 - Shared RLS and cross-tenant isolation, least-privilege API/database grants, encryption controls, access review, and data-retention policy.
-- Status: implementation and automated tests added in [Phase 8 Security and Privacy](engineering/PHASE_8_SECURITY_AND_PRIVACY.md). Hosted migration and CI verification are tracked in the PR deployment record. Remaining release gates: enable leaked-password protection, verify SSL/backup settings, complete live two-account acceptance, and close legal/privacy review. The application is not end-to-end encrypted.
+- Status: merged in [PR #33](https://github.com/arazshirafkan/wanger-medtrack/pull/33); migration `20261223215509` is applied and the daily operational-retention cron job is active. PostgreSQL CI and hosted least-privilege checks passed. Remaining release gates: enable leaked-password protection, verify SSL/backup settings, complete live two-account acceptance, and close legal/privacy review. The application is not end-to-end encrypted. See [Phase 8 Security and Privacy](engineering/PHASE_8_SECURITY_AND_PRIVACY.md).
 
 ## Phase 9 — Health Records Extensions
 - Authorized export, richer document metadata, record interoperability, and additional health-record workflows beyond the Phase 5 core.
