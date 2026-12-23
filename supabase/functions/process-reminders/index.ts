@@ -2,6 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { isAllowedPushEndpoint } from "./policy.ts";
+import { nextRepeatReminderAt } from "./repeat.ts";
 
 type ReminderJob = {
   id: string;
@@ -311,7 +312,7 @@ Deno.serve(async (request: Request) => {
           await recordAttempt(job, "error", "repeat_dose_event_lookup_failed");
           failed += 1;
         } else if (!latestEvents?.length) {
-          const repeatAt = new Date(Math.max(Date.now(), Date.parse(job.scheduled_for)) + 5 * 60_000).toISOString();
+          const repeatAt = nextRepeatReminderAt(job.scheduled_for);
           const { error: repeatError } = await db.from("notification_jobs").upsert({
             user_id: job.user_id,
             occurrence_id: job.occurrence_id,
