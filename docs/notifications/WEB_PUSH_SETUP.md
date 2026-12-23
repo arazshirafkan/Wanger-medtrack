@@ -28,7 +28,7 @@ The encrypted Vault entries are named:
 - `wanger_medtrack_vapid_private`
 - `wanger_medtrack_vapid_subject`
 
-The Cron job sends `Authorization: Bearer <worker-secret-from-Vault>` every 30 seconds. The Edge Function compares the token in constant time by exact bearer value before processing jobs. Do not reuse the Supabase service-role key as the scheduler credential.
+The Cron job sends `Authorization: Bearer <worker-secret-from-Vault>` every 30 seconds. The Edge Function requires an exact match for the bearer token before processing jobs. Do not reuse the Supabase service-role key as the scheduler credential.
 
 To rotate the worker token or VAPID keys, update the corresponding Vault entries and keep the client public key synchronized. Do not store secret values in migrations or repository files.
 
