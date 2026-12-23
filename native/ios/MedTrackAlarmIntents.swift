@@ -2,7 +2,7 @@ import AlarmKit
 import AppIntents
 import Foundation
 
-@available(iOS 26.0, *)
+@available(iOS 26.1, *)
 public struct MedTrackPromptIntent: LiveActivityIntent {
     public static var title: LocalizedStringResource = "Open medication response"
     public static var description = IntentDescription("Opens MedTrack so the user can explicitly confirm the dose or snooze it.")
@@ -69,7 +69,7 @@ public struct MedTrackPromptIntent: LiveActivityIntent {
     }
 }
 
-@available(iOS 26.0, *)
+@available(iOS 26.1, *)
 public struct MedTrackSnoozeIntent: LiveActivityIntent {
     public static var title: LocalizedStringResource = "Snooze medication reminder"
     public static var description = IntentDescription("Records a five-minute medication reminder snooze.")
