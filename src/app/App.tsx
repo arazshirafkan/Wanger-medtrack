@@ -199,12 +199,16 @@ export default function App() {
       if (!active) return;
       if (status !== 'authorized') {
         if (areNativeAlarmsEnabled()) {
+          let nativeAlarmsCancelled = false;
           try {
             await disableNativeDoseAlarms();
+            nativeAlarmsCancelled = true;
           } catch (cancelError) {
             console.error('Could not cancel alarms after AlarmKit permission was revoked.', cancelError);
           }
-          if (isPushSupported()) {
+          if (!nativeAlarmsCancelled) {
+            setDataError('مجوز آلارم بومی لغو شده، اما لغو همه آلارم‌های ثبت‌شده تأیید نشد؛ برای جلوگیری از اعلان تکراری، یادآوری وب را خودکار فعال نکردم.');
+          } else if (isPushSupported()) {
             try {
               await enablePushNotifications(user.id);
               setDataError('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.');
@@ -377,16 +381,22 @@ export default function App() {
     if (signingOut) return;
     setSigningOut(true);
     setDataError('');
-    const error = await signOut();
-    if (error) {
-      setDataError(`خروج انجام نشد: ${error}`);
-      setSigningOut(false);
-      return;
-    }
+    const nativeAlarmsWereEnabled = areNativeAlarmsEnabled();
     try {
       await disableNativeDoseAlarms();
     } catch (alarmError) {
-      console.error('Could not cancel native alarms during sign-out.', alarmError);
+      setDataError(alarmError instanceof Error
+        ? `لغو آلارم‌های بومی تأیید نشد؛ برای جلوگیری از باقی‌ماندن آلارم فعال، از حساب خارج نشدم: ${alarmError.message}`
+        : 'لغو آلارم‌های بومی تأیید نشد؛ از حساب خارج نشدم.');
+      setSigningOut(false);
+      return;
+    }
+    const error = await signOut();
+    if (error) {
+      if (nativeAlarmsWereEnabled) enableNativeDoseAlarms();
+      setDataError(`خروج انجام نشد: ${error}`);
+      setSigningOut(false);
+      return;
     }
   }
 
