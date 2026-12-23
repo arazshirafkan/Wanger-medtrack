@@ -24,7 +24,7 @@ export async function setAiEnabled(userId: string, enabled: boolean): Promise<vo
 }
 
 export interface AiRequest {
-  task: 'explain_term' | 'summarize_selected_context' | 'prepare_clinician_questions';
+  task: 'explain_term' | 'summarize_selected_context' | 'prepare_clinician_questions' | 'analyze_selected_context';
   message: string;
   selectedContext?: string;
 }
@@ -38,7 +38,13 @@ export interface AiReply {
 
 export async function askAiAssistant(request: AiRequest): Promise<AiReply> {
   const { data, error } = await client().functions.invoke('ai-assistant', { body: request });
-  if (error) throw error;
+  if (error) {
+    const context = 'context' in error ? error.context : null;
+    if (context instanceof Response && context.status === 429) {
+      throw new Error('سقف مصرف دستیار هوشمند برای این بازه پر شده است. کمی بعد دوباره تلاش کن.');
+    }
+    throw error;
+  }
   if (!data || typeof data.text !== 'string') throw new Error(data?.error ?? 'پاسخ دستیار دریافت نشد.');
   return data as AiReply;
 }
