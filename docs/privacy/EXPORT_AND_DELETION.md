@@ -15,7 +15,7 @@ The `delete-account` Edge Function:
 4. Enumerates and removes objects in the user's private `medical-documents/<user-id>/` storage folder.
 5. Deletes the Supabase Auth user through the server-side admin API, allowing database foreign-key cascades to remove the user's records, native alarm action audit rows, and grants.
 
-The function requires JWT verification and exact `APP_ORIGIN` matching. The service-role key is server-only.
+The function requires JWT verification and exact `APP_ORIGIN` matching. The service-role key is server-only. When deletion is initiated inside the native iOS app, local AlarmKit alarms are cancelled and the Keychain session/offline action queue are cleared before the server deletion request. If an account is deleted remotely from another device while this iPhone app is fully closed, iOS does not provide a guaranteed remote cancellation channel for already-registered local alarms; open the native app and synchronize before relying on deletion to stop local alarms.
 
 ## Important limits
 - Deletion is irreversible from the application.
