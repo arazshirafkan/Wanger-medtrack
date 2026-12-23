@@ -38,7 +38,7 @@ Invitations are currently in-app only. Outbound email delivery and invitations t
 
 ## Database and security implementation
 
-- Migration: `20261224020000_caregiver_invitation_acceptance.sql`.
+- Migration: `20261223214030_caregiver_invitation_acceptance.sql`.
 - `accepted_at` and `declined_at` distinguish pending, accepted, and declined invitations. Existing active grants are backfilled as accepted to preserve prior consent.
 - `expires_at` is now mandatory and must be after creation.
 - `has_active_access` is SECURITY INVOKER and checks authenticated grantee, accepted state, expiry, revocation, and exact scope.
