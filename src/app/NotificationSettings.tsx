@@ -4,7 +4,6 @@ import {
   enablePushNotifications,
   getReminderPreferences,
   isPushSupported,
-  removeCurrentDevicePushSubscription,
   updateQuietHours,
 } from '../data/notifications';
 import { areNativeAlarmsEnabled, disableNativeDoseAlarms, enableNativeDoseAlarms, getNativeAlarmAuthorization, isNativeAlarmAvailable, requestNativeAlarmAuthorization } from '../data/native-alarms';
@@ -58,20 +57,18 @@ export default function NotificationSettings({ userId }: { userId: string }) {
     }
   }
 
+  useEffect(() => {
+    const refreshNativeEnabled = () => setNativeEnabled(areNativeAlarmsEnabled());
+    window.addEventListener('medtrack-native-alarm-permission-changed', refreshNativeEnabled);
+    return () => window.removeEventListener('medtrack-native-alarm-permission-changed', refreshNativeEnabled);
+  }, []);
+
   async function enableNativeAlarms() {
     setBusy(true);
     setMessage('');
     try {
       const granted = await requestNativeAlarmAuthorization();
-      if (granted) {
-        try {
-          await removeCurrentDevicePushSubscription(userId);
-          enableNativeDoseAlarms();
-        } catch (error) {
-          await disableNativeDoseAlarms();
-          throw error;
-        }
-      }
+      if (granted) enableNativeDoseAlarms();
       setNativeAuthorized(granted);
       setNativeEnabled(granted);
       setMessage(granted
