@@ -8,7 +8,7 @@
 - Google OAuth provider is enabled.
 - GitHub Pages is owner-confirmed to use GitHub Actions; the latest deployment passed.
 - Google sign-in, session persistence after refresh, sign-out, and remaining signed out after refresh were confirmed by the owner on the published site on 2026-12-23.
-- The reminder worker is active as Edge Function version 3. Supabase Cron invokes it every minute through `pg_net`.
+- The reminder worker is active as Edge Function version 3. Supabase Cron invokes it every 30 seconds through `pg_net`.
 - Worker bearer token and VAPID private/public keys are stored in Supabase Vault. The configuration RPC is restricted to `service_role`.
 - A live Cron-to-Edge-Function request returned HTTP 200.
 - See [Operational Phase 1–4 Record](PHASE_1_3_CLOSURE.md) for phase evidence and notification device acceptance.
