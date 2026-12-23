@@ -38,7 +38,7 @@ AI use with sensitive health context is opt-in. Explain what data is sent, to wh
 - 15 requests per user per rolling hour.
 - 50 requests per user per UTC day.
 - 500 requests globally per UTC day.
-- 5,000 characters maximum for the message and 5,000 for selected context.
+- 2,000 characters maximum for the current message, 5,000 for selected context, and at most four prior chat messages totalling 4,000 characters.
 - 700 maximum output tokens per provider response.
 - Reservations are serialized with PostgreSQL advisory transaction locks before the provider call.
 - Provider-reported input/output token counts and request character count are recorded as metadata. Prompt and response bodies are not stored.
