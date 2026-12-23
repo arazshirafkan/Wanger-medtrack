@@ -4,7 +4,7 @@ alter table public.ai_request_audit
 
 alter table public.ai_request_audit
   add constraint ai_request_audit_outcome_check
-  check (outcome in ('started', 'allowed', 'blocked', 'error'));
+  check (outcome in ('started', 'allowed', 'blocked', 'error', 'rejected'));
 
 alter table public.ai_request_audit
   add column if not exists input_characters integer
@@ -68,7 +68,8 @@ begin
 
   select count(*) into v_global_daily_count
   from public.ai_request_audit
-  where created_at >= v_utc_day_start;
+  where created_at >= v_utc_day_start
+    and outcome <> 'rejected';
 
   if v_global_daily_count >= p_global_daily_limit then
     return null;
@@ -80,7 +81,8 @@ begin
   into v_hourly_count, v_daily_count
   from public.ai_request_audit
   where user_id = p_user_id
-    and created_at >= now() - interval '1 day';
+    and created_at >= now() - interval '1 day'
+    and outcome <> 'rejected';
 
   if v_hourly_count >= p_hourly_limit or v_daily_count >= p_daily_limit then
     return null;
