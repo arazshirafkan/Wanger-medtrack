@@ -9,6 +9,7 @@ interface NativeAlarmPlugin {
   schedule(options: { occurrenceId: string; fireAt: string }): Promise<void>;
   cancel(options: { occurrenceId: string }): Promise<void>;
   cancelAll(): Promise<void>;
+  listScheduled(): Promise<{ occurrenceIds: string[] }>;
   setSession(options: { accessToken: string; refreshToken: string; expiresAt: number; supabaseURL: string; publishableKey: string }): Promise<void>;
   clearSession(): Promise<void>;
   getSession(): Promise<{ session: { accessToken: string; refreshToken: string; expiresAt: number } | null }>;
@@ -36,6 +37,12 @@ declare global {
 export function nativeAlarmPlugin(): NativeAlarmPlugin | null {
   if (typeof window === 'undefined' || !window.Capacitor?.isNativePlatform?.()) return null;
   return window.Capacitor.Plugins?.MedTrackAlarm ?? null;
+}
+
+export async function getScheduledNativeDoseAlarmIds(): Promise<string[]> {
+  const plugin = nativeAlarmPlugin();
+  if (!plugin) return [];
+  return (await plugin.listScheduled()).occurrenceIds;
 }
 
 export async function getPendingNativeAlarmActions(): Promise<NativePendingAlarmAction[]> {
@@ -121,15 +128,21 @@ export function selectUpcomingNativeDoseAlarms(
 export async function syncNativeDoseAlarms(
   occurrences: readonly NativeDoseAlarm[],
   completedOccurrenceIds: ReadonlySet<string>,
+  retainedOccurrenceIds: ReadonlySet<string> = new Set(occurrences.map((item) => item.occurrenceId)),
 ): Promise<void> {
   const plugin = nativeAlarmPlugin();
   if (!plugin || !areNativeAlarmsEnabled()) return;
 
   const upcoming = selectUpcomingNativeDoseAlarms(occurrences, completedOccurrenceIds);
+  const desiredIds = new Set([
+    ...occurrences.filter((item) => !completedOccurrenceIds.has(item.occurrenceId)).map((item) => item.occurrenceId),
+    ...retainedOccurrenceIds,
+  ]);
+  const scheduledIds = (await plugin.listScheduled()).occurrenceIds;
 
-  await Promise.all(occurrences
-    .filter((item) => completedOccurrenceIds.has(item.occurrenceId))
-    .map((item) => plugin.cancel({ occurrenceId: item.occurrenceId })));
+  await Promise.all(scheduledIds
+    .filter((id) => !desiredIds.has(id) || completedOccurrenceIds.has(id))
+    .map((occurrenceId) => plugin.cancel({ occurrenceId })));
 
   await Promise.all(upcoming.map((item) => plugin.schedule({
     occurrenceId: item.occurrenceId,
