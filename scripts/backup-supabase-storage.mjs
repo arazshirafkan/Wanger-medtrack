@@ -16,7 +16,7 @@ async function api(url, init) {
   return response;
 }
 function safeSegment(value) {
-  if (typeof value !== "string" || !value || value === "." || value === ".." || value.includes("/") || value.includes("\\\\") || value.includes("\\0")) {
+  if (typeof value !== "string" || !value || value === "." || value === ".." || value.includes("/") || value.includes("\\") || value.includes("\0")) {
     throw new Error("Storage returned an unsafe path segment; backup aborted.");
   }
   return value;
