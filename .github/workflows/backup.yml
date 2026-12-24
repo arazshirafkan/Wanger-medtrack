@@ -1,0 +1,107 @@
+name: Encrypted Supabase backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: supabase-offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Validate backup configuration
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          AWS_BACKUP_ROLE_ARN: ${{ vars.AWS_BACKUP_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_AGE_RECIPIENT AWS_BACKUP_ROLE_ARN AWS_REGION BACKUP_S3_BUCKET; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required GitHub secret/variable: $name"
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install encryption and archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+
+      - name: Export database and Storage objects
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_OUTPUT_DIR: backup-output/storage
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p backup-output/database
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/data.sql --use-copy --data-only
+          node scripts/backup-supabase-storage.mjs
+          cat > backup-output/backup-manifest.txt <<EOF
+          format=1
+          created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          project_ref=qjuqhticwgpmpcibtxam
+          database_dumps=roles.sql,schema.sql,data.sql
+          storage_export=storage/
+          note=Supabase Auth managed schema and live Auth sessions are not included.
+          EOF
+
+      - name: Create and encrypt backup archive
+        shell: bash
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tar -C backup-output -czf backup.tar.gz .
+          age -r "$BACKUP_AGE_RECIPIENT" -o "wanger-medtrack-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}.tar.gz.age" backup.tar.gz
+          shred -u backup.tar.gz
+          rm -rf backup-output
+
+      - name: Authenticate to AWS using GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_BACKUP_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload encrypted archive
+        shell: bash
+        env:
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          BACKUP_S3_PREFIX: ${{ vars.BACKUP_S3_PREFIX }}
+        run: |
+          set -euo pipefail
+          file="$(find . -maxdepth 1 -name 'wanger-medtrack-*.tar.gz.age' -print -quit)"
+          test -n "$file"
+          prefix="${BACKUP_S3_PREFIX:-wanger-medtrack}"
+          aws s3 cp "$file" "s3://$BACKUP_S3_BUCKET/$prefix/$(basename "$file")" --sse AES256 --only-show-errors
+          echo "Encrypted backup uploaded successfully."
