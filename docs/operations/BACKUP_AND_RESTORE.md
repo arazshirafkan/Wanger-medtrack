@@ -14,12 +14,13 @@ The archive contains sensitive health information. Never upload plaintext dumps 
 
 ### 1. Create a private S3 destination
 
-Create a dedicated private S3 bucket in a region you choose. Block all public access. Enable bucket versioning and configure an explicit lifecycle rule (a conservative starting point is 30 daily backups).
+Create a dedicated private S3 bucket in a region you choose. Block all public access. Enable bucket versioning and configure lifecycle rules to expire current objects and noncurrent versions after your chosen retention period (30 days is a starting point), and abort incomplete multipart uploads after 7 days.
 
 Create a narrowly scoped AWS IAM role for GitHub Actions:
 - Trust only this GitHub repository and the intended branch/environment.
-- Permit `s3:PutObject` only under the backup prefix.
-- Permit no bucket listing, deletion, or unrelated account access.
+- Permit `s3:PutObject`, `s3:AbortMultipartUpload`, and `s3:ListMultipartUploadParts` only under the backup object prefix. These are needed for reliable multipart upload handling; AWS documents the required multipart permissions [here](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html).
+- Add `s3:ListBucketMultipartUploads` on the bucket only if the selected AWS CLI transfer path needs it; do not grant general `s3:ListBucket`, `s3:GetObject`, or `s3:DeleteObject` access to the workflow role.
+- Permit no bucket listing, object download, deletion, or unrelated account access.
 - Configure GitHub OIDC. Do not create long-lived AWS access keys.
 
 Restrict the role trust policy for `token.actions.githubusercontent.com` to this repository and branch/environment. The bucket policy should enforce TLS and deny public access.
