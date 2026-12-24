@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: supabase-offsite-backup
@@ -26,12 +25,13 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
-          AWS_BACKUP_ROLE_ARN: ${{ vars.AWS_BACKUP_ROLE_ARN }}
-          AWS_REGION: ${{ vars.AWS_REGION }}
-          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
         run: |
           set -euo pipefail
-          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_AGE_RECIPIENT AWS_BACKUP_ROLE_ARN AWS_REGION BACKUP_S3_BUCKET; do
+          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Missing required GitHub secret/variable: $name"
               exit 1
@@ -89,24 +89,24 @@ jobs:
           shred -u backup.tar.gz
           rm -rf backup-output
 
-      - name: Authenticate to AWS using GitHub OIDC
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.AWS_BACKUP_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-
-      - name: Upload encrypted archive
+      - name: Upload encrypted archive to Cloudflare R2
         shell: bash
         env:
-          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
-          BACKUP_S3_PREFIX: ${{ vars.BACKUP_S3_PREFIX }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PREFIX: ${{ vars.R2_PREFIX }}
         run: |
           set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           file="$(find . -maxdepth 1 -name 'wanger-medtrack-*.tar.gz.age' -print -quit)"
           test -n "$file"
-          prefix="${BACKUP_S3_PREFIX:-wanger-medtrack}"
-          aws s3 cp "$file" "s3://$BACKUP_S3_BUCKET/$prefix/$(basename "$file")" --sse AES256 --only-show-errors
-          echo "Encrypted backup uploaded successfully."
+          prefix="${R2_PREFIX:-wanger-medtrack}"
+          aws s3 cp "$file" "s3://$R2_BUCKET/$prefix/$(basename "$file")" \
+            --endpoint-url "$endpoint" --only-show-errors
+          echo "Encrypted backup uploaded to Cloudflare R2 successfully."
 
       - name: Remove temporary backup material
         if: always()
