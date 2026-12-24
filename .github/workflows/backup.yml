@@ -67,6 +67,7 @@ jobs:
           supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/schema.sql
           supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/data.sql --use-copy --data-only
           node scripts/backup-supabase-storage.mjs
+          (cd backup-output && find database storage -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           cat > backup-output/backup-manifest.txt <<EOF
           format=1
           created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
