@@ -67,9 +67,9 @@ Never test restoration against production.
 1. Create a separate temporary Supabase project in an appropriate region.
 2. Download one encrypted archive from the private S3 bucket.
 3. Decrypt it using the offline age private identity, then extract it in a restricted environment with encrypted disk and access limited to the recovery operator.
-4. Review the SQL files before running them. Restore roles, then schema, then data to the isolated project using PostgreSQL client tools and the target connection string.
+4. Verify the archive contents with `sha256sum -c SHA256SUMS`, then review the SQL files before running them. Restore roles, then schema, then data to the isolated project using PostgreSQL client tools and the target connection string.
 5. Recreate required extensions and verify grants/RLS/policies using committed migrations and security tests. Treat the dump as data recovery, not a substitute for reviewed migrations.
-6. Re-upload Storage objects to the corresponding buckets using a controlled Storage API process. Verify object counts and checksums; the manifest is the inventory.
+6. Re-upload Storage objects to the corresponding buckets using a controlled Storage API process. Verify object counts and each object's SHA-256 value from `storage/manifest.json`.
 7. Reconfigure Auth providers, redirect URLs, secrets/Vault values, Edge Functions, Cron jobs, and external integrations separately. Rotate credentials where appropriate.
 8. Run RLS two-user tests, Storage ownership checks, login/recovery checks, and application smoke tests.
 9. Record elapsed recovery time, missing data, and corrective actions. Only then can the backup be considered restore-tested.
