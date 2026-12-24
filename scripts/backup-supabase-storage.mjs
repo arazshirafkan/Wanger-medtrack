@@ -1,5 +1,6 @@
 /* global fetch */
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
+import { createHash } from "node:crypto";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -35,6 +36,11 @@ async function listPage(bucket, prefix, offset) {
 const buckets = await (await api(`${supabaseUrl}/storage/v1/bucket`)).json();
 const manifest = { format: 1, createdAt: new Date().toISOString(), buckets: [], objects: [] };
 const visited = new Set();
+async function sha256(filePath) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(filePath)) hash.update(chunk);
+  return hash.digest("hex");
+}
 
 async function walk(bucket, prefix) {
   let offset = 0;
@@ -57,7 +63,7 @@ async function walk(bucket, prefix) {
       const response = await api(objectUrl);
       await pipeline(Readable.fromWeb(response.body), createWriteStream(destination, { flags: "wx", mode: 0o600 }));
       const fileStat = await stat(destination);
-      manifest.objects.push({ bucket, key: objectKey, size: fileStat.size, createdAt: entry.created_at ?? null, updatedAt: entry.updated_at ?? null, metadata: entry.metadata ?? null });
+      manifest.objects.push({ bucket, key: objectKey, size: fileStat.size, sha256: await sha256(destination), createdAt: entry.created_at ?? null, updatedAt: entry.updated_at ?? null, metadata: entry.metadata ?? null });
     }
     if (entries.length < 1000) break;
     offset += entries.length;
