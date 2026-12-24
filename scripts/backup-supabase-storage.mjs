@@ -1,12 +1,14 @@
+/* global fetch */
 import { createWriteStream } from "node:fs";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { env, stdout } from "node:process";
 
-const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/, "");
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const outputDir = process.env.BACKUP_OUTPUT_DIR ?? "backup-output/storage";
+const supabaseUrl = env.SUPABASE_URL?.replace(/\/$/, "");
+const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+const outputDir = env.BACKUP_OUTPUT_DIR ?? "backup-output/storage";
 if (!supabaseUrl || !serviceKey) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
 
 const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
@@ -68,4 +70,4 @@ for (const bucket of buckets) {
 }
 await mkdir(outputDir, { recursive: true });
 await writeFile(path.join(outputDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600 });
-process.stdout.write(`Storage export completed: ${manifest.buckets.length} buckets, ${manifest.objects.length} objects.\n`);
+stdout.write(`Storage export completed: ${manifest.buckets.length} buckets, ${manifest.objects.length} objects.\n`);
