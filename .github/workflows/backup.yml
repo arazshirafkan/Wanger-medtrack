@@ -106,3 +106,12 @@ jobs:
           prefix="${BACKUP_S3_PREFIX:-wanger-medtrack}"
           aws s3 cp "$file" "s3://$BACKUP_S3_BUCKET/$prefix/$(basename "$file")" --sse AES256 --only-show-errors
           echo "Encrypted backup uploaded successfully."
+
+      - name: Remove temporary backup material
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f backup.tar.gz ]]; then shred -u backup.tar.gz; fi
+          rm -rf backup-output
+          find . -maxdepth 1 -name 'wanger-medtrack-*.tar.gz.age' -delete
