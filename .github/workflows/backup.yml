@@ -42,7 +42,7 @@ jobs:
         with:
           node-version: 22
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: latest
 
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          tar -C backup-output -czf backup.tar.gz .
+          tar -czf backup.tar.gz -C backup-output .
           age -r "$BACKUP_AGE_RECIPIENT" -o "wanger-medtrack-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}.tar.gz.age" backup.tar.gz
           shred -u backup.tar.gz
           rm -rf backup-output
