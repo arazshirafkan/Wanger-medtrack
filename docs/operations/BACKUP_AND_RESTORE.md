@@ -30,6 +30,7 @@ Repository Settings → Secrets and variables → Actions → Variables:
 
 | Variable | Value |
 |---|---|
+| `BACKUP_ENABLED` | Set to `true` only after all required values and the AWS trust policy are verified; leave unset/false beforehand |
 | `SUPABASE_URL` | `https://qjuqhticwgpmpcibtxam.supabase.co` |
 | `BACKUP_AGE_RECIPIENT` | Public age recipient string generated for the backup encryption key |
 | `AWS_BACKUP_ROLE_ARN` | ARN of the narrowly scoped OIDC role |
@@ -88,4 +89,4 @@ Do not run SQL copied from a backup against production without a separately revi
 
 ## Owner actions still required
 
-Repository changes cannot create cloud credentials, select a storage region/retention policy, or verify dashboard toggles. The owner must create the private S3 destination, age keypair, and OIDC role, then add the listed GitHub variables/secrets. The first successful workflow run and a staging restore drill must be observed before this control is marked complete.
+Repository changes cannot create cloud credentials, select a storage region/retention policy, or verify dashboard toggles. The owner must create the private S3 destination, age keypair, and OIDC role, then add the listed GitHub variables/secrets. Leave `BACKUP_ENABLED` unset until every other setting is verified; set it to `true` to activate the schedule. The first successful workflow run and a staging restore drill must be observed before this control is marked complete.
