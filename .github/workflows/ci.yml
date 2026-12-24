@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - name: Dependency audit
         run: npm audit --audit-level=high
+      - name: Validate backup utility syntax
+        run: node --check scripts/backup-supabase-storage.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

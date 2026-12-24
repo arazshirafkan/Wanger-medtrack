@@ -1,0 +1,118 @@
+name: Encrypted Supabase backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: vars.BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Validate backup configuration
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required GitHub secret/variable: $name"
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: latest
+
+      - name: Install encryption and archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age
+
+      - name: Export database and Storage objects
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_OUTPUT_DIR: backup-output/storage
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p backup-output/database
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/data.sql --use-copy --data-only
+          node scripts/backup-supabase-storage.mjs
+          (cd backup-output && find database storage -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          cat > backup-output/backup-manifest.txt <<EOF
+          format=1
+          created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          project_ref=qjuqhticwgpmpcibtxam
+          database_dumps=roles.sql,schema.sql,data.sql
+          storage_export=storage/
+          note=Supabase Auth managed schema and live Auth sessions are not included.
+          EOF
+
+      - name: Create and encrypt backup archive
+        shell: bash
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tar -czf backup.tar.gz -C backup-output .
+          age -r "$BACKUP_AGE_RECIPIENT" -o "wanger-medtrack-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}.tar.gz.age" backup.tar.gz
+          shred -u backup.tar.gz
+          rm -rf backup-output
+
+      - name: Upload encrypted archive to Cloudflare R2
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PREFIX: ${{ vars.R2_PREFIX }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          file="$(find . -maxdepth 1 -name 'wanger-medtrack-*.tar.gz.age' -print -quit)"
+          test -n "$file"
+          prefix="${R2_PREFIX:-wanger-medtrack}"
+          aws s3 cp "$file" "s3://$R2_BUCKET/$prefix/$(basename "$file")" \
+            --endpoint-url "$endpoint" --only-show-errors
+          echo "Encrypted backup uploaded to Cloudflare R2 successfully."
+
+      - name: Remove temporary backup material
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f backup.tar.gz ]]; then shred -u backup.tar.gz; fi
+          rm -rf backup-output
+          find . -maxdepth 1 -name 'wanger-medtrack-*.tar.gz.age' -delete
