@@ -18,7 +18,7 @@ Create a dedicated private S3 bucket in a region you choose. Block all public ac
 
 Create a narrowly scoped AWS IAM role for GitHub Actions:
 - Trust only this GitHub repository and the intended branch/environment.
-- Permit `s3:PutObject`, `s3:AbortMultipartUpload`, and `s3:ListMultipartUploadParts` only under the backup object prefix. These are needed for reliable multipart upload handling; AWS documents the required multipart permissions [here](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html).
+- Permit `s3:PutObject`, `s3:AbortMultipartUpload`, and `s3:ListMultipartUploadParts` only under the backup object prefix, plus `s3:GetBucketLocation` on the bucket. These are needed for reliable multipart upload handling; AWS documents the required multipart permissions [here](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html).
 - Add `s3:ListBucketMultipartUploads` on the bucket only if the selected AWS CLI transfer path needs it; do not grant general `s3:ListBucket`, `s3:GetObject`, or `s3:DeleteObject` access to the workflow role.
 - Permit no bucket listing, object download, deletion, or unrelated account access.
 - Configure GitHub OIDC. Do not create long-lived AWS access keys.
