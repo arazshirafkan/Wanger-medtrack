@@ -21,6 +21,9 @@
 - Keep the Supabase service-role key server-side. The Edge Function uses the platform-provided `SUPABASE_SERVICE_ROLE_KEY` runtime variable to read the restricted Vault configuration RPC.
 - Do not disable the `wanger-medtrack-reminder-worker` Cron job; it is required for due reminders and five-minute snoozes.
 
+## Backup and recovery
+Follow [Encrypted Off-site Backup and Restore](../operations/BACKUP_AND_RESTORE.md). The scheduled workflow is prepared but remains blocked until its private S3 destination, age encryption recipient, AWS OIDC role, and GitHub secrets/variables are configured. Do not mark backup/restore complete until a staging restore drill passes.
+
 ## Notification acceptance
 1. Sign in to the published app on a supported browser/device.
 2. In Settings, enable browser notifications and grant the operating-system permission.
