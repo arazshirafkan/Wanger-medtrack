@@ -200,7 +200,7 @@ export default function App() {
         setDataError(error instanceof Error ? error.message : 'ثبت پاسخ آلارم انجام نشد. صفحه را دوباره باز کن و تلاش کن.');
       }
     })();
-  }, [configured, user]);
+  }, [configured, user, setDataError, setDataNotice]);
 
 
   useEffect(() => {
