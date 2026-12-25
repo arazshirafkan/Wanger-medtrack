@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { getCalendarDateKey } from '../domain/calendar';
 import { parseDailyTimes } from '../domain/schedule';
@@ -86,15 +86,15 @@ export default function App() {
   const [dataError, setDataErrorState] = useState('');
   const [dataMessageTone, setDataMessageTone] = useState<'error' | 'success' | 'info'>('error');
 
-  function setDataError(message: string) {
+  const setDataError = useCallback((message: string) => {
     setDataErrorState(message);
     setDataMessageTone('error');
-  }
+  }, []);
 
-  function setDataNotice(message: string, tone: 'success' | 'info' = 'info') {
+  const setDataNotice = useCallback((message: string, tone: 'success' | 'info' = 'info') => {
     setDataErrorState(message);
     setDataMessageTone(tone);
-  }
+  }, []);
   const [signingOut, setSigningOut] = useState(false);
   const [reminderPromptQueue, setReminderPromptQueue] = useState<string[]>([]);
   const reminderPromptId = reminderPromptQueue[0] ?? null;
@@ -151,7 +151,7 @@ export default function App() {
       if (active) setWorkspaceLoading(false);
     });
     return () => { active = false; };
-  }, [configured, user]);
+  }, [configured, user, setDataError, setDataNotice]);
 
   useEffect(() => {
     if (!configured || !user || typeof window === 'undefined') return;
@@ -303,7 +303,7 @@ export default function App() {
       console.error('Native medication alarm synchronization failed.', error);
     });
     return () => { active = false; };
-  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, nativeAlarmPermissionRevision]);
+  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, nativeAlarmPermissionRevision, setDataError, setDataNotice]);
 
   useEffect(() => {
     if (reminderPromptQueue.length === 0 || workspaceLoading) return;
@@ -392,7 +392,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('online', onResume);
     };
-  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, reminderPromptQueue]);
+  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, reminderPromptQueue, setDataError, setDataNotice]);
 
   const todayOccurrences = useMemo(() => doseOccurrences
     .filter((occurrence) => getCalendarDateKey(occurrence.scheduledFor, occurrence.timezone) === getCalendarDateKey(clockNow.toISOString(), occurrence.timezone))
