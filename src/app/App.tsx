@@ -708,7 +708,8 @@ export default function App() {
   const title = navigation.find((item) => item.id === section)?.label ?? 'تنظیمات';
 
   return (
-    <main className="app-shell" dir="rtl">
+    <div className="app-shell" dir="rtl">
+      <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
       <aside className="sidebar">
         <a className="brand" href="#" onClick={() => setSection('overview')}>
           <span className="brand-mark">W</span>
@@ -717,7 +718,7 @@ export default function App() {
         <div className="sidebar-label">فضای سلامت</div>
         <nav className="main-nav" aria-label="ناوبری اصلی">
           {navigation.map((item) => (
-            <button key={item.id} className={section === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setSection(item.id)}>
+            <button key={item.id} aria-current={section === item.id ? 'page' : undefined} className={section === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setSection(item.id)}>
               <span className="nav-icon" aria-hidden="true">{item.icon}</span>
               <span>{item.label}</span>
               {item.id === 'assistant' && <span className="nav-soon">آزمایشی</span>}
@@ -729,7 +730,7 @@ export default function App() {
         </div>
       </aside>
 
-      <section className="workspace">
+      <main className="workspace" id="main-content">
         <header className="page-header">
           <div><span className="breadcrumb">Wanger MedTrack /</span><h1>{title}</h1></div>
           <div className="page-header-actions">
@@ -873,8 +874,8 @@ export default function App() {
           ? <Suspense fallback={<div className="loading-note" role="status">در حال بارگذاری تنظیمات…</div>}><div className="settings-stack"><NotificationSettings userId={user.id} /><AiConsentSettings userId={user.id} /><CaregiverSharingPanel userId={user.id} /><PrivacyControlsPanel userId={user.id} /></div></Suspense>
           : <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب و اعلان‌ها پس از اتصال سرویس هویت فعال می‌شوند." />)}
         <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
 
