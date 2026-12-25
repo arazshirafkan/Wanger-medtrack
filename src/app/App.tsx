@@ -83,7 +83,18 @@ export default function App() {
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [workspaceLoadedUserId, setWorkspaceLoadedUserId] = useState<string | null>(null);
-  const [dataError, setDataError] = useState('');
+  const [dataError, setDataErrorState] = useState('');
+  const [dataMessageTone, setDataMessageTone] = useState<'error' | 'success' | 'info'>('error');
+
+  function setDataError(message: string) {
+    setDataErrorState(message);
+    setDataMessageTone('error');
+  }
+
+  function setDataNotice(message: string, tone: 'success' | 'info' = 'info') {
+    setDataErrorState(message);
+    setDataMessageTone(tone);
+  }
   const [signingOut, setSigningOut] = useState(false);
   const [reminderPromptQueue, setReminderPromptQueue] = useState<string[]>([]);
   const reminderPromptId = reminderPromptQueue[0] ?? null;
@@ -162,7 +173,7 @@ export default function App() {
       try {
         if (action === 'snooze') {
           const scheduledFor = await snoozeDoseReminder(occurrenceId);
-          setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
+          setDataNotice(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`, 'success');
         } else {
           await saveDoseEvent(
             occurrenceId,
@@ -170,7 +181,7 @@ export default function App() {
             actionId,
             'notification_action:taken',
           );
-          setDataError('وضعیت این نوبت در سوابق مصرف ثبت شد.');
+          setDataNotice('وضعیت این نوبت در سوابق مصرف ثبت شد.', 'success');
         }
 
         const workspace = await loadWorkspace(user.id);
@@ -223,7 +234,7 @@ export default function App() {
           } else if (isPushSupported()) {
             try {
               await enablePushNotifications(user.id);
-              setDataError('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.');
+              setDataNotice('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.', 'success');
             } catch (fallbackError) {
               setDataError(fallbackError instanceof Error
                 ? `مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود: ${fallbackError.message}`
@@ -329,7 +340,7 @@ export default function App() {
             try {
               const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
               if (!recorded) {
-                setDataError('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
+                setDataNotice('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
               }
               completedInBatch.add(action.occurrenceId);
               changed = true;
@@ -337,7 +348,7 @@ export default function App() {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
               completedInBatch.add(action.occurrenceId);
               await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
-              setDataError('این نوبت دیگر فعال نیست؛ پاسخ قدیمی آلارم ثبت نشد.');
+              setDataNotice('این نوبت دیگر فعال نیست؛ پاسخ قدیمی آلارم ثبت نشد.');
               changed = true;
             }
           } else {
@@ -347,7 +358,7 @@ export default function App() {
             } catch (error) {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
               await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
-              setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ تعویق قدیمی آلارم حذف شد.');
+              setDataNotice('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ تعویق قدیمی آلارم حذف شد.');
               changed = true;
             }
           }
@@ -557,22 +568,22 @@ export default function App() {
           await scheduleNativeDoseAlarm(occurrenceId, fireAt);
           try {
             await recordNativeAlarmSnooze(occurrenceId, idempotencyKey);
-            setDataError('آلارم این نوبت پنج دقیقه دیگر دوباره فعال می‌شود.');
+            setDataNotice('آلارم این نوبت پنج دقیقه دیگر دوباره فعال می‌شود.', 'success');
           } catch (error) {
             if (isTerminalNativeAlarmActionError(error)) {
               await cancelNativeDoseAlarm(occurrenceId);
-              setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ آلارم تکراری لغو شد.');
+              setDataNotice('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ آلارم تکراری لغو شد.');
             } else {
               await queueNativeAlarmAction({ occurrenceId, action: 'snooze', idempotencyKey });
-              setDataError('آلارم پنج‌دقیقه‌ای روی دستگاه تنظیم شد؛ ثبت سرور پس از اتصال دوباره انجام می‌شود.');
+              setDataNotice('آلارم پنج‌دقیقه‌ای روی دستگاه تنظیم شد؛ ثبت سرور پس از اتصال دوباره انجام می‌شود.');
             }
           }
         } else {
           try {
             const recorded = await recordNativeAlarmTaken(occurrenceId, idempotencyKey);
-            setDataError(recorded
+            setDataNotice(recorded
               ? 'مصرف این نوبت در سوابق ثبت شد.'
-              : 'این نوبت قبلاً وضعیت دارد؛ رویداد تکراری ثبت نشد.');
+              : 'این نوبت قبلاً وضعیت دارد؛ رویداد تکراری ثبت نشد.', recorded ? 'success' : 'info');
             const workspace = await loadWorkspace(user.id);
             setMedications(workspace.medications);
             setAppointments(workspace.appointments);
@@ -581,10 +592,10 @@ export default function App() {
             setEvents(workspace.doseEvents);
           } catch (error) {
             if (isTerminalNativeAlarmActionError(error)) {
-              setDataError('این نوبت دیگر فعال نیست؛ مصرف جدیدی ثبت نشد.');
+              setDataNotice('این نوبت دیگر فعال نیست؛ مصرف جدیدی ثبت نشد.');
             } else {
               await queueNativeAlarmAction({ occurrenceId, action: 'taken', idempotencyKey });
-              setDataError('پاسخ شما به‌صورت امن در دستگاه ذخیره شد و پس از اتصال دوباره ثبت می‌شود.');
+              setDataNotice('پاسخ شما به‌صورت امن در دستگاه ذخیره شد و پس از اتصال دوباره ثبت می‌شود.');
             }
           }
         }
@@ -750,7 +761,7 @@ export default function App() {
             </div>
           </section>
         )}
-        {dataError && <div className="data-error" role="alert">{dataError}</div>}
+        {dataError && <div className={`data-message data-message-${dataMessageTone}`} role={dataMessageTone === 'error' ? 'alert' : 'status'}>{dataError}</div>}
         {workspaceLoading && <div className="loading-note" role="status">در حال بارگذاری اطلاعات حساب…</div>}
         <div className="preview-warning" role="status">
           <span className="warning-icon">!</span>
