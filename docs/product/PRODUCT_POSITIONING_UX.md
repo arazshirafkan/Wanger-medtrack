@@ -73,4 +73,4 @@ The first release should optimize for the first audience. Caregiver workflows ar
 
 ## Current implementation note
 
-The first UX iteration introduces an actionable Today dashboard and a responsive visual layer. Full English localization, complete WCAG 2.2 AA verification, browser/device acceptance, and the remaining medication-entry refinements are still release work; they must not be described as complete until tested.
+The first UX iteration introduces an actionable Today dashboard, a responsive visual layer, keyboard skip navigation, correct main-landmark semantics, and tested chronological selection of upcoming doses and appointments. A privacy-safe user research plan is documented but has not been conducted. The shipped interface remains Persian RTL only; full English LTR localization, complete WCAG 2.2 AA verification, browser/device acceptance, and the remaining medication-entry refinements are still release work. Do not describe the product as fully international or WCAG-conformant until those items are implemented and verified.
