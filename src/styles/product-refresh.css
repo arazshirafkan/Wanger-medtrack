@@ -162,3 +162,8 @@ button:focus-visible,a:focus-visible,input:focus-visible { outline-color: #68a88
 .skip-link { position: fixed; z-index: 1000; inset-block-start: 12px; inset-inline-start: 12px; transform: translateY(-160%); padding: 11px 15px; border-radius: 10px; color: #fff; background: #174f3b; box-shadow: 0 5px 18px #102f2433; font-size: 12px; font-weight: 700; }
 .skip-link:focus { transform: translateY(0); outline: 3px solid #a8d7be; outline-offset: 3px; }
 #main-content { min-width: 0; scroll-margin-top: 16px; }
+
+.data-message { border: 1px solid transparent; border-radius: 11px; padding: 11px 14px; margin-bottom: 12px; font-size: 11px; line-height: 1.8; }
+.data-message-error { color: #963e37; background: #fff0ee; border-color: #f0d2ce; }
+.data-message-success { color: #216346; background: #edf7f0; border-color: #cfe7d6; }
+.data-message-info { color: #4a6275; background: #eff5f8; border-color: #d7e5ed; }
