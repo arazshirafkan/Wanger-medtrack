@@ -155,3 +155,6 @@ button:focus-visible,a:focus-visible,input:focus-visible { outline-color: #68a88
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
 }
+
+.medication-no-upcoming { grid-column: 2 / -1; margin: 0; padding: 10px 12px; border-radius: 9px; color: #8a9b91; background: #f7faf7; font-size: 9px; }
+@media(max-width:700px) { .medication-no-upcoming { grid-column: 1 / -1; } }
