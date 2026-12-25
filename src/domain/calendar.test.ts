@@ -18,6 +18,8 @@ describe('timezone-aware calendar dates', () => {
   });
 
   it('falls back to the local calendar when a timezone identifier is invalid', () => {
-    expect(getCalendarDateKey('2026-12-25T12:00:00.000Z', 'Invalid/Timezone')).toMatch(/^2026-12-25$/);
+    const localNoon = new Date(2026, 11, 25, 12, 0, 0).toISOString();
+    const expectedLocalDate = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(localNoon));
+    expect(getCalendarDateKey(localNoon, 'Invalid/Timezone')).toBe(expectedLocalDate);
   });
 });
