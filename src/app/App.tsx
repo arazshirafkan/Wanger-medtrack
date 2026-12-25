@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
+import { getCalendarDateKey } from '../domain/calendar';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateAppointment, deleteAppointment, updateMeasurement, deleteMeasurement, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
@@ -54,14 +55,6 @@ const CaregiverSharingPanel = lazy(() => import('./CaregiverSharingPanel'));
 const PrivacyControlsPanel = lazy(() => import('./PrivacyControlsPanel'));
 const SharedWithMePanel = lazy(() => import('./SharedWithMePanel'));
 
-function dateKeyInTimezone(value: string, timezone: string) {
-  try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
-  } catch {
-    return new Date(value).toDateString();
-  }
-}
-
 function isTerminalNativeAlarmActionError(error: unknown): boolean {
   if (!error || typeof error !== 'object' || !('code' in error)) return false;
   return ['23514', '42501'].includes(String(error.code));
@@ -78,6 +71,7 @@ function formatDate(value: string) {
 export default function App() {
   const { configured, loading, user, signOut } = useAuth();
   const [section, setSection] = useState<Section>('overview');
+  const [clockNow, setClockNow] = useState(() => new Date());
   const [medications, setMedications] = useState<Medication[]>([]);
   const [events, setEvents] = useState<DoseEvent[]>([]);
   const [pendingOccurrenceIds, setPendingOccurrenceIds] = useState<string[]>([]);
@@ -115,6 +109,11 @@ export default function App() {
   const [medicationDraft, setMedicationDraft] = useState({ name: '', strength: '', instructions: '', schedule: '' });
   const [appointmentDraft, setAppointmentDraft] = useState({ title: '', clinician: '', startsAt: '' });
   const [measurementDraft, setMeasurementDraft] = useState({ kind: '', value: '', unit: '' });
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setClockNow(new Date()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     if (!configured || !user) {
@@ -383,10 +382,10 @@ export default function App() {
   }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, reminderPromptQueue]);
 
   const todayOccurrences = useMemo(() => doseOccurrences
-    .filter((occurrence) => dateKeyInTimezone(occurrence.scheduledFor, occurrence.timezone) === dateKeyInTimezone(new Date().toISOString(), occurrence.timezone))
-    .sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor)), [doseOccurrences]);
+    .filter((occurrence) => getCalendarDateKey(occurrence.scheduledFor, occurrence.timezone) === getCalendarDateKey(clockNow.toISOString(), occurrence.timezone))
+    .sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor)), [doseOccurrences, clockNow]);
   const todayDoseSummary = useMemo(() => {
-    const now = Date.now();
+    const now = clockNow.getTime();
     const statuses = todayOccurrences.map((occurrence) => ({
       occurrence,
       status: getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)),
@@ -397,7 +396,7 @@ export default function App() {
       overdue: statuses.filter(({ occurrence, status }) => status === 'not_recorded' && Date.parse(occurrence.scheduledFor) < now).length,
       next: statuses.filter(({ occurrence, status }) => status === 'not_recorded' && Date.parse(occurrence.scheduledFor) >= now).length,
     };
-  }, [todayOccurrences, events]);
+  }, [todayOccurrences, events, clockNow]);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -753,7 +752,7 @@ export default function App() {
             <section className="today-hero">
               <div className="today-hero-copy">
                 <span className="eyebrow">YOUR DAILY HEALTH SPACE</span>
-                <p className="today-date">{new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</p>
+                <p className="today-date">{new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(clockNow)}</p>
                 <h2>امروز، سلامتت را ساده‌تر مدیریت کن.</h2>
                 <p>برنامه داروها و پیگیری‌های امروزت در یک نگاه. تصمیم‌های درمانی همچنان با تو و تیم درمانت است.</p>
                 <div className="today-hero-actions">
@@ -789,7 +788,7 @@ export default function App() {
                     {todayOccurrences.map((occurrence) => {
                       const status = getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id));
                       const isPending = pendingOccurrenceIds.includes(occurrence.id);
-                      const isLate = status === 'not_recorded' && Date.parse(occurrence.scheduledFor) < Date.now();
+                      const isLate = status === 'not_recorded' && Date.parse(occurrence.scheduledFor) < clockNow.getTime();
                       return (
                         <article className={`today-dose-item status-${status}`} key={occurrence.id}>
                           <div className="today-dose-time"><strong>{new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: occurrence.timezone }).format(new Date(occurrence.scheduledFor))}</strong><span>{occurrence.timezone}</span></div>
@@ -817,7 +816,7 @@ export default function App() {
                 </section>
                 <section className="today-card today-appointments-card">
                   <div className="today-section-heading compact"><div><span className="eyebrow">UP NEXT</span><h3>قرارهای پیش رو</h3></div><button className="today-link-button" onClick={() => setSection('appointments')}>همه</button></div>
-                  {appointments.filter((item) => Date.parse(item.startsAt) >= Date.now()).sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt)).slice(0, 3).length === 0
+                  {appointments.filter((item) => Date.parse(item.startsAt) >= clockNow.getTime()).sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt)).slice(0, 3).length === 0
                     ? <p className="today-muted-empty">هنوز قراری ثبت نشده است.</p>
                     : appointments.filter((item) => Date.parse(item.startsAt) >= Date.now()).sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt)).slice(0, 3).map((item) => (
                       <div className="today-appointment-row" key={item.id}><span>▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'}</small><small>{formatDate(item.startsAt)}</small></div></div>
