@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { getCalendarDateKey } from '../domain/calendar';
 import { parseDailyTimes } from '../domain/schedule';
+import { getUpcomingOccurrences } from '../domain/occurrences';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateAppointment, deleteAppointment, updateMeasurement, deleteMeasurement, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
@@ -385,6 +386,11 @@ export default function App() {
   const todayOccurrences = useMemo(() => doseOccurrences
     .filter((occurrence) => getCalendarDateKey(occurrence.scheduledFor, occurrence.timezone) === getCalendarDateKey(clockNow.toISOString(), occurrence.timezone))
     .sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor)), [doseOccurrences, clockNow]);
+  const upcomingAppointments = useMemo(() => appointments
+    .filter((item) => Date.parse(item.startsAt) >= clockNow.getTime())
+    .sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt))
+    .slice(0, 3), [appointments, clockNow]);
+
   const todayDoseSummary = useMemo(() => {
     const now = clockNow.getTime();
     const statuses = todayOccurrences.map((occurrence) => ({
@@ -819,9 +825,9 @@ export default function App() {
                 </section>
                 <section className="today-card today-appointments-card">
                   <div className="today-section-heading compact"><div><span className="eyebrow">UP NEXT</span><h3>قرارهای پیش رو</h3></div><button className="today-link-button" onClick={() => setSection('appointments')}>همه</button></div>
-                  {appointments.filter((item) => Date.parse(item.startsAt) >= clockNow.getTime()).sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt)).slice(0, 3).length === 0
+                  {upcomingAppointments.length === 0
                     ? <p className="today-muted-empty">هنوز قراری ثبت نشده است.</p>
-                    : appointments.filter((item) => Date.parse(item.startsAt) >= Date.now()).sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt)).slice(0, 3).map((item) => (
+                    : upcomingAppointments.map((item) => (
                       <div className="today-appointment-row" key={item.id}><span>▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'}</small><small>{formatDate(item.startsAt)}</small></div></div>
                     ))}
                 </section>
@@ -834,7 +840,7 @@ export default function App() {
         {section === 'medications' && <section className="panel full-panel medication-library"><div className="panel-heading"><div><span className="eyebrow">MEDICATION LIBRARY</span><h3>مدیریت داروها</h3><p className="muted">اطلاعات و زمان‌بندی را دقیقاً مطابق نسخه یا دستور ثبت‌شده وارد کن.</p></div><button className="primary-button" onClick={() => setShowMedicationForm(true)}>＋ افزودن دارو</button></div>
           {editingMedicationId && <form className="entry-form" onSubmit={saveMedicationEdits}><label>نام دارو<input required value={medicationEditDraft.name} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationEditDraft.strength} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, strength: e.target.value })} /></label><label>دستور ثبت‌شده<input value={medicationEditDraft.instructions} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, instructions: e.target.value })} /></label><label>ساعت‌های برنامه روزانه<input value={medicationEditDraft.schedule} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ویرایش زمان‌بندی یک نسخه جدید می‌سازد و نسخه قبلی را نگه می‌دارد.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setEditingMedicationId(null)}>انصراف</button><button className="primary-button">ذخیره تغییرات</button></div></form>}
           {showMedicationForm && <form className="entry-form" onSubmit={addMedication}><label>نام دارو<input required value={medicationDraft.name} onChange={(e) => setMedicationDraft({ ...medicationDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationDraft.strength} onChange={(e) => setMedicationDraft({ ...medicationDraft, strength: e.target.value })} placeholder="مثلاً ۵۰ میلی‌گرم" /></label><label>دستور ثبت‌شده<input value={medicationDraft.instructions} onChange={(e) => setMedicationDraft({ ...medicationDraft, instructions: e.target.value })} placeholder="عین دستور پزشک" /></label><label>ساعت‌های برنامه روزانه<input value={medicationDraft.schedule} onChange={(e) => setMedicationDraft({ ...medicationDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ساعت‌ها را با قالب ۲۴ ساعته و با ویرگول جدا کن؛ این برنامه به‌صورت روزانه تکرار می‌شود. برای دریافت اعلان، اعلان‌های دستگاه را از تنظیمات فعال کن.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMedicationForm(false)}>انصراف</button><button className="primary-button">ثبت دارو</button></div></form>}
-          {medications.length === 0 ? <EmptyState title="فهرست داروها خالی است" text="در نسخه نهایی، داروها و نسخه‌های زمانی با تاریخچه تغییرات ذخیره خواهند شد." /> : medications.map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => doseOccurrences.some((occurrence) => occurrence.id === e.occurrenceId && occurrence.medicationId === med.id))} occurrences={doseOccurrences.filter((occurrence) => occurrence.medicationId === med.id)} pendingOccurrenceIds={pendingOccurrenceIds} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={beginMedicationEdit} />)}
+          {medications.length === 0 ? <EmptyState title="فهرست داروها خالی است" text="در نسخه نهایی، داروها و نسخه‌های زمانی با تاریخچه تغییرات ذخیره خواهند شد." /> : medications.map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => doseOccurrences.some((occurrence) => occurrence.id === e.occurrenceId && occurrence.medicationId === med.id))} occurrences={doseOccurrences.filter((occurrence) => occurrence.medicationId === med.id)} pendingOccurrenceIds={pendingOccurrenceIds} now={clockNow.getTime()} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={beginMedicationEdit} />)}
         </section>}
 
         {section === 'dose-log' && (user
@@ -880,10 +886,8 @@ function EmptyState({ title, text, action, onAction }: { title: string; text: st
   return <div className="empty-state"><span className="empty-mark">＋</span><strong>{title}</strong><p>{text}</p>{action && onAction && <button className="text-button" onClick={onAction}>{action}</button>}</div>;
 }
 
-function MedicationRow({ medication, events, occurrences, pendingOccurrenceIds, onRecord, onArchive, onEdit }: { medication: Medication; events: DoseEvent[]; occurrences: WorkspaceDoseOccurrence[]; pendingOccurrenceIds: string[]; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void; onEdit: (medication: Medication) => void }) {
-  const nextOccurrences = occurrences
-    .filter((occurrence) => Date.parse(occurrence.scheduledFor) >= Date.now())
-    .slice(0, 3);
+function MedicationRow({ medication, events, occurrences, pendingOccurrenceIds, now, onRecord, onArchive, onEdit }: { medication: Medication; events: DoseEvent[]; occurrences: WorkspaceDoseOccurrence[]; pendingOccurrenceIds: string[]; now: number; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void; onEdit: (medication: Medication) => void }) {
+  const nextOccurrences = getUpcomingOccurrences(occurrences, now, 3);
 
   return <div className="medication-row">
     <div className="med-icon">＋</div>
