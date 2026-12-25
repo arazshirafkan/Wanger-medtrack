@@ -606,7 +606,7 @@ export default function App() {
 
       if (action === 'snooze') {
         const scheduledFor = await snoozeDoseReminder(occurrenceId);
-        setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
+        setDataNotice(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`, 'success');
         dismissReminderPrompt(occurrenceId);
         clearReminderPromptUrl();
         return;
