@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
 import { getCalendarDateKey } from '../domain/calendar';
+import { parseDailyTimes } from '../domain/schedule';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateAppointment, deleteAppointment, updateMeasurement, deleteMeasurement, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
@@ -426,6 +427,7 @@ export default function App() {
     if (!medicationDraft.name.trim()) return;
     setDataError('');
     try {
+      parseDailyTimes(medicationDraft.schedule);
       if (configured && user) {
         await saveMedication(user.id, medicationDraft);
         await refreshWorkspace();
@@ -446,6 +448,7 @@ export default function App() {
     if (!editingMedicationId || !medicationEditDraft.name.trim()) return;
     setDataError('');
     try {
+      parseDailyTimes(medicationEditDraft.schedule);
       if (configured && user) {
         await updateMedication(user.id, editingMedicationId, {
           name: medicationEditDraft.name,
