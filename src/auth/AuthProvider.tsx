@@ -3,7 +3,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { getSupabaseNativeConfig, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { nativeAlarmPlugin, syncNativeAlarmSession } from '../data/native-alarms';
 
-const PRODUCTION_APP_URL = 'https://arazshirafkan.github.io/wanger-medtrack/';
+const PRODUCTION_APP_URL = 'https://arazshirafkan.github.io/Wanger-medtrack/';
 
 interface AuthContextValue {
   configured: boolean;
