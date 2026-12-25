@@ -881,11 +881,39 @@ function EmptyState({ title, text, action, onAction }: { title: string; text: st
 }
 
 function MedicationRow({ medication, events, occurrences, pendingOccurrenceIds, onRecord, onArchive, onEdit }: { medication: Medication; events: DoseEvent[]; occurrences: WorkspaceDoseOccurrence[]; pendingOccurrenceIds: string[]; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void; onEdit: (medication: Medication) => void }) {
-  return <div className="medication-row"><div className="med-icon">＋</div><div className="med-info"><strong>{medication.name}</strong><small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور و زمان‌بندی ثبت نشده'}</small><span className="dose-state">{occurrences.length ? `${occurrences.length.toLocaleString('fa-IR')} نوبت برنامه‌ریزی‌شده در بازه پیش‌رو` : 'برای این دارو نوبت زمان‌بندی‌شده‌ای در دسترس نیست'}</span></div><div className="dose-actions"><button onClick={() => onEdit(medication)} aria-label={`ویرایش ${medication.name}`}>ویرایش</button><button onClick={() => onArchive(medication.id)} aria-label={`بایگانی ${medication.name}`}>بایگانی</button></div>{occurrences.map((occurrence) => {
-    const occurrenceEvents = events.filter((event) => event.occurrenceId === occurrence.id);
-    const status = getDoseStatus(occurrenceEvents);
-    return <div className="dose-occurrence" key={occurrence.id}><div><strong>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: occurrence.timezone }).format(new Date(occurrence.scheduledFor))}</strong><small>{statusLabel(status)} · {occurrence.timezone}</small></div><div className="dose-actions"><button disabled={pendingOccurrenceIds.includes(occurrence.id)} onClick={() => onRecord(occurrence.id, 'taken')}>مصرف شد</button><button disabled={pendingOccurrenceIds.includes(occurrence.id)} onClick={() => onRecord(occurrence.id, 'skipped')}>مصرف نشد</button><button disabled={pendingOccurrenceIds.includes(occurrence.id)} onClick={() => onRecord(occurrence.id, 'uncertain')}>نامشخص</button></div></div>;
-  })}</div>;
+  const nextOccurrences = occurrences
+    .filter((occurrence) => Date.parse(occurrence.scheduledFor) >= Date.now())
+    .slice(0, 3);
+
+  return <div className="medication-row">
+    <div className="med-icon">＋</div>
+    <div className="med-info">
+      <strong>{medication.name}</strong>
+      <small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور و زمان‌بندی ثبت نشده'}</small>
+      <span className="dose-state">{occurrences.length ? `${occurrences.length.toLocaleString('fa-IR')} نوبت در بازه برنامه‌ریزی‌شده` : 'برای این دارو نوبت زمان‌بندی‌شده‌ای در دسترس نیست'}</span>
+    </div>
+    <div className="dose-actions">
+      <button onClick={() => onEdit(medication)} aria-label={`ویرایش ${medication.name}`}>ویرایش</button>
+      <button onClick={() => onArchive(medication.id)} aria-label={`بایگانی ${medication.name}`}>بایگانی</button>
+    </div>
+    {nextOccurrences.length === 0
+      ? <p className="medication-no-upcoming">نوبت آینده‌ای در برنامه موجود نیست.</p>
+      : nextOccurrences.map((occurrence) => {
+        const occurrenceEvents = events.filter((event) => event.occurrenceId === occurrence.id);
+        const status = getDoseStatus(occurrenceEvents);
+        return <div className="dose-occurrence" key={occurrence.id}>
+          <div>
+            <strong>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: occurrence.timezone }).format(new Date(occurrence.scheduledFor))}</strong>
+            <small>{statusLabel(status)} · {occurrence.timezone}</small>
+          </div>
+          <div className="dose-actions">
+            <button disabled={pendingOccurrenceIds.includes(occurrence.id) || status === 'taken'} onClick={() => onRecord(occurrence.id, 'taken')}>مصرف شد</button>
+            <button disabled={pendingOccurrenceIds.includes(occurrence.id) || status === 'skipped'} onClick={() => onRecord(occurrence.id, 'skipped')}>مصرف نشد</button>
+            <button disabled={pendingOccurrenceIds.includes(occurrence.id) || status === 'uncertain'} onClick={() => onRecord(occurrence.id, 'uncertain')}>نامشخص</button>
+          </div>
+        </div>;
+      })}
+  </div>;
 }
 
 function statusLabel(status: DoseStatus) {
