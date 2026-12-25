@@ -54,6 +54,14 @@ const CaregiverSharingPanel = lazy(() => import('./CaregiverSharingPanel'));
 const PrivacyControlsPanel = lazy(() => import('./PrivacyControlsPanel'));
 const SharedWithMePanel = lazy(() => import('./SharedWithMePanel'));
 
+function dateKeyInTimezone(value: string, timezone: string) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+  } catch {
+    return new Date(value).toDateString();
+  }
+}
+
 function isTerminalNativeAlarmActionError(error: unknown): boolean {
   if (!error || typeof error !== 'object' || !('code' in error)) return false;
   return ['23514', '42501'].includes(String(error.code));
@@ -379,6 +387,22 @@ export default function App() {
     const today = new Date();
     return eventDate.toDateString() === today.toDateString();
   }), [events]);
+  const todayOccurrences = useMemo(() => doseOccurrences
+    .filter((occurrence) => dateKeyInTimezone(occurrence.scheduledFor, occurrence.timezone) === dateKeyInTimezone(new Date().toISOString(), occurrence.timezone))
+    .sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor)), [doseOccurrences]);
+  const todayDoseSummary = useMemo(() => {
+    const now = Date.now();
+    const statuses = todayOccurrences.map((occurrence) => ({
+      occurrence,
+      status: getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)),
+    }));
+    return {
+      total: statuses.length,
+      recorded: statuses.filter(({ status }) => status !== 'not_recorded').length,
+      overdue: statuses.filter(({ occurrence, status }) => status === 'not_recorded' && Date.parse(occurrence.scheduledFor) < now).length,
+      next: statuses.filter(({ occurrence, status }) => status === 'not_recorded' && Date.parse(occurrence.scheduledFor) >= now).length,
+    };
+  }, [todayOccurrences, events]);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -730,31 +754,89 @@ export default function App() {
         </div>
 
         {section === 'overview' && (
-          <>
-            <section className="welcome-panel">
-              <div><span className="eyebrow">مدیریت سلامت، بدون شلوغی</span><h2>سلامتت را منظم‌تر دنبال کن.</h2><p>داروها، رویدادهای مصرف، قرارهای پزشکی و اندازه‌گیری‌ها را در یک فضای یکپارچه مدیریت کن.</p></div>
-              <div className="welcome-art" aria-hidden="true"><span>✳</span><b>+</b><i>⌁</i></div>
+          <div className="today-dashboard">
+            <section className="today-hero">
+              <div className="today-hero-copy">
+                <span className="eyebrow">YOUR DAILY HEALTH SPACE</span>
+                <p className="today-date">{new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</p>
+                <h2>امروز، سلامتت را ساده‌تر مدیریت کن.</h2>
+                <p>برنامه داروها و پیگیری‌های امروزت در یک نگاه. تصمیم‌های درمانی همچنان با تو و تیم درمانت است.</p>
+                <div className="today-hero-actions">
+                  <button className="hero-primary" onClick={() => { setSection('medications'); setShowMedicationForm(true); }}>＋ افزودن دارو</button>
+                  <button className="hero-secondary" onClick={() => setSection('dose-log')}>مشاهده سوابق مصرف</button>
+                </div>
+              </div>
+              <div className="today-hero-orbit" aria-hidden="true"><span>W</span><i>+</i><b>✳</b></div>
             </section>
-            <div className="stats-grid">
-              <Stat label="داروهای فعال" value={medications.length} detail="داروهای ثبت‌شده در این پیش‌نمایش" />
-              <Stat label="رویدادهای امروز" value={todayEvents.length} detail="گزارش‌های ثبت‌شده توسط کاربر" />
-              <Stat label="قرارهای آینده" value={appointments.filter((a) => new Date(a.startsAt).getTime() >= Date.now()).length} detail="قرارهای ثبت‌شده" />
-              <Stat label="اندازه‌گیری‌ها" value={measurements.length} detail="اندازه‌گیری‌های ثبت‌شده" />
+
+            <div className="today-metrics">
+              <Stat label="نوبت‌های امروز" value={todayDoseSummary.total} detail="بر اساس برنامه ثبت‌شده" />
+              <Stat label="ثبت‌شده" value={todayDoseSummary.recorded} detail="گزارش کاربر، نه تأیید پزشکی" />
+              <Stat label="نیازمند پیگیری" value={todayDoseSummary.overdue} detail="نوبت‌های بدون ثبت در زمان گذشته" />
+              <Stat label="باقی‌مانده امروز" value={todayDoseSummary.next} detail="نوبت‌های آینده بدون ثبت" />
             </div>
-            <div className="content-grid">
-              <section className="panel"><div className="panel-heading"><div><span className="eyebrow">پیگیری روزانه</span><h3>داروهای من</h3></div><button className="text-button" onClick={() => setSection('medications')}>مشاهده همه</button></div>
-                {medications.length === 0 ? <EmptyState title="هنوز دارویی ثبت نشده" text="بعد از اتصال امن حساب، می‌توانی فهرست داروهایت را مدیریت کنی." action="افزودن دارو" onAction={() => { setSection('medications'); setShowMedicationForm(true); }} /> : medications.slice(0, 4).map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => doseOccurrences.some((occurrence) => occurrence.id === e.occurrenceId && occurrence.medicationId === med.id))} occurrences={doseOccurrences.filter((occurrence) => occurrence.medicationId === med.id)} pendingOccurrenceIds={pendingOccurrenceIds} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={beginMedicationEdit} />)}
+
+            <div className="today-layout">
+              <section className="today-card today-timeline-card">
+                <div className="today-section-heading">
+                  <div><span className="eyebrow">DAILY PLAN</span><h3>برنامه امروز</h3><p>برای هر نوبت، وضعیت واقعی را خودت ثبت کن.</p></div>
+                  <span className="today-count">{todayOccurrences.length.toLocaleString('fa-IR')} نوبت</span>
+                </div>
+                {todayOccurrences.length === 0 ? (
+                  <div className="today-empty">
+                    <span className="today-empty-icon">✳</span>
+                    <strong>{medications.length ? 'برای امروز نوبتی در برنامه پیدا نشد' : 'اولین قدم را بردار'}</strong>
+                    <p>{medications.length ? 'اگر برنامه دارویی داری، زمان‌بندی هر دارو را بررسی کن.' : 'داروهای خود را مطابق دستور ثبت‌شده پزشک اضافه کن تا برنامه روزانه‌ات اینجا نمایش داده شود.'}</p>
+                    <button className="today-link-button" onClick={() => { setSection('medications'); if (!medications.length) setShowMedicationForm(true); }}>رفتن به مدیریت داروها <span aria-hidden="true">←</span></button>
+                  </div>
+                ) : (
+                  <div className="today-timeline">
+                    {todayOccurrences.map((occurrence) => {
+                      const status = getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id));
+                      const isPending = pendingOccurrenceIds.includes(occurrence.id);
+                      const isLate = status === 'not_recorded' && Date.parse(occurrence.scheduledFor) < Date.now();
+                      return (
+                        <article className={`today-dose-item status-${status}`} key={occurrence.id}>
+                          <div className="today-dose-time"><strong>{new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: occurrence.timezone }).format(new Date(occurrence.scheduledFor))}</strong><span>{occurrence.timezone}</span></div>
+                          <div className="today-dose-details"><strong>{occurrence.medicationName}</strong><span>{isLate ? 'زمان برنامه‌ریزی‌شده گذشته' : statusLabel(status)}</span></div>
+                          <span className={`today-status-chip ${isLate ? 'is-overdue' : ''}`}>{isLate ? 'نیازمند پیگیری' : statusLabel(status)}</span>
+                          <div className="today-dose-actions">
+                            <button disabled={isPending || status === 'taken'} onClick={() => void recordDose(occurrence.id, 'taken')}>مصرف شد</button>
+                            <button disabled={isPending || status === 'skipped'} onClick={() => void recordDose(occurrence.id, 'skipped')}>مصرف نشد</button>
+                            <button disabled={isPending || status === 'uncertain'} onClick={() => void recordDose(occurrence.id, 'uncertain')}>نامشخص</button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <p className="today-safety-note"><span aria-hidden="true">ⓘ</span> وضعیت‌ها فقط گزارش شخصی هستند. اگر درباره نوبت یا دوز مطمئن نیستی، اپلیکیشن برایت تصمیم درمانی نمی‌گیرد.</p>
               </section>
-              <section className="panel"><div className="panel-heading"><div><span className="eyebrow">برنامه‌ریزی</span><h3>قرارهای پیش رو</h3></div><button className="text-button" onClick={() => setSection('appointments')}>مشاهده همه</button></div>
-                {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="قرارهای پزشکی و زمان مراجعه را یکجا نگه دار." action="ثبت قرار" onAction={() => { setSection('appointments'); setShowAppointmentForm(true); }} /> : appointments.slice(0, 3).map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'} · {formatDate(item.startsAt)}</small></div></div>)}
-              </section>
+
+              <aside className="today-side-column">
+                <section className="today-card today-quick-card">
+                  <div className="today-section-heading compact"><div><span className="eyebrow">QUICK ACCESS</span><h3>دسترسی سریع</h3></div></div>
+                  <button className="today-quick-action" onClick={() => { setSection('medications'); setShowMedicationForm(true); }}><span className="quick-icon">＋</span><span><strong>ثبت داروی جدید</strong><small>افزودن به برنامه شخصی</small></span><b>←</b></button>
+                  <button className="today-quick-action" onClick={() => { setSection('appointments'); setShowAppointmentForm(true); }}><span className="quick-icon">▦</span><span><strong>ثبت قرار پزشکی</strong><small>نگهداری زمان مراجعه</small></span><b>←</b></button>
+                  <button className="today-quick-action" onClick={() => setSection('reports')}><span className="quick-icon">▥</span><span><strong>گزارش سلامت</strong><small>مرور روندهای ثبت‌شده</small></span><b>←</b></button>
+                </section>
+                <section className="today-card today-appointments-card">
+                  <div className="today-section-heading compact"><div><span className="eyebrow">UP NEXT</span><h3>قرارهای پیش رو</h3></div><button className="today-link-button" onClick={() => setSection('appointments')}>همه</button></div>
+                  {appointments.filter((item) => Date.parse(item.startsAt) >= Date.now()).sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt)).slice(0, 3).length === 0
+                    ? <p className="today-muted-empty">هنوز قراری ثبت نشده است.</p>
+                    : appointments.filter((item) => Date.parse(item.startsAt) >= Date.now()).sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt)).slice(0, 3).map((item) => (
+                      <div className="today-appointment-row" key={item.id}><span>▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'}</small><small>{formatDate(item.startsAt)}</small></div></div>
+                    ))}
+                </section>
+              </aside>
             </div>
-          </>
+          </div>
         )}
 
-        {section === 'medications' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">فهرست درمان</span><h3>داروها</h3><p className="muted">اطلاعات دارو را مطابق دستور پزشک یا برچسب دارو ثبت کن.</p></div><button className="primary-button" onClick={() => setShowMedicationForm(true)}>＋ افزودن دارو</button></div>
+
+        {section === 'medications' && <section className="panel full-panel medication-library"><div className="panel-heading"><div><span className="eyebrow">MEDICATION LIBRARY</span><h3>مدیریت داروها</h3><p className="muted">اطلاعات و زمان‌بندی را دقیقاً مطابق نسخه یا دستور ثبت‌شده وارد کن.</p></div><button className="primary-button" onClick={() => setShowMedicationForm(true)}>＋ افزودن دارو</button></div>
           {editingMedicationId && <form className="entry-form" onSubmit={saveMedicationEdits}><label>نام دارو<input required value={medicationEditDraft.name} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationEditDraft.strength} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, strength: e.target.value })} /></label><label>دستور ثبت‌شده<input value={medicationEditDraft.instructions} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, instructions: e.target.value })} /></label><label>ساعت‌های برنامه روزانه<input value={medicationEditDraft.schedule} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ویرایش زمان‌بندی یک نسخه جدید می‌سازد و نسخه قبلی را نگه می‌دارد.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setEditingMedicationId(null)}>انصراف</button><button className="primary-button">ذخیره تغییرات</button></div></form>}
-          {showMedicationForm && <form className="entry-form" onSubmit={addMedication}><label>نام دارو<input required value={medicationDraft.name} onChange={(e) => setMedicationDraft({ ...medicationDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationDraft.strength} onChange={(e) => setMedicationDraft({ ...medicationDraft, strength: e.target.value })} placeholder="مثلاً ۵۰ میلی‌گرم" /></label><label>دستور ثبت‌شده<input value={medicationDraft.instructions} onChange={(e) => setMedicationDraft({ ...medicationDraft, instructions: e.target.value })} placeholder="عین دستور پزشک" /></label><label>ساعت‌های برنامه روزانه<input value={medicationDraft.schedule} onChange={(e) => setMedicationDraft({ ...medicationDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ساعت‌ها را با قالب ۲۴ ساعته و با ویرگول جدا کن؛ این برنامه به‌صورت روزانه تکرار می‌شود. برای دریافت اعلان، اعلان‌های دستگاه را از تنظیمات فعال کن.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMedicationForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
+          {showMedicationForm && <form className="entry-form" onSubmit={addMedication}><label>نام دارو<input required value={medicationDraft.name} onChange={(e) => setMedicationDraft({ ...medicationDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationDraft.strength} onChange={(e) => setMedicationDraft({ ...medicationDraft, strength: e.target.value })} placeholder="مثلاً ۵۰ میلی‌گرم" /></label><label>دستور ثبت‌شده<input value={medicationDraft.instructions} onChange={(e) => setMedicationDraft({ ...medicationDraft, instructions: e.target.value })} placeholder="عین دستور پزشک" /></label><label>ساعت‌های برنامه روزانه<input value={medicationDraft.schedule} onChange={(e) => setMedicationDraft({ ...medicationDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ساعت‌ها را با قالب ۲۴ ساعته و با ویرگول جدا کن؛ این برنامه به‌صورت روزانه تکرار می‌شود. برای دریافت اعلان، اعلان‌های دستگاه را از تنظیمات فعال کن.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMedicationForm(false)}>انصراف</button><button className="primary-button">ثبت دارو</button></div></form>}
           {medications.length === 0 ? <EmptyState title="فهرست داروها خالی است" text="در نسخه نهایی، داروها و نسخه‌های زمانی با تاریخچه تغییرات ذخیره خواهند شد." /> : medications.map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => doseOccurrences.some((occurrence) => occurrence.id === e.occurrenceId && occurrence.medicationId === med.id))} occurrences={doseOccurrences.filter((occurrence) => occurrence.medicationId === med.id)} pendingOccurrenceIds={pendingOccurrenceIds} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={beginMedicationEdit} />)}
         </section>}
 
