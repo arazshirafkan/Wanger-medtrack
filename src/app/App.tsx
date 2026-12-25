@@ -382,11 +382,6 @@ export default function App() {
     };
   }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, reminderPromptQueue]);
 
-  const todayEvents = useMemo(() => events.filter((event) => {
-    const eventDate = new Date(event.reportedAt);
-    const today = new Date();
-    return eventDate.toDateString() === today.toDateString();
-  }), [events]);
   const todayOccurrences = useMemo(() => doseOccurrences
     .filter((occurrence) => dateKeyInTimezone(occurrence.scheduledFor, occurrence.timezone) === dateKeyInTimezone(new Date().toISOString(), occurrence.timezone))
     .sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor)), [doseOccurrences]);
