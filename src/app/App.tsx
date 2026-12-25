@@ -728,7 +728,7 @@ export default function App() {
           <div><span className="breadcrumb">Wanger MedTrack /</span><h1>{title}</h1></div>
           <div className="page-header-actions">
             {user && <button className="secondary-button sign-out-button" onClick={() => void handleSignOut()} disabled={signingOut}>{signingOut ? 'در حال خروج…' : 'خروج از حساب'}</button>}
-            <span className="preview-pill"><i /> پیش‌نمایش توسعه</span>
+            <span className="preview-pill"><i /> {user ? 'فضای شخصی' : 'حالت نمایشی'}</span>
           </div>
         </header>
 
@@ -787,7 +787,7 @@ export default function App() {
                     <button className="today-link-button" onClick={() => { setSection('medications'); if (!medications.length) setShowMedicationForm(true); }}>رفتن به مدیریت داروها <span aria-hidden="true">←</span></button>
                   </div>
                 ) : (
-                  <div className="today-timeline">
+                  <div className="today-timeline" aria-label="برنامه نوبت‌های امروز" aria-live="polite">
                     {todayOccurrences.map((occurrence) => {
                       const status = getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id));
                       const isPending = pendingOccurrenceIds.includes(occurrence.id);
@@ -798,9 +798,9 @@ export default function App() {
                           <div className="today-dose-details"><strong>{occurrence.medicationName}</strong><span>{isLate ? 'زمان برنامه‌ریزی‌شده گذشته' : statusLabel(status)}</span></div>
                           <span className={`today-status-chip ${isLate ? 'is-overdue' : ''}`}>{isLate ? 'نیازمند پیگیری' : statusLabel(status)}</span>
                           <div className="today-dose-actions">
-                            <button disabled={isPending || status === 'taken'} onClick={() => void recordDose(occurrence.id, 'taken')}>مصرف شد</button>
-                            <button disabled={isPending || status === 'skipped'} onClick={() => void recordDose(occurrence.id, 'skipped')}>مصرف نشد</button>
-                            <button disabled={isPending || status === 'uncertain'} onClick={() => void recordDose(occurrence.id, 'uncertain')}>نامشخص</button>
+                            <button disabled={isPending || status === 'taken'} aria-label={`ثبت مصرف ${occurrence.medicationName} به‌عنوان مصرف‌شده`} onClick={() => void recordDose(occurrence.id, 'taken')}>مصرف شد</button>
+                            <button disabled={isPending || status === 'skipped'} aria-label={`ثبت ${occurrence.medicationName} به‌عنوان مصرف‌نشده`} onClick={() => void recordDose(occurrence.id, 'skipped')}>مصرف نشد</button>
+                            <button disabled={isPending || status === 'uncertain'} aria-label={`ثبت وضعیت نامشخص برای ${occurrence.medicationName}`} onClick={() => void recordDose(occurrence.id, 'uncertain')}>نامشخص</button>
                           </div>
                         </article>
                       );
