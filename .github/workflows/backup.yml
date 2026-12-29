@@ -81,17 +81,25 @@ jobs:
           rm -f "$RUNNER_TEMP/preflight.txt" "$RUNNER_TEMP/preflight.txt.age"
 
       - name: Verify Supabase database connectivity without exporting data
+        id: database_connectivity
+        continue-on-error: true
         shell: bash
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           PGCONNECT_TIMEOUT: "10"
         run: |
           set -euo pipefail
-          result="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atqc 'select 1')"
+          if ! result="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atqc 'select 1' 2>"$RUNNER_TEMP/psql-error.txt")"; then
+            cat "$RUNNER_TEMP/psql-error.txt"
+            echo "::error::Database connection failed. If the direct endpoint resolves to IPv6 or reports Network is unreachable, replace the SUPABASE_DB_URL GitHub secret with the Supabase Session pooler URI (IPv4) from Connect → Session pooler."
+            exit 1
+          fi
           test "$result" = "1"
           echo "Supabase PostgreSQL connection verified with a read-only SELECT 1."
 
       - name: Verify Supabase Storage API access without listing objects
+        id: storage_api
+        continue-on-error: true
         shell: bash
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -115,6 +123,8 @@ jobs:
           aws --version
 
       - name: Verify R2 bucket read and write access with a temporary non-sensitive object
+        id: r2_connectivity
+        continue-on-error: true
         shell: bash
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -141,6 +151,22 @@ jobs:
           local_size="$(stat -c '%s' "$file")"
           test "$remote_size" = "$local_size"
           echo "R2 object write/read verification passed; temporary object will be removed."
+
+      - name: Summarize preflight gates
+        if: always()
+        shell: bash
+        env:
+          DB_OUTCOME: ${{ steps.database_connectivity.outcome }}
+          STORAGE_OUTCOME: ${{ steps.storage_api.outcome }}
+          R2_OUTCOME: ${{ steps.r2_connectivity.outcome }}
+        run: |
+          set -euo pipefail
+          printf 'Database connectivity: %s\nStorage API access: %s\nR2 read/write: %s\n' \
+            "$DB_OUTCOME" "$STORAGE_OUTCOME" "$R2_OUTCOME"
+          if [[ "$DB_OUTCOME" != "success" || "$STORAGE_OUTCOME" != "success" || "$R2_OUTCOME" != "success" ]]; then
+            echo "::error::One or more backup preflight gates failed. No production backup was created."
+            exit 1
+          fi
 
   backup:
     needs: preflight
