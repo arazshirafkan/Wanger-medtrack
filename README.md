@@ -23,7 +23,7 @@ Personal Health Management Platform for medication routines, personal health rec
 See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for verified evidence and current notification acceptance steps.
 
 ## Implemented capabilities
-- Persian RTL responsive app shell and accessible UI foundations.
+- Persian RTL responsive app shell; English LTR localization is not yet implemented and the product is not yet ready to claim full international UX.
 - Google OAuth PKCE sign-in, persistent session restoration, and explicit sign-out.
 - Medication create/edit/archive and versioned daily schedules.
 - Planned dose occurrences and append-only user-reported dose events.
@@ -36,6 +36,7 @@ See [Operational Phase 1–4 Record](docs/engineering/PHASE_1_3_CLOSURE.md) for 
 - User-owned JSON export and confirmed account deletion controls.
 
 ## Documentation
+- [User research and usability plan](docs/research/USER_RESEARCH_PLAN.md) — planned research only; no participant findings are claimed.
 - [Product requirements](docs/product/PRODUCT_REQUIREMENTS.md)
 - [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)
 - [Database design](docs/database/DATABASE_DESIGN.md)

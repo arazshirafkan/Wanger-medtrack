@@ -1,5 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { getDoseStatus, type DoseEventStatus, type DoseEvent, type DoseStatus } from '../domain/dose';
+import { getCalendarDateKey } from '../domain/calendar';
+import { parseDailyTimes } from '../domain/schedule';
+import { getUpcomingOccurrences } from '../domain/occurrences';
 import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 import { archiveMedication, loadNativeAlarmState, loadWorkspace, reviseMedicationSchedule, saveAppointment, saveDoseEvent, saveMeasurement, saveMedication, updateAppointment, deleteAppointment, updateMeasurement, deleteMeasurement, updateMedication, type WorkspaceDoseOccurrence } from '../data/workspace';
@@ -33,7 +36,6 @@ interface Measurement {
 
 const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'overview', label: 'نمای کلی', icon: '⌂' },
-  { id: 'settings', label: 'تنظیمات', icon: '⚙' },
   { id: 'medications', label: 'داروها', icon: '+' },
   { id: 'dose-log', label: 'سوابق مصرف', icon: '✓' },
   { id: 'appointments', label: 'قرارها', icon: '▦' },
@@ -42,6 +44,7 @@ const navigation: { id: Section; label: string; icon: string }[] = [
   { id: 'shared', label: 'اشتراک با من', icon: '♧' },
   { id: 'reports', label: 'گزارش‌ها', icon: '▥' },
   { id: 'assistant', label: 'دستیار هوشمند', icon: '✳' },
+  { id: 'settings', label: 'تنظیمات', icon: '⚙' },
 ];
 
 const NotificationSettings = lazy(() => import('./NotificationSettings'));
@@ -70,6 +73,7 @@ function formatDate(value: string) {
 export default function App() {
   const { configured, loading, user, signOut } = useAuth();
   const [section, setSection] = useState<Section>('overview');
+  const [clockNow, setClockNow] = useState(() => new Date());
   const [medications, setMedications] = useState<Medication[]>([]);
   const [events, setEvents] = useState<DoseEvent[]>([]);
   const [pendingOccurrenceIds, setPendingOccurrenceIds] = useState<string[]>([]);
@@ -79,7 +83,18 @@ export default function App() {
   const [measurements, setMeasurements] = useState<Measurement[]>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [workspaceLoadedUserId, setWorkspaceLoadedUserId] = useState<string | null>(null);
-  const [dataError, setDataError] = useState('');
+  const [dataError, setDataErrorState] = useState('');
+  const [dataMessageTone, setDataMessageTone] = useState<'error' | 'success' | 'info'>('error');
+
+  const setDataError = useCallback((message: string) => {
+    setDataErrorState(message);
+    setDataMessageTone('error');
+  }, []);
+
+  const setDataNotice = useCallback((message: string, tone: 'success' | 'info' = 'info') => {
+    setDataErrorState(message);
+    setDataMessageTone(tone);
+  }, []);
   const [signingOut, setSigningOut] = useState(false);
   const [reminderPromptQueue, setReminderPromptQueue] = useState<string[]>([]);
   const reminderPromptId = reminderPromptQueue[0] ?? null;
@@ -109,6 +124,11 @@ export default function App() {
   const [measurementDraft, setMeasurementDraft] = useState({ kind: '', value: '', unit: '' });
 
   useEffect(() => {
+    const interval = window.setInterval(() => setClockNow(new Date()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
     if (!configured || !user) {
       setWorkspaceLoadedUserId(null);
       return;
@@ -131,7 +151,7 @@ export default function App() {
       if (active) setWorkspaceLoading(false);
     });
     return () => { active = false; };
-  }, [configured, user]);
+  }, [configured, user, setDataError, setDataNotice]);
 
   useEffect(() => {
     if (!configured || !user || typeof window === 'undefined') return;
@@ -153,7 +173,7 @@ export default function App() {
       try {
         if (action === 'snooze') {
           const scheduledFor = await snoozeDoseReminder(occurrenceId);
-          setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
+          setDataNotice(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`, 'success');
         } else {
           await saveDoseEvent(
             occurrenceId,
@@ -161,7 +181,7 @@ export default function App() {
             actionId,
             'notification_action:taken',
           );
-          setDataError('وضعیت این نوبت در سوابق مصرف ثبت شد.');
+          setDataNotice('وضعیت این نوبت در سوابق مصرف ثبت شد.', 'success');
         }
 
         const workspace = await loadWorkspace(user.id);
@@ -180,7 +200,7 @@ export default function App() {
         setDataError(error instanceof Error ? error.message : 'ثبت پاسخ آلارم انجام نشد. صفحه را دوباره باز کن و تلاش کن.');
       }
     })();
-  }, [configured, user]);
+  }, [configured, user, setDataError, setDataNotice]);
 
 
   useEffect(() => {
@@ -214,7 +234,7 @@ export default function App() {
           } else if (isPushSupported()) {
             try {
               await enablePushNotifications(user.id);
-              setDataError('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.');
+              setDataNotice('مجوز آلارم بومی در دسترس نیست؛ یادآوری وب برای این دستگاه فعال شد.', 'success');
             } catch (fallbackError) {
               setDataError(fallbackError instanceof Error
                 ? `مجوز آلارم بومی غیرفعال است و بازگرداندن یادآوری وب ناموفق بود: ${fallbackError.message}`
@@ -283,7 +303,7 @@ export default function App() {
       console.error('Native medication alarm synchronization failed.', error);
     });
     return () => { active = false; };
-  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, nativeAlarmPermissionRevision]);
+  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, nativeAlarmPermissionRevision, setDataError, setDataNotice]);
 
   useEffect(() => {
     if (reminderPromptQueue.length === 0 || workspaceLoading) return;
@@ -320,7 +340,7 @@ export default function App() {
             try {
               const recorded = await recordNativeAlarmTaken(action.occurrenceId, action.idempotencyKey);
               if (!recorded) {
-                setDataError('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
+                setDataNotice('این نوبت قبلاً وضعیت دارد؛ پاسخ تکراری آلارم نادیده گرفته شد.');
               }
               completedInBatch.add(action.occurrenceId);
               changed = true;
@@ -328,7 +348,7 @@ export default function App() {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
               completedInBatch.add(action.occurrenceId);
               await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
-              setDataError('این نوبت دیگر فعال نیست؛ پاسخ قدیمی آلارم ثبت نشد.');
+              setDataNotice('این نوبت دیگر فعال نیست؛ پاسخ قدیمی آلارم ثبت نشد.');
               changed = true;
             }
           } else {
@@ -338,7 +358,7 @@ export default function App() {
             } catch (error) {
               if (!isTerminalNativeAlarmActionError(error)) throw error;
               await cancelNativeDoseAlarm(action.occurrenceId).catch(() => undefined);
-              setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ تعویق قدیمی آلارم حذف شد.');
+              setDataNotice('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ تعویق قدیمی آلارم حذف شد.');
               changed = true;
             }
           }
@@ -372,13 +392,29 @@ export default function App() {
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('online', onResume);
     };
-  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, reminderPromptQueue]);
+  }, [configured, user, workspaceLoadedUserId, doseOccurrences, events, reminderPromptQueue, setDataError, setDataNotice]);
 
-  const todayEvents = useMemo(() => events.filter((event) => {
-    const eventDate = new Date(event.reportedAt);
-    const today = new Date();
-    return eventDate.toDateString() === today.toDateString();
-  }), [events]);
+  const todayOccurrences = useMemo(() => doseOccurrences
+    .filter((occurrence) => getCalendarDateKey(occurrence.scheduledFor, occurrence.timezone) === getCalendarDateKey(clockNow.toISOString(), occurrence.timezone))
+    .sort((left, right) => Date.parse(left.scheduledFor) - Date.parse(right.scheduledFor)), [doseOccurrences, clockNow]);
+  const upcomingAppointments = useMemo(() => appointments
+    .filter((item) => Date.parse(item.startsAt) >= clockNow.getTime())
+    .sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt))
+    .slice(0, 3), [appointments, clockNow]);
+
+  const todayDoseSummary = useMemo(() => {
+    const now = clockNow.getTime();
+    const statuses = todayOccurrences.map((occurrence) => ({
+      occurrence,
+      status: getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id)),
+    }));
+    return {
+      total: statuses.length,
+      recorded: statuses.filter(({ status }) => status !== 'not_recorded').length,
+      overdue: statuses.filter(({ occurrence, status }) => status === 'not_recorded' && Date.parse(occurrence.scheduledFor) < now).length,
+      next: statuses.filter(({ occurrence, status }) => status === 'not_recorded' && Date.parse(occurrence.scheduledFor) >= now).length,
+    };
+  }, [todayOccurrences, events, clockNow]);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -408,6 +444,7 @@ export default function App() {
     if (!medicationDraft.name.trim()) return;
     setDataError('');
     try {
+      parseDailyTimes(medicationDraft.schedule);
       if (configured && user) {
         await saveMedication(user.id, medicationDraft);
         await refreshWorkspace();
@@ -428,6 +465,7 @@ export default function App() {
     if (!editingMedicationId || !medicationEditDraft.name.trim()) return;
     setDataError('');
     try {
+      parseDailyTimes(medicationEditDraft.schedule);
       if (configured && user) {
         await updateMedication(user.id, editingMedicationId, {
           name: medicationEditDraft.name,
@@ -530,22 +568,22 @@ export default function App() {
           await scheduleNativeDoseAlarm(occurrenceId, fireAt);
           try {
             await recordNativeAlarmSnooze(occurrenceId, idempotencyKey);
-            setDataError('آلارم این نوبت پنج دقیقه دیگر دوباره فعال می‌شود.');
+            setDataNotice('آلارم این نوبت پنج دقیقه دیگر دوباره فعال می‌شود.', 'success');
           } catch (error) {
             if (isTerminalNativeAlarmActionError(error)) {
               await cancelNativeDoseAlarm(occurrenceId);
-              setDataError('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ آلارم تکراری لغو شد.');
+              setDataNotice('این نوبت دیگر فعال نیست یا قبلاً وضعیت گرفته؛ آلارم تکراری لغو شد.');
             } else {
               await queueNativeAlarmAction({ occurrenceId, action: 'snooze', idempotencyKey });
-              setDataError('آلارم پنج‌دقیقه‌ای روی دستگاه تنظیم شد؛ ثبت سرور پس از اتصال دوباره انجام می‌شود.');
+              setDataNotice('آلارم پنج‌دقیقه‌ای روی دستگاه تنظیم شد؛ ثبت سرور پس از اتصال دوباره انجام می‌شود.');
             }
           }
         } else {
           try {
             const recorded = await recordNativeAlarmTaken(occurrenceId, idempotencyKey);
-            setDataError(recorded
+            setDataNotice(recorded
               ? 'مصرف این نوبت در سوابق ثبت شد.'
-              : 'این نوبت قبلاً وضعیت دارد؛ رویداد تکراری ثبت نشد.');
+              : 'این نوبت قبلاً وضعیت دارد؛ رویداد تکراری ثبت نشد.', recorded ? 'success' : 'info');
             const workspace = await loadWorkspace(user.id);
             setMedications(workspace.medications);
             setAppointments(workspace.appointments);
@@ -554,10 +592,10 @@ export default function App() {
             setEvents(workspace.doseEvents);
           } catch (error) {
             if (isTerminalNativeAlarmActionError(error)) {
-              setDataError('این نوبت دیگر فعال نیست؛ مصرف جدیدی ثبت نشد.');
+              setDataNotice('این نوبت دیگر فعال نیست؛ مصرف جدیدی ثبت نشد.');
             } else {
               await queueNativeAlarmAction({ occurrenceId, action: 'taken', idempotencyKey });
-              setDataError('پاسخ شما به‌صورت امن در دستگاه ذخیره شد و پس از اتصال دوباره ثبت می‌شود.');
+              setDataNotice('پاسخ شما به‌صورت امن در دستگاه ذخیره شد و پس از اتصال دوباره ثبت می‌شود.');
             }
           }
         }
@@ -568,7 +606,7 @@ export default function App() {
 
       if (action === 'snooze') {
         const scheduledFor = await snoozeDoseReminder(occurrenceId);
-        setDataError(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`);
+        setDataNotice(`یادآور برای ${formatDate(scheduledFor)} دوباره ارسال می‌شود.`, 'success');
         dismissReminderPrompt(occurrenceId);
         clearReminderPromptUrl();
         return;
@@ -681,7 +719,8 @@ export default function App() {
   const title = navigation.find((item) => item.id === section)?.label ?? 'تنظیمات';
 
   return (
-    <main className="app-shell" dir="rtl">
+    <div className="app-shell" dir="rtl">
+      <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
       <aside className="sidebar">
         <a className="brand" href="#" onClick={() => setSection('overview')}>
           <span className="brand-mark">W</span>
@@ -690,7 +729,7 @@ export default function App() {
         <div className="sidebar-label">فضای سلامت</div>
         <nav className="main-nav" aria-label="ناوبری اصلی">
           {navigation.map((item) => (
-            <button key={item.id} className={section === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setSection(item.id)}>
+            <button key={item.id} aria-current={section === item.id ? 'page' : undefined} className={section === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setSection(item.id)}>
               <span className="nav-icon" aria-hidden="true">{item.icon}</span>
               <span>{item.label}</span>
               {item.id === 'assistant' && <span className="nav-soon">آزمایشی</span>}
@@ -702,12 +741,12 @@ export default function App() {
         </div>
       </aside>
 
-      <section className="workspace">
+      <main className="workspace" id="main-content">
         <header className="page-header">
           <div><span className="breadcrumb">Wanger MedTrack /</span><h1>{title}</h1></div>
           <div className="page-header-actions">
             {user && <button className="secondary-button sign-out-button" onClick={() => void handleSignOut()} disabled={signingOut}>{signingOut ? 'در حال خروج…' : 'خروج از حساب'}</button>}
-            <span className="preview-pill"><i /> پیش‌نمایش توسعه</span>
+            <span className="preview-pill"><i /> {user ? 'فضای شخصی' : 'حالت نمایشی'}</span>
           </div>
         </header>
 
@@ -722,7 +761,7 @@ export default function App() {
             </div>
           </section>
         )}
-        {dataError && <div className="data-error" role="alert">{dataError}</div>}
+        {dataError && <div className={`data-message data-message-${dataMessageTone}`} role={dataMessageTone === 'error' ? 'alert' : 'status'}>{dataError}</div>}
         {workspaceLoading && <div className="loading-note" role="status">در حال بارگذاری اطلاعات حساب…</div>}
         <div className="preview-warning" role="status">
           <span className="warning-icon">!</span>
@@ -730,32 +769,90 @@ export default function App() {
         </div>
 
         {section === 'overview' && (
-          <>
-            <section className="welcome-panel">
-              <div><span className="eyebrow">مدیریت سلامت، بدون شلوغی</span><h2>سلامتت را منظم‌تر دنبال کن.</h2><p>داروها، رویدادهای مصرف، قرارهای پزشکی و اندازه‌گیری‌ها را در یک فضای یکپارچه مدیریت کن.</p></div>
-              <div className="welcome-art" aria-hidden="true"><span>✳</span><b>+</b><i>⌁</i></div>
+          <div className="today-dashboard">
+            <section className="today-hero">
+              <div className="today-hero-copy">
+                <span className="eyebrow">YOUR DAILY HEALTH SPACE</span>
+                <p className="today-date">{new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(clockNow)}</p>
+                <h2>امروز، سلامتت را ساده‌تر مدیریت کن.</h2>
+                <p>برنامه داروها و پیگیری‌های امروزت در یک نگاه. تصمیم‌های درمانی همچنان با تو و تیم درمانت است.</p>
+                <div className="today-hero-actions">
+                  <button className="hero-primary" onClick={() => { setSection('medications'); setShowMedicationForm(true); }}>＋ افزودن دارو</button>
+                  <button className="hero-secondary" onClick={() => setSection('dose-log')}>مشاهده سوابق مصرف</button>
+                </div>
+              </div>
+              <div className="today-hero-orbit" aria-hidden="true"><span>W</span><i>+</i><b>✳</b></div>
             </section>
-            <div className="stats-grid">
-              <Stat label="داروهای فعال" value={medications.length} detail="داروهای ثبت‌شده در این پیش‌نمایش" />
-              <Stat label="رویدادهای امروز" value={todayEvents.length} detail="گزارش‌های ثبت‌شده توسط کاربر" />
-              <Stat label="قرارهای آینده" value={appointments.filter((a) => new Date(a.startsAt).getTime() >= Date.now()).length} detail="قرارهای ثبت‌شده" />
-              <Stat label="اندازه‌گیری‌ها" value={measurements.length} detail="اندازه‌گیری‌های ثبت‌شده" />
+
+            <div className="today-metrics">
+              <Stat label="نوبت‌های امروز" value={todayDoseSummary.total} detail="بر اساس برنامه ثبت‌شده" />
+              <Stat label="ثبت‌شده" value={todayDoseSummary.recorded} detail="گزارش کاربر، نه تأیید پزشکی" />
+              <Stat label="نیازمند پیگیری" value={todayDoseSummary.overdue} detail="نوبت‌های بدون ثبت در زمان گذشته" />
+              <Stat label="باقی‌مانده امروز" value={todayDoseSummary.next} detail="نوبت‌های آینده بدون ثبت" />
             </div>
-            <div className="content-grid">
-              <section className="panel"><div className="panel-heading"><div><span className="eyebrow">پیگیری روزانه</span><h3>داروهای من</h3></div><button className="text-button" onClick={() => setSection('medications')}>مشاهده همه</button></div>
-                {medications.length === 0 ? <EmptyState title="هنوز دارویی ثبت نشده" text="بعد از اتصال امن حساب، می‌توانی فهرست داروهایت را مدیریت کنی." action="افزودن دارو" onAction={() => { setSection('medications'); setShowMedicationForm(true); }} /> : medications.slice(0, 4).map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => doseOccurrences.some((occurrence) => occurrence.id === e.occurrenceId && occurrence.medicationId === med.id))} occurrences={doseOccurrences.filter((occurrence) => occurrence.medicationId === med.id)} pendingOccurrenceIds={pendingOccurrenceIds} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={beginMedicationEdit} />)}
+
+            <div className="today-layout">
+              <section className="today-card today-timeline-card">
+                <div className="today-section-heading">
+                  <div><span className="eyebrow">DAILY PLAN</span><h3>برنامه امروز</h3><p>برای هر نوبت، وضعیت واقعی را خودت ثبت کن.</p></div>
+                  <span className="today-count">{todayOccurrences.length.toLocaleString('fa-IR')} نوبت</span>
+                </div>
+                {todayOccurrences.length === 0 ? (
+                  <div className="today-empty">
+                    <span className="today-empty-icon">✳</span>
+                    <strong>{medications.length ? 'برای امروز نوبتی در برنامه پیدا نشد' : 'اولین قدم را بردار'}</strong>
+                    <p>{medications.length ? 'اگر برنامه دارویی داری، زمان‌بندی هر دارو را بررسی کن.' : 'داروهای خود را مطابق دستور ثبت‌شده پزشک اضافه کن تا برنامه روزانه‌ات اینجا نمایش داده شود.'}</p>
+                    <button className="today-link-button" onClick={() => { setSection('medications'); if (!medications.length) setShowMedicationForm(true); }}>رفتن به مدیریت داروها <span aria-hidden="true">←</span></button>
+                  </div>
+                ) : (
+                  <div className="today-timeline" aria-label="برنامه نوبت‌های امروز" aria-live="polite">
+                    {todayOccurrences.map((occurrence) => {
+                      const status = getDoseStatus(events.filter((event) => event.occurrenceId === occurrence.id));
+                      const isPending = pendingOccurrenceIds.includes(occurrence.id);
+                      const isLate = status === 'not_recorded' && Date.parse(occurrence.scheduledFor) < clockNow.getTime();
+                      return (
+                        <article className={`today-dose-item status-${status}`} key={occurrence.id}>
+                          <div className="today-dose-time"><strong>{new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: occurrence.timezone }).format(new Date(occurrence.scheduledFor))}</strong><span>{occurrence.timezone}</span></div>
+                          <div className="today-dose-details"><strong>{occurrence.medicationName}</strong><span>{isLate ? 'زمان برنامه‌ریزی‌شده گذشته' : statusLabel(status)}</span></div>
+                          <span className={`today-status-chip ${isLate ? 'is-overdue' : ''}`}>{isLate ? 'نیازمند پیگیری' : statusLabel(status)}</span>
+                          <div className="today-dose-actions">
+                            <button disabled={isPending || status === 'taken'} aria-label={`ثبت مصرف ${occurrence.medicationName} به‌عنوان مصرف‌شده`} onClick={() => void recordDose(occurrence.id, 'taken')}>مصرف شد</button>
+                            <button disabled={isPending || status === 'skipped'} aria-label={`ثبت ${occurrence.medicationName} به‌عنوان مصرف‌نشده`} onClick={() => void recordDose(occurrence.id, 'skipped')}>مصرف نشد</button>
+                            <button disabled={isPending || status === 'uncertain'} aria-label={`ثبت وضعیت نامشخص برای ${occurrence.medicationName}`} onClick={() => void recordDose(occurrence.id, 'uncertain')}>نامشخص</button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <p className="today-safety-note"><span aria-hidden="true">ⓘ</span> وضعیت‌ها فقط گزارش شخصی هستند. اگر درباره نوبت یا دوز مطمئن نیستی، اپلیکیشن برایت تصمیم درمانی نمی‌گیرد.</p>
               </section>
-              <section className="panel"><div className="panel-heading"><div><span className="eyebrow">برنامه‌ریزی</span><h3>قرارهای پیش رو</h3></div><button className="text-button" onClick={() => setSection('appointments')}>مشاهده همه</button></div>
-                {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="قرارهای پزشکی و زمان مراجعه را یکجا نگه دار." action="ثبت قرار" onAction={() => { setSection('appointments'); setShowAppointmentForm(true); }} /> : appointments.slice(0, 3).map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'} · {formatDate(item.startsAt)}</small></div></div>)}
-              </section>
+
+              <aside className="today-side-column">
+                <section className="today-card today-quick-card">
+                  <div className="today-section-heading compact"><div><span className="eyebrow">QUICK ACCESS</span><h3>دسترسی سریع</h3></div></div>
+                  <button className="today-quick-action" onClick={() => { setSection('medications'); setShowMedicationForm(true); }}><span className="quick-icon">＋</span><span><strong>ثبت داروی جدید</strong><small>افزودن به برنامه شخصی</small></span><b>←</b></button>
+                  <button className="today-quick-action" onClick={() => { setSection('appointments'); setShowAppointmentForm(true); }}><span className="quick-icon">▦</span><span><strong>ثبت قرار پزشکی</strong><small>نگهداری زمان مراجعه</small></span><b>←</b></button>
+                  <button className="today-quick-action" onClick={() => setSection('reports')}><span className="quick-icon">▥</span><span><strong>گزارش سلامت</strong><small>مرور روندهای ثبت‌شده</small></span><b>←</b></button>
+                </section>
+                <section className="today-card today-appointments-card">
+                  <div className="today-section-heading compact"><div><span className="eyebrow">UP NEXT</span><h3>قرارهای پیش رو</h3></div><button className="today-link-button" onClick={() => setSection('appointments')}>همه</button></div>
+                  {upcomingAppointments.length === 0
+                    ? <p className="today-muted-empty">هنوز قراری ثبت نشده است.</p>
+                    : upcomingAppointments.map((item) => (
+                      <div className="today-appointment-row" key={item.id}><span>▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'}</small><small>{formatDate(item.startsAt)}</small></div></div>
+                    ))}
+                </section>
+              </aside>
             </div>
-          </>
+          </div>
         )}
 
-        {section === 'medications' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">فهرست درمان</span><h3>داروها</h3><p className="muted">اطلاعات دارو را مطابق دستور پزشک یا برچسب دارو ثبت کن.</p></div><button className="primary-button" onClick={() => setShowMedicationForm(true)}>＋ افزودن دارو</button></div>
+
+        {section === 'medications' && <section className="panel full-panel medication-library"><div className="panel-heading"><div><span className="eyebrow">MEDICATION LIBRARY</span><h3>مدیریت داروها</h3><p className="muted">اطلاعات و زمان‌بندی را دقیقاً مطابق نسخه یا دستور ثبت‌شده وارد کن.</p></div><button className="primary-button" onClick={() => setShowMedicationForm(true)}>＋ افزودن دارو</button></div>
           {editingMedicationId && <form className="entry-form" onSubmit={saveMedicationEdits}><label>نام دارو<input required value={medicationEditDraft.name} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationEditDraft.strength} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, strength: e.target.value })} /></label><label>دستور ثبت‌شده<input value={medicationEditDraft.instructions} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, instructions: e.target.value })} /></label><label>ساعت‌های برنامه روزانه<input value={medicationEditDraft.schedule} onChange={(e) => setMedicationEditDraft({ ...medicationEditDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ویرایش زمان‌بندی یک نسخه جدید می‌سازد و نسخه قبلی را نگه می‌دارد.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setEditingMedicationId(null)}>انصراف</button><button className="primary-button">ذخیره تغییرات</button></div></form>}
-          {showMedicationForm && <form className="entry-form" onSubmit={addMedication}><label>نام دارو<input required value={medicationDraft.name} onChange={(e) => setMedicationDraft({ ...medicationDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationDraft.strength} onChange={(e) => setMedicationDraft({ ...medicationDraft, strength: e.target.value })} placeholder="مثلاً ۵۰ میلی‌گرم" /></label><label>دستور ثبت‌شده<input value={medicationDraft.instructions} onChange={(e) => setMedicationDraft({ ...medicationDraft, instructions: e.target.value })} placeholder="عین دستور پزشک" /></label><label>ساعت‌های برنامه روزانه<input value={medicationDraft.schedule} onChange={(e) => setMedicationDraft({ ...medicationDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ساعت‌ها را با قالب ۲۴ ساعته و با ویرگول جدا کن؛ این برنامه به‌صورت روزانه تکرار می‌شود. برای دریافت اعلان، اعلان‌های دستگاه را از تنظیمات فعال کن.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMedicationForm(false)}>انصراف</button><button className="primary-button">ثبت در پیش‌نمایش</button></div></form>}
-          {medications.length === 0 ? <EmptyState title="فهرست داروها خالی است" text="در نسخه نهایی، داروها و نسخه‌های زمانی با تاریخچه تغییرات ذخیره خواهند شد." /> : medications.map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => doseOccurrences.some((occurrence) => occurrence.id === e.occurrenceId && occurrence.medicationId === med.id))} occurrences={doseOccurrences.filter((occurrence) => occurrence.medicationId === med.id)} pendingOccurrenceIds={pendingOccurrenceIds} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={beginMedicationEdit} />)}
+          {showMedicationForm && <form className="entry-form" onSubmit={addMedication}><label>نام دارو<input required value={medicationDraft.name} onChange={(e) => setMedicationDraft({ ...medicationDraft, name: e.target.value })} /></label><label>قدرت / شکل دارویی<input value={medicationDraft.strength} onChange={(e) => setMedicationDraft({ ...medicationDraft, strength: e.target.value })} placeholder="مثلاً ۵۰ میلی‌گرم" /></label><label>دستور ثبت‌شده<input value={medicationDraft.instructions} onChange={(e) => setMedicationDraft({ ...medicationDraft, instructions: e.target.value })} placeholder="عین دستور پزشک" /></label><label>ساعت‌های برنامه روزانه<input value={medicationDraft.schedule} onChange={(e) => setMedicationDraft({ ...medicationDraft, schedule: e.target.value })} placeholder="08:00, 20:00" /><small>ساعت‌ها را با قالب ۲۴ ساعته و با ویرگول جدا کن؛ این برنامه به‌صورت روزانه تکرار می‌شود. برای دریافت اعلان، اعلان‌های دستگاه را از تنظیمات فعال کن.</small></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowMedicationForm(false)}>انصراف</button><button className="primary-button">ثبت دارو</button></div></form>}
+          {medications.length === 0 ? <EmptyState title="فهرست داروها خالی است" text="داروها را مطابق برنامه ثبت‌شده وارد کن. زمان‌بندی و تغییرات بعدی در سوابق دارو نگهداری می‌شود." /> : medications.map((med) => <MedicationRow key={med.id} medication={med} events={events.filter((e) => doseOccurrences.some((occurrence) => occurrence.id === e.occurrenceId && occurrence.medicationId === med.id))} occurrences={doseOccurrences.filter((occurrence) => occurrence.medicationId === med.id)} pendingOccurrenceIds={pendingOccurrenceIds} now={clockNow.getTime()} onRecord={recordDose} onArchive={archiveMedicationEntry} onEdit={beginMedicationEdit} />)}
         </section>}
 
         {section === 'dose-log' && (user
@@ -764,12 +861,12 @@ export default function App() {
 
         {section === 'appointments' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">مراجعه و پیگیری</span><h3>قرارهای پزشکی</h3></div><button className="primary-button" onClick={() => { setAppointmentDraft({ title: '', clinician: '', startsAt: '' }); setEditingAppointmentId(null); setShowAppointmentForm(true); }}>＋ ثبت قرار</button></div>
           {showAppointmentForm && <form className="entry-form" onSubmit={addAppointment}><label>عنوان قرار<input required value={appointmentDraft.title} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, title: e.target.value })} /></label><label>پزشک / مرکز<input value={appointmentDraft.clinician} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, clinician: e.target.value })} /></label><label>تاریخ و زمان<input required type="datetime-local" value={appointmentDraft.startsAt} onChange={(e) => setAppointmentDraft({ ...appointmentDraft, startsAt: e.target.value })} /></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setShowAppointmentForm(false); setEditingAppointmentId(null); setAppointmentDraft({ title: '', clinician: '', startsAt: '' }); }}>انصراف</button><button className="primary-button">{editingAppointmentId ? 'ذخیره تغییرات' : 'ثبت قرار'}</button></div></form>}
-          {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="در نسخه نهایی امکان یادآوری قرارها و ثبت نتیجه مراجعه اضافه می‌شود." /> : appointments.map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'} · {formatDate(item.startsAt)}</small></div><div className="dose-actions"><button onClick={() => beginAppointmentEdit(item)}>ویرایش</button><button onClick={() => void removeAppointment(item.id)}>حذف</button></div></div>)}
+          {appointments.length === 0 ? <EmptyState title="قراری ثبت نشده" text="قرار بعدی خود را با تاریخ، زمان و نام پزشک یا مرکز ثبت کن تا در برنامه‌ات نمایش داده شود." /> : appointments.map((item) => <div className="list-row" key={item.id}><span className="list-icon">▦</span><div><strong>{item.title}</strong><small>{item.clinician || 'پزشک ثبت نشده'} · {formatDate(item.startsAt)}</small></div><div className="dose-actions"><button onClick={() => beginAppointmentEdit(item)}>ویرایش</button><button onClick={() => void removeAppointment(item.id)}>حذف</button></div></div>)}
         </section>}
 
         {section === 'measurements' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow">روندهای شخصی</span><h3>اندازه‌گیری‌ها</h3></div><button className="primary-button" onClick={() => { setMeasurementDraft({ kind: '', value: '', unit: '' }); setEditingMeasurementId(null); setShowMeasurementForm(true); }}>＋ ثبت اندازه‌گیری</button></div>
           {showMeasurementForm && <form className="entry-form" onSubmit={addMeasurement}><label>نوع اندازه‌گیری<input required value={measurementDraft.kind} onChange={(e) => setMeasurementDraft({ ...measurementDraft, kind: e.target.value })} placeholder="مثلاً فشار خون" /></label><label>مقدار<input required value={measurementDraft.value} onChange={(e) => setMeasurementDraft({ ...measurementDraft, value: e.target.value })} /></label><label>واحد<input required value={measurementDraft.unit} onChange={(e) => setMeasurementDraft({ ...measurementDraft, unit: e.target.value })} /></label><div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setShowMeasurementForm(false); setEditingMeasurementId(null); setMeasurementDraft({ kind: '', value: '', unit: '' }); }}>انصراف</button><button className="primary-button">{editingMeasurementId ? 'ذخیره تغییرات' : 'ثبت اندازه‌گیری'}</button></div></form>}
-          {measurements.length === 0 ? <EmptyState title="اندازه‌گیری‌ای ثبت نشده" text="نسخه نهایی روند تغییرات را بدون نتیجه‌گیری تشخیصی نمایش می‌دهد." /> : measurements.map((item) => <div className="list-row" key={item.id}><span className="list-icon">⌁</span><div><strong>{item.kind}: {item.value} {item.unit}</strong><small>{formatDate(item.measuredAt)}</small></div><div className="dose-actions"><button onClick={() => beginMeasurementEdit(item)}>ویرایش</button><button onClick={() => void removeMeasurement(item.id)}>حذف</button></div></div>)}
+          {measurements.length === 0 ? <EmptyState title="اندازه‌گیری‌ای ثبت نشده" text="اندازه‌گیری‌ها را همراه با مقدار، واحد و زمان ثبت کن. MedTrack اطلاعات را سازمان‌دهی می‌کند و تشخیص پزشکی ارائه نمی‌دهد." /> : measurements.map((item) => <div className="list-row" key={item.id}><span className="list-icon">⌁</span><div><strong>{item.kind}: {item.value} {item.unit}</strong><small>{formatDate(item.measuredAt)}</small></div><div className="dose-actions"><button onClick={() => beginMeasurementEdit(item)}>ویرایش</button><button onClick={() => void removeMeasurement(item.id)}>حذف</button></div></div>)}
         </section>}
 
         {section === 'documents' && (user
@@ -788,8 +885,8 @@ export default function App() {
           ? <Suspense fallback={<div className="loading-note" role="status">در حال بارگذاری تنظیمات…</div>}><div className="settings-stack"><NotificationSettings userId={user.id} /><AiConsentSettings userId={user.id} /><CaregiverSharingPanel userId={user.id} /><PrivacyControlsPanel userId={user.id} /></div></Suspense>
           : <Placeholder title="تنظیمات و حریم خصوصی" text="مدیریت حساب و اعلان‌ها پس از اتصال سرویس هویت فعال می‌شوند." />)}
         <footer className="app-footer"><span>Wanger MedTrack</span><span>ابزار سازمان‌دهی اطلاعات، نه جایگزین مراقبت پزشکی</span></footer>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
 
@@ -801,12 +898,38 @@ function EmptyState({ title, text, action, onAction }: { title: string; text: st
   return <div className="empty-state"><span className="empty-mark">＋</span><strong>{title}</strong><p>{text}</p>{action && onAction && <button className="text-button" onClick={onAction}>{action}</button>}</div>;
 }
 
-function MedicationRow({ medication, events, occurrences, pendingOccurrenceIds, onRecord, onArchive, onEdit }: { medication: Medication; events: DoseEvent[]; occurrences: WorkspaceDoseOccurrence[]; pendingOccurrenceIds: string[]; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void; onEdit: (medication: Medication) => void }) {
-  return <div className="medication-row"><div className="med-icon">＋</div><div className="med-info"><strong>{medication.name}</strong><small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور و زمان‌بندی ثبت نشده'}</small><span className="dose-state">{occurrences.length ? `${occurrences.length.toLocaleString('fa-IR')} نوبت برنامه‌ریزی‌شده در بازه پیش‌رو` : 'برای این دارو نوبت زمان‌بندی‌شده‌ای در دسترس نیست'}</span></div><div className="dose-actions"><button onClick={() => onEdit(medication)} aria-label={`ویرایش ${medication.name}`}>ویرایش</button><button onClick={() => onArchive(medication.id)} aria-label={`بایگانی ${medication.name}`}>بایگانی</button></div>{occurrences.map((occurrence) => {
-    const occurrenceEvents = events.filter((event) => event.occurrenceId === occurrence.id);
-    const status = getDoseStatus(occurrenceEvents);
-    return <div className="dose-occurrence" key={occurrence.id}><div><strong>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: occurrence.timezone }).format(new Date(occurrence.scheduledFor))}</strong><small>{statusLabel(status)} · {occurrence.timezone}</small></div><div className="dose-actions"><button disabled={pendingOccurrenceIds.includes(occurrence.id)} onClick={() => onRecord(occurrence.id, 'taken')}>مصرف شد</button><button disabled={pendingOccurrenceIds.includes(occurrence.id)} onClick={() => onRecord(occurrence.id, 'skipped')}>مصرف نشد</button><button disabled={pendingOccurrenceIds.includes(occurrence.id)} onClick={() => onRecord(occurrence.id, 'uncertain')}>نامشخص</button></div></div>;
-  })}</div>;
+function MedicationRow({ medication, events, occurrences, pendingOccurrenceIds, now, onRecord, onArchive, onEdit }: { medication: Medication; events: DoseEvent[]; occurrences: WorkspaceDoseOccurrence[]; pendingOccurrenceIds: string[]; now: number; onRecord: (id: string, status: DoseEventStatus) => void; onArchive: (id: string) => void; onEdit: (medication: Medication) => void }) {
+  const nextOccurrences = getUpcomingOccurrences(occurrences, now, 3);
+
+  return <div className="medication-row">
+    <div className="med-icon">＋</div>
+    <div className="med-info">
+      <strong>{medication.name}</strong>
+      <small>{[medication.strength, medication.schedule, medication.instructions].filter(Boolean).join(' · ') || 'دستور و زمان‌بندی ثبت نشده'}</small>
+      <span className="dose-state">{occurrences.length ? `${occurrences.length.toLocaleString('fa-IR')} نوبت در بازه برنامه‌ریزی‌شده` : 'برای این دارو نوبت زمان‌بندی‌شده‌ای در دسترس نیست'}</span>
+    </div>
+    <div className="dose-actions">
+      <button onClick={() => onEdit(medication)} aria-label={`ویرایش ${medication.name}`}>ویرایش</button>
+      <button onClick={() => onArchive(medication.id)} aria-label={`بایگانی ${medication.name}`}>بایگانی</button>
+    </div>
+    {nextOccurrences.length === 0
+      ? <p className="medication-no-upcoming">نوبت آینده‌ای در برنامه موجود نیست.</p>
+      : nextOccurrences.map((occurrence) => {
+        const occurrenceEvents = events.filter((event) => event.occurrenceId === occurrence.id);
+        const status = getDoseStatus(occurrenceEvents);
+        return <div className="dose-occurrence" key={occurrence.id}>
+          <div>
+            <strong>{new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: occurrence.timezone }).format(new Date(occurrence.scheduledFor))}</strong>
+            <small>{statusLabel(status)} · {occurrence.timezone}</small>
+          </div>
+          <div className="dose-actions">
+            <button disabled={pendingOccurrenceIds.includes(occurrence.id) || status === 'taken'} onClick={() => onRecord(occurrence.id, 'taken')}>مصرف شد</button>
+            <button disabled={pendingOccurrenceIds.includes(occurrence.id) || status === 'skipped'} onClick={() => onRecord(occurrence.id, 'skipped')}>مصرف نشد</button>
+            <button disabled={pendingOccurrenceIds.includes(occurrence.id) || status === 'uncertain'} onClick={() => onRecord(occurrence.id, 'uncertain')}>نامشخص</button>
+          </div>
+        </div>;
+      })}
+  </div>;
 }
 
 function statusLabel(status: DoseStatus) {
