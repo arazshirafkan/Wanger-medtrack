@@ -15,6 +15,11 @@ on:
           - backup
         default: preflight
         required: true
+      confirm_production_export:
+        description: "Explicitly authorize exporting current production database and Storage data into an encrypted R2 backup for this one-time restore test"
+        type: boolean
+        default: false
+        required: true
 
 permissions:
   contents: read
@@ -172,9 +177,8 @@ jobs:
     needs: preflight
     if: >-
       always() &&
-      vars.BACKUP_ENABLED == 'true' &&
-      (github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && inputs.mode == 'backup')) &&
+      ((github.event_name == 'schedule' && vars.BACKUP_ENABLED == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.mode == 'backup' && inputs.confirm_production_export == true)) &&
       (needs.preflight.result == 'success' || github.event_name == 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 90
