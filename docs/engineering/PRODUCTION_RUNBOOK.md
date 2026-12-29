@@ -22,7 +22,7 @@
 - Do not disable the `wanger-medtrack-reminder-worker` Cron job; it is required for due reminders and five-minute snoozes.
 
 ## Backup and recovery
-Follow [Encrypted Off-site Backup and Restore](../operations/BACKUP_AND_RESTORE.md). The scheduled workflow is prepared but remains blocked until its private S3 destination, age encryption recipient, AWS OIDC role, and GitHub secrets/variables are configured. Do not mark backup/restore complete until a staging restore drill passes.
+Follow [Encrypted Off-site Backup and Restore](../operations/BACKUP_AND_RESTORE.md). The scheduled workflow is configured for the private Cloudflare R2 bucket and bucket-scoped GitHub Actions credentials. It remains disabled (`BACKUP_ENABLED=false`) until CI passes, an encrypted upload is verified, retention and SSL settings are reviewed, and a staging-only restore drill succeeds. This workflow authenticates to R2 with bucket-scoped S3 credentials, not AWS OIDC.
 
 ## Notification acceptance
 1. Sign in to the published app on a supported browser/device.
