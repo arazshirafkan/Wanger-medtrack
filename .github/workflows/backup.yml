@@ -69,8 +69,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://awscli.amazonaws.com/v2/install.sh -o "$RUNNER_TEMP/aws-install.sh"
-          sudo bash "$RUNNER_TEMP/aws-install.sh" --update
+          if ! command -v aws >/dev/null 2>&1; then
+            curl -fsSL https://awscli.amazonaws.com/v2/install.sh -o "$RUNNER_TEMP/aws-install.sh"
+            sudo bash "$RUNNER_TEMP/aws-install.sh" --system
+          fi
           aws --version
 
       - name: Export database and Storage objects
