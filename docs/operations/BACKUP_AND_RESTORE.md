@@ -64,8 +64,10 @@ R2 bucket access is private by default. Keep the API token scoped to this bucket
 
 ## Workflow operation
 
-- Runs daily at 03:17 UTC and can be started manually from Actions → Encrypted Supabase backup → Run workflow.
-- Dumps are encrypted locally with age before upload. The workflow does not use GitHub artifact storage.
+- Every push to `backup/**` runs a safe preflight: it checks that required GitHub settings exist, tests PostgreSQL with `SELECT 1`, verifies Storage API authentication without listing objects, validates the age recipient by encrypting a dummy file, and tests R2 write/read/delete using a temporary non-sensitive object. It does not export production data or create a backup.
+- Manual workflow runs default to `preflight`. A real backup requires selecting `backup` and `BACKUP_ENABLED=true`; scheduled runs also require `BACKUP_ENABLED=true`.
+- Runs daily at 03:17 UTC when enabled. The workflow does not use GitHub artifact storage.
+- Real database and Storage exports are encrypted locally with age before upload.
 - Upload uses Cloudflare R2's S3-compatible API with bucket-scoped credentials. R2 applies encryption at rest; client-side age encryption remains the primary protection for the backup contents.
 - The workflow fails closed if a required setting is missing.
 - The workflow does not delete old backups. Configure and verify an explicit retention policy; do not rely on an undocumented assumption.
