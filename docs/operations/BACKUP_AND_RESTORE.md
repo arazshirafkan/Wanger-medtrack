@@ -2,7 +2,7 @@
 
 ## Current platform limitation
 
-The project is on the Supabase Free plan. Supabase does not provide scheduled project backups on Free; the owner must maintain independent off-site exports. The workflow in `.github/workflows/backup.yml` is prepared for Cloudflare R2 but remains disabled until the destination and credentials below are configured.
+The project is on the Supabase Free plan. Supabase does not provide scheduled project backups on Free; the owner must maintain independent off-site exports. The workflow in `.github/workflows/backup.yml` is configured for the private Cloudflare R2 destination and GitHub Actions credentials. It remains disabled (`BACKUP_ENABLED=false`) until CI validation, a real encrypted upload, and a staging restore drill have passed.
 
 This workflow exports PostgreSQL roles, schema, and application data with the Supabase CLI, plus objects from every Supabase Storage bucket and a bucket/object manifest. It encrypts the archive client-side with age before uploading to a private Cloudflare R2 bucket through its S3-compatible API.
 
@@ -51,7 +51,7 @@ Repository Settings → Secrets and variables → Actions → Secrets:
 
 | Secret | Value |
 |---|---|
-| `SUPABASE_DB_URL` | Supabase direct or session-pooler PostgreSQL connection string with database password |
+| `SUPABASE_DB_URL` | Supabase Session pooler PostgreSQL connection string with database password when the GitHub-hosted runner cannot reach the IPv6-only direct endpoint |
 | `SUPABASE_SERVICE_ROLE_KEY` | Current Supabase service-role/secret key, server-side only |
 | `R2_ACCESS_KEY_ID` | Access Key ID from the bucket-scoped R2 token |
 | `R2_SECRET_ACCESS_KEY` | Secret Access Key from the bucket-scoped R2 token |
@@ -101,4 +101,4 @@ Do not run SQL copied from a backup against production without a separately revi
 
 ## Owner actions still required
 
-Repository changes cannot create cloud credentials, select a storage location/retention policy, or verify dashboard toggles. The owner must create the private R2 bucket, bucket-scoped API token, and age keypair, then add the listed GitHub variables/secrets. Leave `BACKUP_ENABLED` unset until every other setting is verified; set it to `true` to activate the schedule. The first successful workflow run and a staging restore drill must be observed before this control is marked complete.
+The private R2 bucket, bucket-scoped API token, age recipient, and required GitHub Actions variables/secrets have been configured by the owner. Remaining gates: verify the database connection from GitHub Actions (switch `SUPABASE_DB_URL` to the Supabase Session pooler URI if the direct IPv6 endpoint is unreachable), complete a successful encrypted upload, choose and test a retention policy, verify Supabase SSL enforcement, and pass a staging-only restore drill. Keep `BACKUP_ENABLED=false` until all gates pass and the owner explicitly approves activation.
