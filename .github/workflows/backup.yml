@@ -127,9 +127,17 @@ jobs:
           file="$(find . -maxdepth 1 -name 'wanger-medtrack-*.tar.gz.age' -print -quit)"
           test -n "$file"
           prefix="${R2_PREFIX:-wanger-medtrack}"
-          aws s3 cp "$file" "s3://$R2_BUCKET/$prefix/$(basename "$file")" \
+          object_key="$prefix/$(basename "$file")"
+          aws s3 cp "$file" "s3://$R2_BUCKET/$object_key" \
             --endpoint-url "$endpoint" --only-show-errors
-          echo "Encrypted backup uploaded to Cloudflare R2 successfully."
+          local_size="$(stat -c '%s' "$file")"
+          remote_size="$(aws s3api head-object --bucket "$R2_BUCKET" --key "$object_key" \
+            --endpoint-url "$endpoint" --query ContentLength --output text)"
+          if [[ "$remote_size" != "$local_size" ]]; then
+            echo "::error::R2 object size verification failed."
+            exit 1
+          fi
+          echo "Encrypted backup uploaded and object size verified in Cloudflare R2."
 
       - name: Remove temporary backup material
         if: always()
