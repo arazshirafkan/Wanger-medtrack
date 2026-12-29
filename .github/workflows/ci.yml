@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, 'fix/**']
+    branches: [main, 'fix/**', 'backup/**']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -24,6 +24,38 @@ jobs:
       - run: npm ci
       - name: Dependency audit
         run: npm audit --audit-level=high
+      - name: Validate backup utility syntax
+        run: node --check scripts/backup-supabase-storage.mjs
+      - name: Test age post-quantum encryption round trip
+        shell: bash
+        run: |
+          set -euo pipefail
+          age_version="v1.4.0"
+          archive="$RUNNER_TEMP/age-linux-amd64.tar.gz"
+          install_dir="$RUNNER_TEMP/age-dist"
+          mkdir -p "$install_dir"
+          curl -fsSL "https://dl.filippo.io/age/${age_version}?for=linux/amd64" -o "$archive"
+          tar -xzf "$archive" -C "$install_dir"
+          age_binary="$(find "$install_dir" -type f -name age -print -quit)"
+          age_keygen_binary="$(find "$install_dir" -type f -name age-keygen -print -quit)"
+          test -n "$age_binary"
+          test -n "$age_keygen_binary"
+          chmod +x "$age_binary" "$age_keygen_binary"
+          printf 'Wanger MedTrack backup encryption smoke test\n' > "$RUNNER_TEMP/plain.txt"
+          "$age_keygen_binary" -o "$RUNNER_TEMP/test-identity.txt"
+          recipient="$("$age_keygen_binary" -y "$RUNNER_TEMP/test-identity.txt")"
+          "$age_binary" -r "$recipient" -o "$RUNNER_TEMP/plain.txt.age" "$RUNNER_TEMP/plain.txt"
+          "$age_binary" -d -i "$RUNNER_TEMP/test-identity.txt" -o "$RUNNER_TEMP/restored.txt" "$RUNNER_TEMP/plain.txt.age"
+          cmp "$RUNNER_TEMP/plain.txt" "$RUNNER_TEMP/restored.txt"
+      - name: Validate AWS CLI v2 installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v aws >/dev/null 2>&1; then
+            curl -fsSL https://awscli.amazonaws.com/v2/install.sh -o "$RUNNER_TEMP/aws-install.sh"
+            sudo bash "$RUNNER_TEMP/aws-install.sh" --system
+          fi
+          aws --version
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

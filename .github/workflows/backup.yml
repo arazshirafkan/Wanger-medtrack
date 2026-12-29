@@ -1,0 +1,315 @@
+name: Encrypted Supabase backup
+
+on:
+  push:
+    branches: ['backup/**']
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Preflight checks only, or run a real encrypted backup"
+        type: choice
+        options:
+          - preflight
+          - backup
+        default: preflight
+        required: true
+      confirm_production_export:
+        description: "Explicitly authorize exporting current production database and Storage data into an encrypted R2 backup for this one-time restore test"
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Validate backup configuration
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required GitHub secret/variable: $name"
+              exit 1
+            fi
+          done
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Install age with post-quantum recipient support
+        shell: bash
+        run: |
+          set -euo pipefail
+          age_version="v1.4.0"
+          archive="$RUNNER_TEMP/age-linux-amd64.tar.gz"
+          install_dir="$RUNNER_TEMP/age-dist"
+          mkdir -p "$install_dir"
+          curl -fsSL "https://dl.filippo.io/age/${age_version}?for=linux/amd64" -o "$archive"
+          tar -xzf "$archive" -C "$install_dir"
+          age_binary="$(find "$install_dir" -type f -name age -print -quit)"
+          test -n "$age_binary"
+          sudo install -m 0755 "$age_binary" /usr/local/bin/age
+          age --version
+
+      - name: Validate the configured age recipient
+        shell: bash
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          printf 'Wanger MedTrack backup preflight only.\n' > "$RUNNER_TEMP/preflight.txt"
+          age -r "$BACKUP_AGE_RECIPIENT" -o "$RUNNER_TEMP/preflight.txt.age" "$RUNNER_TEMP/preflight.txt"
+          test -s "$RUNNER_TEMP/preflight.txt.age"
+          rm -f "$RUNNER_TEMP/preflight.txt" "$RUNNER_TEMP/preflight.txt.age"
+
+      - name: Verify Supabase database connectivity without exporting data
+        id: database_connectivity
+        continue-on-error: true
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGCONNECT_TIMEOUT: "10"
+        run: |
+          set -euo pipefail
+          if ! result="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atqc 'select 1' 2>"$RUNNER_TEMP/psql-error.txt")"; then
+            cat "$RUNNER_TEMP/psql-error.txt"
+            echo "::error::Database connection failed. If the direct endpoint resolves to IPv6 or reports Network is unreachable, replace the SUPABASE_DB_URL GitHub secret with the Supabase Session pooler URI (IPv4) from Connect → Session pooler."
+            exit 1
+          fi
+          test "$result" = "1"
+          echo "Supabase PostgreSQL connection verified with a read-only SELECT 1."
+
+      - name: Verify Supabase Storage API access without listing objects
+        id: storage_api
+        continue-on-error: true
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --output /dev/null \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            "$SUPABASE_URL/storage/v1/bucket"
+          echo "Supabase Storage API authentication verified."
+
+      - name: Install AWS CLI v2
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v aws >/dev/null 2>&1; then
+            curl -fsSL https://awscli.amazonaws.com/v2/install.sh -o "$RUNNER_TEMP/aws-install.sh"
+            sudo bash "$RUNNER_TEMP/aws-install.sh" --system
+          fi
+          aws --version
+
+      - name: Verify R2 bucket read and write access with a temporary non-sensitive object
+        id: r2_connectivity
+        continue-on-error: true
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PREFIX: ${{ vars.R2_PREFIX }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          prefix="${R2_PREFIX:-wanger-medtrack}"
+          object_key="$prefix/_preflight/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt"
+          file="$RUNNER_TEMP/r2-preflight.txt"
+          cleanup() {
+            aws s3 rm "s3://$R2_BUCKET/$object_key" --endpoint-url "$endpoint" --only-show-errors >/dev/null 2>&1 || true
+            rm -f "$file"
+          }
+          trap cleanup EXIT
+          printf 'Temporary Wanger MedTrack R2 connectivity check.\n' > "$file"
+          aws s3 cp "$file" "s3://$R2_BUCKET/$object_key" --endpoint-url "$endpoint" --only-show-errors
+          remote_size="$(aws s3api head-object --bucket "$R2_BUCKET" --key "$object_key" --endpoint-url "$endpoint" --query ContentLength --output text)"
+          local_size="$(stat -c '%s' "$file")"
+          test "$remote_size" = "$local_size"
+          echo "R2 object write/read verification passed; temporary object will be removed."
+
+      - name: Summarize preflight gates
+        if: always()
+        shell: bash
+        env:
+          DB_OUTCOME: ${{ steps.database_connectivity.outcome }}
+          STORAGE_OUTCOME: ${{ steps.storage_api.outcome }}
+          R2_OUTCOME: ${{ steps.r2_connectivity.outcome }}
+        run: |
+          set -euo pipefail
+          printf 'Database connectivity: %s\nStorage API access: %s\nR2 read/write: %s\n' \
+            "$DB_OUTCOME" "$STORAGE_OUTCOME" "$R2_OUTCOME"
+          if [[ "$DB_OUTCOME" != "success" || "$STORAGE_OUTCOME" != "success" || "$R2_OUTCOME" != "success" ]]; then
+            echo "::error::One or more backup preflight gates failed. No production backup was created."
+            exit 1
+          fi
+
+  backup:
+    needs: preflight
+    if: >-
+      always() &&
+      ((github.event_name == 'schedule' && vars.BACKUP_ENABLED == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.mode == 'backup' && inputs.confirm_production_export == true)) &&
+      (needs.preflight.result == 'success' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Validate backup configuration
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required GitHub secret/variable: $name"
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: latest
+
+      - name: Install age with post-quantum recipient support
+        shell: bash
+        run: |
+          set -euo pipefail
+          age_version="v1.4.0"
+          archive="$RUNNER_TEMP/age-linux-amd64.tar.gz"
+          install_dir="$RUNNER_TEMP/age-dist"
+          mkdir -p "$install_dir"
+          curl -fsSL "https://dl.filippo.io/age/${age_version}?for=linux/amd64" -o "$archive"
+          tar -xzf "$archive" -C "$install_dir"
+          age_binary="$(find "$install_dir" -type f -name age -print -quit)"
+          age_keygen_binary="$(find "$install_dir" -type f -name age-keygen -print -quit)"
+          test -n "$age_binary"
+          test -n "$age_keygen_binary"
+          sudo install -m 0755 "$age_binary" /usr/local/bin/age
+          sudo install -m 0755 "$age_keygen_binary" /usr/local/bin/age-keygen
+          age --version
+
+      - name: Install AWS CLI v2
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v aws >/dev/null 2>&1; then
+            curl -fsSL https://awscli.amazonaws.com/v2/install.sh -o "$RUNNER_TEMP/aws-install.sh"
+            sudo bash "$RUNNER_TEMP/aws-install.sh" --system
+          fi
+          aws --version
+
+      - name: Export database and Storage objects
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_OUTPUT_DIR: backup-output/storage
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p backup-output/database
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/data.sql --use-copy --data-only
+          node scripts/backup-supabase-storage.mjs
+          (cd backup-output && find database storage -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          cat > backup-output/backup-manifest.txt <<EOF
+          format=1
+          created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          project_ref=qjuqhticwgpmpcibtxam
+          database_dumps=roles.sql,schema.sql,data.sql
+          storage_export=storage/
+          note=Supabase Auth managed schema and live Auth sessions are not included.
+          EOF
+
+      - name: Create and encrypt backup archive
+        shell: bash
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tar -czf backup.tar.gz -C backup-output .
+          age -r "$BACKUP_AGE_RECIPIENT" -o "wanger-medtrack-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}.tar.gz.age" backup.tar.gz
+          shred -u backup.tar.gz
+          rm -rf backup-output
+
+      - name: Upload encrypted archive to Cloudflare R2 and verify object size
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PREFIX: ${{ vars.R2_PREFIX }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          file="$(find . -maxdepth 1 -name 'wanger-medtrack-*.tar.gz.age' -print -quit)"
+          test -n "$file"
+          prefix="${R2_PREFIX:-wanger-medtrack}"
+          object_key="$prefix/$(basename "$file")"
+          aws s3 cp "$file" "s3://$R2_BUCKET/$object_key" \
+            --endpoint-url "$endpoint" --only-show-errors
+          local_size="$(stat -c '%s' "$file")"
+          remote_size="$(aws s3api head-object --bucket "$R2_BUCKET" --key "$object_key" \
+            --endpoint-url "$endpoint" --query ContentLength --output text)"
+          if [[ "$remote_size" != "$local_size" ]]; then
+            echo "::error::R2 object size verification failed."
+            exit 1
+          fi
+          echo "Encrypted backup uploaded and object size verified in Cloudflare R2."
+
+      - name: Remove temporary backup material
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f backup.tar.gz ]]; then shred -u backup.tar.gz; fi
+          rm -rf backup-output
+          find . -maxdepth 1 -name 'wanger-medtrack-*.tar.gz.age' -delete
