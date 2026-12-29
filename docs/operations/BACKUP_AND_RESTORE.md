@@ -51,7 +51,7 @@ Repository Settings → Secrets and variables → Actions → Secrets:
 
 | Secret | Value |
 |---|---|
-| `SUPABASE_DB_URL` | Supabase Session pooler PostgreSQL connection string with database password when the GitHub-hosted runner cannot reach the IPv6-only direct endpoint |
+| `SUPABASE_DB_URL` | Supabase Session pooler PostgreSQL URI (IPv4-compatible), including the database password. The GitHub-hosted runner cannot reach this project's IPv6-only direct endpoint. Copy the URI from Supabase Connect → Session pooler; URL-encode special characters in the password. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Current Supabase service-role/secret key, server-side only |
 | `R2_ACCESS_KEY_ID` | Access Key ID from the bucket-scoped R2 token |
 | `R2_SECRET_ACCESS_KEY` | Secret Access Key from the bucket-scoped R2 token |
@@ -61,6 +61,11 @@ Use a dedicated age keypair. Store only its **public recipient** in GitHub Varia
 ### 5. Retention and access
 
 R2 bucket access is private by default. Keep the API token scoped to this bucket and rotate it if exposed. Configure a retention/lifecycle policy that matches your recovery requirements. Do not assume a retention policy exists automatically. Consider bucket versioning or a separate immutable copy if protection from accidental deletion or compromised credentials is required; verify the exact R2 feature and cost before enabling it.
+
+
+### Database connectivity note
+
+The safe GitHub Actions preflight confirmed that the current direct database endpoint resolves to IPv6 and the hosted runner reports `Network is unreachable`. Replace the existing `SUPABASE_DB_URL` GitHub Actions secret with the Session pooler URI from Supabase Connect → Session pooler. Do not paste the URI or database password into chat, issues, or logs. The preflight checks connectivity using only `SELECT 1`; it does not export database records.
 
 ## Workflow operation
 
