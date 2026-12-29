@@ -30,22 +30,20 @@ The custom URI is the app's post-login return address, not Google's provider cal
 ## Build and run
 
 Requirements:
-- Xcode 26 or newer.
+- Xcode 26.3 or newer.
 - iPhone or simulator running iOS 26.1 or newer.
 - A signed-in Apple development team for installation on a physical iPhone.
 - The Supabase redirect URI above added before testing Google sign-in.
 
-Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the user's Apple development team in Signing & Capabilities. The repository CI selects Xcode 26.3 on a macOS 15 Intel runner, builds the full iPhone device target, packages an unsigned IPA, and verifies the archive structure and app metadata. This is a compile/package check, not a simulator launch or physical-device acceptance. CI cannot sign an app for a user's device or publish to TestFlight.
+Open `WangerMedTrack.xcodeproj`, select the `WangerMedTrack` scheme, choose an iOS 26.1+ simulator, and run. For a physical device, select the owner's Apple development team in Signing & Capabilities.
 
-### Install on an iPhone from Windows (test build)
+The GitHub Actions workflow builds both generic iPhone-device and iOS Simulator targets with code signing disabled, then verifies the app and embedded widget bundle identifiers. It uploads an artifact named `wanger-medtrack-ios-unsigned-device-build`. This is a compile/container check only, not a signed installable app, TestFlight release, simulator runtime test, or physical-device acceptance. The unsigned IPA container may be re-signed by a personal sideloading tool for development, but that is separate from this repository's CI.
 
-1. Download `WangerMedTrack-unsigned.ipa` from `wanger-medtrack-ios-builds` (macOS 26) or `WangerMedTrack-unsigned-intel.ipa` from `wanger-medtrack-ios-builds-intel` (macOS 15 Intel), whichever artifact completed successfully in the **iOS native build** GitHub Actions run.
-2. Install Sideloadly for Windows from [sideloadly.io](https://sideloadly.io/), connect and unlock the iPhone by USB, and tap **Trust** on the iPhone.
-3. Drop the IPA into Sideloadly, sign it with an Apple ID you control, and install it. The Apple ID is entered only in Sideloadly; never send it or its password to ChatGPT or commit it to GitHub.
-4. On the iPhone, trust the developer profile if iOS asks. Free Apple IDs create a temporary development signature: the app expires after 7 days unless it is refreshed. Sideloadly can refresh it while the phone is reachable by USB or configured Wi-Fi. Free accounts also have Apple's limit of three simultaneously sideloaded apps.
-5. Add `wanger-medtrack://auth-callback` to Supabase Redirect URLs before testing Google sign-in.
+## Native release preparation
 
-This unsigned IPA is for personal testing, not public distribution. A paid Apple Developer membership and App Store Connect setup are required for TestFlight/App Store release.
+The signing and TestFlight pipeline is intentionally deferred until the owner has an Apple Developer Program account and chooses a secure signing strategy. See [Native iOS delivery foundation](../../docs/IOS_NATIVE_DELIVERY.md) for prerequisites, future workflow requirements, and the physical-device acceptance matrix.
+
+Never commit signing certificates, provisioning profiles, App Store Connect API keys, passwords, or generated keychains. Do not treat a successful unsigned build as proof that AlarmKit works on a real iPhone.
 
 ## Alarm lifecycle
 
