@@ -15,15 +15,16 @@ It then creates a tar archive, encrypts it client-side with age, uploads only th
 
 The archive contains sensitive health information. Never upload plaintext dumps or archives to GitHub artifacts, repository files, public buckets, or ordinary chat messages.
 
-## Current verified state (2026-12-29)
+## Current verified state (2026-12-31)
 
 - The backup workflow is present and enabled in GitHub Actions.
-- The safe preflight run `52500751683` completed successfully on 2026-12-29.
+- The safe preflight run `52511283883` completed successfully on 2026-12-29.
 - PostgreSQL connectivity passed using a read-only `SELECT 1`.
 - Supabase Storage API authentication passed.
 - R2 temporary object upload and size verification passed; the preflight cleanup removes its temporary object.
 - The age recipient encryption smoke test passed.
 - The `backup` job was **skipped**. No production database or Storage export was created, and no real backup archive has yet been uploaded.
+- Synthetic end-to-end self-test run `52973821603` passed: synthetic archive encryption/decryption, tar integrity, SHA-256 verification, encrypted R2 upload/download/hash comparison, and test-object deletion. It used a disposable age keypair for the round-trip and did not create a production backup.
 - Scheduled backups remain disabled because `BACKUP_ENABLED=false`.
 
 A green preflight proves connectivity and configuration only. It does not prove that a real export, encryption, upload, download, decryption, or restore works.
@@ -77,7 +78,7 @@ A successful backup job must show that the database and Storage exports complete
 
 ## Recovery procedure and safeguards
 
-The preferred general practice is to restore into an isolated temporary Supabase project. The project owner has instead selected the existing MedTrack Supabase project for this one-time test because it currently contains test data. That choice is destructive and does **not** authorize blindly replacing managed Supabase schemas or project configuration.
+**Restore target: a separate, isolated Supabase Staging project only.** The existing production MedTrack project is never an acceptable restore target, even if it currently contains test data. Create a distinct Supabase project with its own project reference, credentials, and environment configuration. Do not point restore commands or staging secrets at Production.
 
 Before any restore:
 1. Confirm a real encrypted archive exists in the private R2 bucket and record its object key and size.
@@ -87,7 +88,7 @@ Before any restore:
 5. Compare the dump against the currently committed Supabase migrations and inspect role/grant statements. Do not assume the dump is a complete project backup.
 6. Prepare a reviewed, project-specific restore plan that targets only the intended application schema/data and Storage objects.
 
-For a restore into the existing project:
+For a restore into the isolated Staging project:
 - Do not drop or recreate `auth`, `storage`, `extensions`, `vault`, or other Supabase-managed schemas.
 - Do not run the roles dump wholesale without reviewing it for existing managed roles and conflicts.
 - Do not overwrite OAuth settings, Auth users, Vault secrets, Edge Functions, Cron jobs, or project-level configuration as if they were present in the archive.
@@ -120,8 +121,8 @@ The backup is not considered restore-tested until the recovery steps and applica
 - [ ] Verify the encrypted R2 object exists and its size matches the workflow output.
 - [ ] Download and decrypt locally with the owner's private identity.
 - [ ] Verify archive checksums and inspect SQL before restore.
-- [ ] Complete the reviewed same-project recovery test without modifying managed Supabase schemas.
-- [ ] Verify application data, Storage objects, RLS, authentication, and app behavior after recovery.
+- [ ] Complete the reviewed Staging-only recovery test without modifying managed Supabase schemas.
+- [ ] Verify application data, Storage objects, RLS, authentication, and app behavior in Staging after recovery.
 - [ ] Decide and test a retention/lifecycle policy.
 - [ ] Verify Supabase SSL enforcement.
 - [ ] Separately approve scheduled backup activation.
