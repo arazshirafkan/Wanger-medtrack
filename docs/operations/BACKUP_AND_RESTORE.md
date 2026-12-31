@@ -86,7 +86,7 @@ The manual backup path requires the explicit confirmation input. It does **not**
 A successful backup job must show that the database and Storage exports completed, the archive was encrypted, the R2 upload completed, the remote object size matched the local encrypted archive, and a fresh download from R2 matched the local encrypted archive's SHA-256. A successful upload is still not a proven restore.
 
 ### Scheduled backups
-- Runs daily at 03:17 UTC only when `BACKUP_ENABLED=true`.
+- Runs daily at 03:17 UTC only when `BACKUP_ENABLED=true` and the scheduled preflight succeeds. The preflight validates required configuration, database read-only connectivity, Storage API access, and temporary R2 write/read/cleanup before any export.
 - The workflow does not delete old backups. No retention/lifecycle policy is assumed to exist.
 - Keep scheduled backups disabled until the first archive has been downloaded, decrypted, integrity-checked, and a recovery procedure has been validated.
 - Enabling scheduled exports is a separate decision after the recovery test.
