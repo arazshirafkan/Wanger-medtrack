@@ -22,7 +22,14 @@
 - Do not disable the `wanger-medtrack-reminder-worker` Cron job; it is required for due reminders and five-minute snoozes.
 
 ## Backup and recovery
-Follow [Encrypted Off-site Backup and Restore](../operations/BACKUP_AND_RESTORE.md). The scheduled workflow is configured for the private Cloudflare R2 bucket and bucket-scoped GitHub Actions credentials. It remains disabled (`BACKUP_ENABLED=false`) until CI passes, an encrypted upload is verified, retention and SSL settings are reviewed, and a staging-only restore drill succeeds. This workflow authenticates to R2 with bucket-scoped S3 credentials, not AWS OIDC.
+Follow [Encrypted Off-site Backup and Restore](../operations/BACKUP_AND_RESTORE.md).
+- The safe backup preflight passed on 2026-12-29 (run `52511283883`): database `SELECT 1`, Storage API authentication, age recipient encryption, and R2 temporary write/read/size/delete.
+- The synthetic end-to-end backup self-test passed on 2026-12-31 (run `52973821603`), including disposable-key encryption/decryption, archive integrity/checksums, and R2 encrypted-object upload/download/hash/delete. No production export was performed.
+- No real production backup has been created yet. The backup job was skipped in that successful preflight run.
+- Manual backup requires selecting `backup` and explicitly confirming `confirm_production_export`; it can run while `BACKUP_ENABLED=false`.
+- Scheduled backup remains disabled until a real encrypted archive has been downloaded, decrypted, integrity-checked, and recovery-tested, and retention/SSL settings are reviewed.
+- The archive does not include Supabase-managed Auth state, Storage database internals, Vault, Edge Functions, Cron, OAuth configuration, or all project settings. It is not a full-project image.
+- The only permitted recovery target for any drill is a separate, isolated Supabase Staging project with its own project reference and credentials. Never restore into the existing MedTrack Production project. Do not drop or recreate Supabase-managed schemas or run unreviewed role/SQL dumps. Use a reviewed application-schema/data recovery plan.
 
 ## Notification acceptance
 1. Sign in to the published app on a supported browser/device.
@@ -41,8 +48,8 @@ Follow [Encrypted Off-site Backup and Restore](../operations/BACKUP_AND_RESTORE.
 4. Verify push opt-in/out, quiet hours, retries, expired endpoints, and generic notification payloads.
 5. Verify AI consent, prohibited request blocking, no automatic record retrieval, rate limiting, and provider error handling.
 6. Verify export completeness and account deletion, including recursive private-file cleanup.
-7. Complete backup/restore drill, monitoring, incident response, and data retention review.
+7. Complete backup/recovery validation, monitoring, incident response, and data retention review.
 8. Complete independent security, accessibility, and privacy/legal reviews.
 
 ## Release gate
-Do not invite users to enter real health information until the live two-user RLS and Storage acceptance tests pass, end-to-end notification delivery is verified on real devices, backup/restore is tested, and the production privacy/legal review is complete.
+Do not invite users to enter real health information until the live two-user RLS and Storage acceptance tests pass, end-to-end notification delivery is verified on real devices, backup/recovery is tested, and the production privacy/legal review is complete.

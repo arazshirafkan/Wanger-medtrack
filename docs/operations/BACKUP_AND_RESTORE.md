@@ -1,111 +1,130 @@
 # Encrypted Off-site Backup and Restore
 
-## Current platform limitation
+## Scope and recovery limits
 
-The project is on the Supabase Free plan. Supabase does not provide scheduled project backups on Free; the owner must maintain independent off-site exports. The workflow in `.github/workflows/backup.yml` is configured for the private Cloudflare R2 destination and GitHub Actions credentials. It remains disabled (`BACKUP_ENABLED=false`) until CI validation, a real encrypted upload, and a staging restore drill have passed.
+This repository uses a dedicated Supabase Free project and an encrypted off-site export to a private Cloudflare R2 bucket. The export is **not** a full Supabase project image or point-in-time recovery snapshot.
 
-This workflow exports PostgreSQL roles, schema, and application data with the Supabase CLI, plus objects from every Supabase Storage bucket and a bucket/object manifest. It encrypts the archive client-side with age before uploading to a private Cloudflare R2 bucket through its S3-compatible API.
+The workflow exports:
+- PostgreSQL roles, application schema, and application data through the Supabase CLI.
+- Objects in Supabase Storage buckets through the Storage API, with per-object SHA-256 values and a bucket/object manifest.
+- A SHA-256 list for the exported files.
 
-**Coverage gaps:** Supabase CLI database dumps exclude managed `auth` and `storage` schemas. The Storage API export backs up bucket objects, not all managed Storage database internals. Auth users, password hashes, identity-provider state, MFA factors, and active sessions are not recoverable from these dumps. Recreating accounts may require users to sign in again or complete account recovery. This is not a full-project point-in-time image.
+It then creates a tar archive, encrypts it client-side with age, uploads only the encrypted archive to R2, and checks the uploaded object's size.
+
+**Not included:** Supabase-managed `auth` and `storage` database schemas, Auth users/password hashes/identity-provider state/MFA factors/live sessions, all Storage database metadata and policies, Vault secrets, Edge Function deployments, Cron configuration, OAuth provider configuration, project settings, and external integrations. The Storage API export includes object bytes and a limited manifest, not every piece of Storage's managed state. Re-authentication and separate platform configuration may be required after recovery.
 
 The archive contains sensitive health information. Never upload plaintext dumps or archives to GitHub artifacts, repository files, public buckets, or ordinary chat messages.
 
-## One-time owner configuration
+## Current verified state (2026-12-31)
 
-### 1. Create a private Cloudflare R2 bucket
+- The backup workflow is present and enabled in GitHub Actions.
+- The safe preflight run `52511283883` completed successfully on 2026-12-29.
+- PostgreSQL connectivity passed using a read-only `SELECT 1`.
+- Supabase Storage API authentication passed.
+- R2 temporary object upload and size verification passed; the preflight cleanup removes its temporary object.
+- The age recipient encryption smoke test passed.
+- The `backup` job was **skipped**. No production database or Storage export was created, and no real backup archive has yet been uploaded.
+- Synthetic end-to-end self-test run `52973821603` passed: synthetic archive encryption/decryption, tar integrity, SHA-256 verification, encrypted R2 upload/download/hash comparison, and test-object deletion. It used a disposable age keypair for the round-trip and did not create a production backup.
+- Scheduled backups remain disabled because `BACKUP_ENABLED=false`.
 
-1. Open Cloudflare Dashboard → **Storage & databases → R2 Object Storage**.
-2. Complete the R2 subscription activation if prompted. R2 has a monthly free allowance, but Cloudflare requires R2 to be activated before issuing S3 credentials.
-3. Create a bucket named, for example, `wanger-medtrack-backups`. Use the default jurisdiction/location unless you specifically need a jurisdiction-restricted bucket; jurisdiction-specific buckets require their matching S3 endpoint.
-4. Keep the bucket private. Do not enable public access or an `r2.dev` public URL.
-5. Keep the bucket in Standard storage to use the monthly free tier. Consider a lifecycle/retention policy only after deciding how many recovery points are required.
+A green preflight proves connectivity and configuration only. It does not prove that a real export, encryption, upload, download, decryption, or restore works.
 
-R2's S3 endpoint is `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`; the AWS CLI region is `auto`. R2 automatically encrypts stored objects at rest. The workflow additionally encrypts the complete archive client-side with age before upload.
+## Required GitHub configuration
 
-### 2. Create a narrowly scoped R2 API token
+Repository Settings → Secrets and variables → Actions.
 
-In R2 Overview → **Manage R2 API Tokens** → create an API token:
-- Permission: **Object Read & Write**.
-- Scope: **Apply to specific buckets only**, selecting only the backup bucket.
-- Do not grant Admin Read & Write or account-wide access.
-- Copy the Access Key ID and Secret Access Key immediately. Cloudflare does not show the secret again.
+### Variables
+- `BACKUP_ENABLED`: currently `false`. Keep false until recovery is validated and scheduled backup activation is separately approved.
+- `SUPABASE_URL`: `https://qjuqhticwgpmpcibtxam.supabase.co`
+- `BACKUP_AGE_RECIPIENT`: public age recipient only.
+- `R2_ACCOUNT_ID`: Cloudflare account ID.
+- `R2_BUCKET`: private backup bucket name.
+- `R2_PREFIX`: optional object prefix.
 
-These credentials are for the S3-compatible R2 API. They are not your general Cloudflare Global API key. Store them only as GitHub Actions secrets.
+### Secrets
+- `SUPABASE_DB_URL`: Supabase Session pooler PostgreSQL URI, with password URL-encoded where required.
+- `SUPABASE_SERVICE_ROLE_KEY`: current service-role/secret key.
+- `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`: bucket-scoped R2 S3 credentials.
 
-### 3. Add GitHub Actions variables
+The hosted-runner preflight has already confirmed that the configured database connection works. Do not replace the working connection string unless a later test proves it has stopped working. Never paste connection strings, database passwords, service-role keys, R2 secrets, or private age identities into chat, issues, commits, or logs.
 
-Repository Settings → Secrets and variables → Actions → Variables:
-
-| Variable | Value |
-|---|---|
-| `BACKUP_ENABLED` | Leave unset/false until every setting is verified; set to `true` only when ready |
-| `SUPABASE_URL` | `https://qjuqhticwgpmpcibtxam.supabase.co` |
-| `BACKUP_AGE_RECIPIENT` | Public age recipient beginning with `age1` |
-| `R2_ACCOUNT_ID` | Cloudflare account ID shown in the R2 S3 endpoint |
-| `R2_BUCKET` | Exact private R2 bucket name |
-| `R2_PREFIX` | Optional object prefix, e.g. `wanger-medtrack` |
-
-### 4. Add GitHub Actions secrets
-
-Repository Settings → Secrets and variables → Actions → Secrets:
-
-| Secret | Value |
-|---|---|
-| `SUPABASE_DB_URL` | Supabase Session pooler PostgreSQL URI (IPv4-compatible), including the database password. The GitHub-hosted runner cannot reach this project's IPv6-only direct endpoint. Copy the URI from Supabase Connect → Session pooler; URL-encode special characters in the password. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Current Supabase service-role/secret key, server-side only |
-| `R2_ACCESS_KEY_ID` | Access Key ID from the bucket-scoped R2 token |
-| `R2_SECRET_ACCESS_KEY` | Secret Access Key from the bucket-scoped R2 token |
-
-Use a dedicated age keypair. Store only its **public recipient** in GitHub Variables. Keep the **private identity** offline in at least two secure locations, separate from R2 and GitHub. Without that private identity, encrypted backups cannot be decrypted. Never put it in this repository or GitHub Actions.
-
-### 5. Retention and access
-
-R2 bucket access is private by default. Keep the API token scoped to this bucket and rotate it if exposed. Configure a retention/lifecycle policy that matches your recovery requirements. Do not assume a retention policy exists automatically. Consider bucket versioning or a separate immutable copy if protection from accidental deletion or compromised credentials is required; verify the exact R2 feature and cost before enabling it.
-
-
-### Database connectivity note
-
-The safe GitHub Actions preflight confirmed that the current direct database endpoint resolves to IPv6 and the hosted runner reports `Network is unreachable`. Replace the existing `SUPABASE_DB_URL` GitHub Actions secret with the Session pooler URI from Supabase Connect → Session pooler. Do not paste the URI or database password into chat, issues, or logs. The preflight checks connectivity using only `SELECT 1`; it does not export database records.
+Keep the age private identity offline in at least two secure locations, separate from GitHub and R2. Only the public recipient belongs in GitHub Variables. Without the private identity, the archive cannot be decrypted.
 
 ## Workflow operation
 
-- Every push to `backup/**` runs a safe preflight: it checks that required GitHub settings exist, tests PostgreSQL with `SELECT 1`, verifies Storage API authentication without listing objects, validates the age recipient by encrypting a dummy file, and tests R2 write/read/delete using a temporary non-sensitive object. It does not export production data or create a backup.
-- Manual workflow runs default to `preflight`. A real backup requires selecting `backup` and `BACKUP_ENABLED=true`; scheduled runs also require `BACKUP_ENABLED=true`.
-- Runs daily at 03:17 UTC when enabled. The workflow does not use GitHub artifact storage.
-- Real database and Storage exports are encrypted locally with age before upload.
-- Upload uses Cloudflare R2's S3-compatible API with bucket-scoped credentials. R2 applies encryption at rest; client-side age encryption remains the primary protection for the backup contents.
-- The workflow fails closed if a required setting is missing.
-- The workflow does not delete old backups. Configure and verify an explicit retention policy; do not rely on an undocumented assumption.
-- Monitor Actions run history and configure GitHub notifications for failures. A green run means export and upload succeeded, not that restore has been proven.
+The workflow is `.github/workflows/backup.yml`.
 
-## Restore drill (staging only)
+### Safe preflight
+- Pushes to `backup/**` and manual runs in `preflight` mode run connectivity checks.
+- Checks include required configuration, age recipient encryption, PostgreSQL `SELECT 1`, Supabase Storage API authentication, and a temporary R2 write/read/size check/delete.
+- Preflight does not export production data and does not create a backup.
 
-Never test restoration against production.
+### One-time manual backup
+1. Open the repository's [Encrypted Supabase backup workflow](../../actions/workflows/backup.yml).
+2. Choose **Run workflow** on branch `main`.
+3. Select mode `backup`.
+4. Explicitly enable `confirm_production_export`. This authorizes a one-time export of the current production database and Storage objects to the encrypted R2 destination.
+5. Start the run and inspect both `preflight` and `backup` jobs.
 
-1. Create a separate temporary Supabase project in an appropriate region.
-2. Download one encrypted archive from the private R2 bucket using the R2 S3 endpoint and read credentials restricted to the backup bucket. Do not add read permissions to the workflow's upload token; use a separate recovery token when needed.
-3. Decrypt it using the offline age private identity, then extract it in a restricted environment with encrypted disk and access limited to the recovery operator.
-4. Verify the archive contents with `sha256sum -c SHA256SUMS`, then review the SQL files before running them. Restore roles, then schema, then data to the isolated project using PostgreSQL client tools and the target connection string.
-5. Recreate required extensions and verify grants/RLS/policies using committed migrations and security tests. Treat the dump as data recovery, not a substitute for reviewed migrations.
-6. Re-upload Storage objects to the corresponding buckets using a controlled Storage API process. Verify object counts and each object's SHA-256 value from `storage/manifest.json`.
-7. Reconfigure Auth providers, redirect URLs, secrets/Vault values, Edge Functions, Cron jobs, and external integrations separately. Rotate credentials where appropriate.
-8. Run RLS two-user tests, Storage ownership checks, login/recovery checks, and application smoke tests.
-9. Record elapsed recovery time, missing data, and corrective actions. Only then can the backup be considered restore-tested.
+The manual backup path requires the explicit confirmation input. It does **not** require setting `BACKUP_ENABLED=true`; that variable controls scheduled backups. Keep the variable false during the one-time recovery test.
 
-Do not run SQL copied from a backup against production without a separately reviewed change plan.
+A successful backup job must show that the database and Storage exports completed, the archive was encrypted, the R2 upload completed, the remote object size matched the local encrypted archive, and a fresh download from R2 matched the local encrypted archive's SHA-256. A successful upload is still not a proven restore.
 
-## Key management checklist
+### Scheduled backups
+- Runs daily at 03:17 UTC only when `BACKUP_ENABLED=true`.
+- The workflow does not delete old backups. No retention/lifecycle policy is assumed to exist.
+- Keep scheduled backups disabled until the first archive has been downloaded, decrypted, integrity-checked, and a recovery procedure has been validated.
+- Enabling scheduled exports is a separate decision after the recovery test.
 
-- [ ] Database password stored only as a GitHub Actions secret and rotated if exposed.
-- [ ] Service-role key stored only as a GitHub Actions secret; never exposed to browser code.
-- [ ] R2 S3 credentials stored only as GitHub Actions secrets and restricted to the backup bucket.
-- [ ] age private identity offline and separately backed up.
-- [ ] R2 bucket private; no public bucket URL enabled.
-- [ ] Retention/lifecycle policy explicitly configured and tested.
-- [ ] Supabase SSL enforcement enabled and verified in the dashboard.
-- [ ] No plaintext backup committed, logged, or uploaded as a GitHub artifact.
-- [ ] Staging restore drill passed and is repeated periodically.
+## Recovery procedure and safeguards
 
-## Owner actions still required
+**Restore target: a separate, isolated Supabase Staging project only.** The existing production MedTrack project is never an acceptable restore target, even if it currently contains test data. Create a distinct Supabase project with its own project reference, credentials, and environment configuration. Do not point restore commands or staging secrets at Production.
 
-The private R2 bucket, bucket-scoped API token, age recipient, and required GitHub Actions variables/secrets have been configured by the owner. Remaining gates: verify the database connection from GitHub Actions (switch `SUPABASE_DB_URL` to the Supabase Session pooler URI if the direct IPv6 endpoint is unreachable), complete a successful encrypted upload, choose and test a retention policy, verify Supabase SSL enforcement, and pass a staging-only restore drill. Keep `BACKUP_ENABLED=false` until all gates pass and the owner explicitly approves activation.
+Before any restore:
+1. Confirm a real encrypted archive exists in the private R2 bucket and record its object key and size.
+2. Download it with a separate read-only R2 credential. Do not broaden the workflow's upload credential just for recovery.
+3. Decrypt it locally with the owner's offline age private identity. The private identity must never be shared with ChatGPT, GitHub, or another person.
+4. Verify the archive's SHA-256 checksums before extracting or executing SQL. Inspect the archive file list and SQL contents.
+5. Compare the dump against the currently committed Supabase migrations and inspect role/grant statements. Do not assume the dump is a complete project backup.
+6. Prepare a reviewed, project-specific restore plan that targets only the intended application schema/data and Storage objects.
+
+For a restore into the isolated Staging project:
+- Do not drop or recreate `auth`, `storage`, `extensions`, `vault`, or other Supabase-managed schemas.
+- Do not run the roles dump wholesale without reviewing it for existing managed roles and conflicts.
+- Do not overwrite OAuth settings, Auth users, Vault secrets, Edge Functions, Cron jobs, or project-level configuration as if they were present in the archive.
+- Do not execute a blanket `DROP SCHEMA public CASCADE` or equivalent destructive command as a shortcut.
+- Preserve the current migrations as the source of truth for schema structure. Decide explicitly whether to reconcile application data into the existing schema or rebuild only the application schema after a reviewed migration plan.
+- Restore Storage object bytes through a controlled Storage API process, then verify bucket ownership, paths, counts, and SHA-256 values. The object manifest does not recreate every Storage policy or managed metadata record.
+- Run database migration checks, RLS two-user isolation tests, Storage ownership checks, login/recovery checks, and application smoke tests after recovery.
+
+**Stop conditions:** no restore if the archive cannot be decrypted, any checksum fails, the SQL contains unexpected managed-schema changes, the intended target schema is unclear, or a required credential/configuration is missing. Do not proceed by guessing.
+
+The backup is not considered restore-tested until the recovery steps and application acceptance checks have passed and the gaps are recorded.
+
+## Retention, transport, and key management
+
+- R2 bucket must remain private; public access and `r2.dev` must remain disabled.
+- R2 API credentials must remain scoped to this bucket.
+- Client-side age encryption is the primary protection for archive contents. R2 server-side encryption is an additional layer.
+- No lifecycle/retention policy has been configured or verified. Choose a recovery-point policy before enabling daily backups; do not invent a retention period.
+- Verify Supabase SSL enforcement in the dashboard before production use.
+- Keep the age private identity offline and separately backed up.
+- Never store plaintext database dumps or Storage objects in GitHub artifacts or repository history.
+
+## Owner checklist
+
+- [x] PostgreSQL read-only connectivity preflight.
+- [x] Supabase Storage API authentication preflight.
+- [x] R2 temporary write/read/size/delete preflight.
+- [x] Age recipient encryption smoke test.
+- [ ] Run one-time manually confirmed encrypted production export.
+- [ ] Verify the encrypted R2 object exists and its size matches the workflow output.
+- [ ] Download and decrypt locally with the owner's private identity.
+- [ ] Verify archive checksums and inspect SQL before restore.
+- [ ] Complete the reviewed Staging-only recovery test without modifying managed Supabase schemas.
+- [ ] Verify application data, Storage objects, RLS, authentication, and app behavior in Staging after recovery.
+- [ ] Decide and test a retention/lifecycle policy.
+- [ ] Verify Supabase SSL enforcement.
+- [ ] Separately approve scheduled backup activation.
+
+Do not enter real health information or invite other users until the applicable production security, privacy, backup/recovery, and device acceptance gates are complete.
