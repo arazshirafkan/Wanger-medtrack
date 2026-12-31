@@ -225,8 +225,12 @@ jobs:
 
           # Independently prove encryption/decryption using a disposable keypair.
           age-keygen -o "$work/disposable-identity.txt" 2> "$work/disposable-recipient.txt"
-          disposable_recipient="$(awk '/public key:/ {print $NF}' "$work/disposable-recipient.txt")"
-          test -n "$disposable_recipient"
+          disposable_recipient="$(awk 'tolower($0) ~ /public key:/ {print $NF}' "$work/disposable-recipient.txt")"
+          if [[ -z "$disposable_recipient" ]]; then
+            echo "::error::Could not extract the disposable age public recipient from age-keygen output."
+            cat "$work/disposable-recipient.txt"
+            exit 1
+          fi
           age -r "$disposable_recipient" -o "$work/roundtrip.tar.gz.age" "$work/synthetic.tar.gz"
           age -d -i "$work/disposable-identity.txt" -o "$work/roundtrip.tar.gz" "$work/roundtrip.tar.gz.age"
           cmp "$work/synthetic.tar.gz" "$work/roundtrip.tar.gz"
