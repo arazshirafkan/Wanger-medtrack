@@ -25,6 +25,7 @@ The archive contains sensitive health information. Never upload plaintext dumps 
 - The age recipient encryption smoke test passed.
 - The `backup` job was **skipped**. No production database or Storage export was created, and no real backup archive has yet been uploaded.
 - Synthetic end-to-end self-test run `52973821603` passed: synthetic archive encryption/decryption, tar integrity, SHA-256 verification, encrypted R2 upload/download/hash comparison, and test-object deletion. It used a disposable age keypair for the round-trip and did not create a production backup.
+- Dedicated configured-recipient verification run `52977172013` passed on an isolated `backup/age-key-test/**` branch: Supabase read-only connectivity, Storage API authentication, R2 preflight, synthetic archive encryption to the configured public age recipient, encrypted R2 upload/download/hash comparison, and cleanup. The backup job was skipped. It produced encrypted artifact `medtrack-age-key-test-52977172013` (expires 2027-01-03); owner-side decryption with the offline private identity and local checksum verification are still pending.
 - Scheduled backups remain disabled because `BACKUP_ENABLED=false`.
 
 A green preflight proves connectivity and configuration only. It does not prove that a real export, encryption, upload, download, decryption, or restore works.
@@ -121,7 +122,7 @@ The backup is not considered restore-tested until the recovery steps and applica
 - R2 API credentials must remain scoped to this bucket.
 - Client-side age encryption is the primary protection for archive contents. R2 server-side encryption is an additional layer.
 - No lifecycle/retention policy has been configured or verified. Choose a recovery-point policy before enabling daily backups; do not invent a retention period.
-- Verify Supabase SSL enforcement in the dashboard before production use.
+- A read-only database session check on 2026-12-31 observed TLS 1.3 for the active connection. This confirms transport encryption for that connection only; it does not prove that project-wide SSL enforcement is enabled. Verify the enforcement setting in the Supabase dashboard before production use.
 - Keep the age private identity offline and separately backed up.
 - Never store plaintext database dumps or Storage objects in GitHub artifacts or repository history.
 
