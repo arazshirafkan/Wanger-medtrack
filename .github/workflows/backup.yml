@@ -177,7 +177,10 @@ jobs:
 
   self_test:
     needs: preflight
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'self_test' && needs.preflight.result == 'success'
+    if: >-
+      needs.preflight.result == 'success' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.mode == 'self_test') ||
+       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/backup/age-key-test/')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
