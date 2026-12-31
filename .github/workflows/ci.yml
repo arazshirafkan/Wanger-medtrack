@@ -36,7 +36,16 @@ jobs:
           printf 'synthetic storage fixture\n' > "$fixture/storage/object.txt"
           printf 'synthetic backup manifest\n' > "$fixture/backup-manifest.txt"
           bash scripts/create-backup-checksums.sh "$fixture"
-          if grep -q 'SHA256SUMS      - name: Test age post-quantum encryption round trip
+          if grep -q 'SHA256SUMS$' "$fixture/SHA256SUMS"; then
+            echo 'Checksum manifest unexpectedly includes itself.'
+            exit 1
+          fi
+          (cd "$fixture" && sha256sum -c SHA256SUMS)
+          if bash scripts/create-backup-checksums.sh "$RUNNER_TEMP/missing-checksum-fixture" 2>/dev/null; then
+            echo 'Checksum generator accepted a missing directory.'
+            exit 1
+          fi
+      - name: Test age post-quantum encryption round trip
         shell: bash
         run: |
           set -euo pipefail
