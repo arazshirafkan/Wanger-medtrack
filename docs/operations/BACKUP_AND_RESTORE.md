@@ -68,7 +68,7 @@ The workflow is `.github/workflows/backup.yml`.
 
 The manual backup path requires the explicit confirmation input. It does **not** require setting `BACKUP_ENABLED=true`; that variable controls scheduled backups. Keep the variable false during the one-time recovery test.
 
-A successful backup job must show that the database and Storage exports completed, the archive was encrypted, the R2 upload completed, and the remote object size matched the local encrypted archive. A successful upload is still not a proven restore.
+A successful backup job must show that the database and Storage exports completed, the archive was encrypted, the R2 upload completed, the remote object size matched the local encrypted archive, and a fresh download from R2 matched the local encrypted archive's SHA-256. A successful upload is still not a proven restore.
 
 ### Scheduled backups
 - Runs daily at 03:17 UTC only when `BACKUP_ENABLED=true`.
