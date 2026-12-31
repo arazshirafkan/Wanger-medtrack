@@ -25,7 +25,9 @@ jobs:
       - name: Dependency audit
         run: npm audit --audit-level=high
       - name: Validate backup utility syntax
-        run: node --check scripts/backup-supabase-storage.mjs
+        run: |
+          node --check scripts/backup-supabase-storage.mjs
+          bash -n scripts/create-backup-checksums.sh
       - name: Test backup checksum manifest generation
         shell: bash
         run: |
@@ -36,16 +38,7 @@ jobs:
           printf 'synthetic storage fixture\n' > "$fixture/storage/object.txt"
           printf 'synthetic backup manifest\n' > "$fixture/backup-manifest.txt"
           bash scripts/create-backup-checksums.sh "$fixture"
-          if grep -q 'SHA256SUMS$' "$fixture/SHA256SUMS"; then
-            echo 'Checksum manifest unexpectedly includes itself.'
-            exit 1
-          fi
-          (cd "$fixture" && sha256sum -c SHA256SUMS)
-          if bash scripts/create-backup-checksums.sh "$RUNNER_TEMP/missing-checksum-fixture" 2>/dev/null; then
-            echo 'Checksum generator accepted a missing directory.'
-            exit 1
-          fi
-      - name: Test age post-quantum encryption round trip
+          if grep -q 'SHA256SUMS      - name: Test age post-quantum encryption round trip
         shell: bash
         run: |
           set -euo pipefail
@@ -113,12 +106,12 @@ jobs:
               print(f"valid: {path}")
           PY
  "$fixture/SHA256SUMS"; then
-            echo "::error::Checksum manifest unexpectedly includes itself."
+            echo "Checksum manifest unexpectedly includes itself."
             exit 1
           fi
           (cd "$fixture" && sha256sum -c SHA256SUMS)
-          if bash scripts/create-backup-checksums.sh "$RUNNER_TEMP/empty-checksum-fixture" 2>/dev/null; then
-            echo "::error::Checksum generator accepted a missing directory."
+          if bash scripts/create-backup-checksums.sh "$RUNNER_TEMP/missing-checksum-fixture" 2>/dev/null; then
+            echo "Checksum generator accepted a missing directory."
             exit 1
           fi
       - name: Test age post-quantum encryption round trip
