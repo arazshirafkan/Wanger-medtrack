@@ -240,6 +240,14 @@ jobs:
           (cd "$work/verified" && sha256sum -c SHA256SUMS)
           echo "Synthetic archive encryption, decryption, tar integrity, and SHA-256 checks passed."
 
+      - name: Publish synthetic encrypted age-key verification fixture
+        uses: actions/upload-artifact@v4
+        with:
+          name: medtrack-age-key-test-${{ github.run_id }}
+          path: ${{ runner.temp }}/wanger-backup-self-test/configured-recipient.tar.gz.age
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload encrypted synthetic archive, download, and compare
         shell: bash
         env:
