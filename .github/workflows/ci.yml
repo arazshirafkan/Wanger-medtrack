@@ -25,7 +25,28 @@ jobs:
       - name: Dependency audit
         run: npm audit --audit-level=high
       - name: Validate backup utility syntax
-        run: node --check scripts/backup-supabase-storage.mjs
+        run: |
+          node --check scripts/backup-supabase-storage.mjs
+          bash -n scripts/create-backup-checksums.sh
+      - name: Test backup checksum manifest generation
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/backup-checksum-fixture"
+          mkdir -p "$fixture/database" "$fixture/storage"
+          printf 'synthetic database fixture\\n' > "$fixture/database/data.txt"
+          printf 'synthetic storage fixture\\n' > "$fixture/storage/object.txt"
+          printf 'synthetic backup manifest\\n' > "$fixture/backup-manifest.txt"
+          bash scripts/create-backup-checksums.sh "$fixture"
+          if grep -q 'SHA256SUMS$' "$fixture/SHA256SUMS"; then
+            echo "Checksum manifest unexpectedly includes itself."
+            exit 1
+          fi
+          (cd "$fixture" && sha256sum -c SHA256SUMS)
+          if bash scripts/create-backup-checksums.sh "$RUNNER_TEMP/missing-checksum-fixture" 2>/dev/null; then
+            echo "Checksum generator accepted a missing directory."
+            exit 1
+          fi
       - name: Test age post-quantum encryption round trip
         shell: bash
         run: |
@@ -41,7 +62,7 @@ jobs:
           test -n "$age_binary"
           test -n "$age_keygen_binary"
           chmod +x "$age_binary" "$age_keygen_binary"
-          printf 'Wanger MedTrack backup encryption smoke test\n' > "$RUNNER_TEMP/plain.txt"
+          printf 'Wanger MedTrack backup encryption smoke test\\n' > "$RUNNER_TEMP/plain.txt"
           "$age_keygen_binary" -o "$RUNNER_TEMP/test-identity.txt"
           recipient="$("$age_keygen_binary" -y "$RUNNER_TEMP/test-identity.txt")"
           "$age_binary" -r "$recipient" -o "$RUNNER_TEMP/plain.txt.age" "$RUNNER_TEMP/plain.txt"

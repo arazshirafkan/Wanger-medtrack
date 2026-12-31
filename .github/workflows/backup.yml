@@ -12,6 +12,7 @@ on:
         type: choice
         options:
           - preflight
+          - self_test
           - backup
         default: preflight
         required: true
@@ -173,6 +174,104 @@ jobs:
             exit 1
           fi
 
+
+  self_test:
+    needs: preflight
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'self_test' && needs.preflight.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install age with post-quantum recipient support
+        shell: bash
+        run: |
+          set -euo pipefail
+          age_version="v1.4.0"
+          archive="$RUNNER_TEMP/age-linux-amd64.tar.gz"
+          install_dir="$RUNNER_TEMP/age-dist"
+          mkdir -p "$install_dir"
+          curl -fsSL "https://dl.filippo.io/age/${age_version}?for=linux/amd64" -o "$archive"
+          tar -xzf "$archive" -C "$install_dir"
+          age_binary="$(find "$install_dir" -type f -name age -print -quit)"
+          age_keygen_binary="$(find "$install_dir" -type f -name age-keygen -print -quit)"
+          test -n "$age_binary" && test -n "$age_keygen_binary"
+          sudo install -m 0755 "$age_binary" /usr/local/bin/age
+          sudo install -m 0755 "$age_keygen_binary" /usr/local/bin/age-keygen
+
+      - name: Install AWS CLI v2
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v aws >/dev/null 2>&1; then
+            curl -fsSL https://awscli.amazonaws.com/v2/install.sh -o "$RUNNER_TEMP/aws-install.sh"
+            sudo bash "$RUNNER_TEMP/aws-install.sh" --system
+          fi
+
+      - name: Create synthetic backup, encrypt, decrypt, and verify
+        shell: bash
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/wanger-backup-self-test"
+          mkdir -p "$work/input/database" "$work/input/storage"
+          printf 'Wanger MedTrack synthetic backup test only.\n' > "$work/input/backup-manifest.txt"
+          printf 'synthetic_table,id,value\n1,fixture,not-real-data\n' > "$work/input/database/synthetic.csv"
+          printf 'synthetic object bytes, no health information\n' > "$work/input/storage/synthetic-object.txt"
+          bash scripts/create-backup-checksums.sh "$work/input"
+          tar -czf "$work/synthetic.tar.gz" -C "$work/input" .
+          age -r "$BACKUP_AGE_RECIPIENT" -o "$work/configured-recipient.tar.gz.age" "$work/synthetic.tar.gz"
+          test -s "$work/configured-recipient.tar.gz.age"
+
+          # Independently prove encryption/decryption using a disposable keypair.
+          age-keygen -o "$work/disposable-identity.txt" 2> "$work/disposable-recipient.txt"
+          disposable_recipient="$(awk 'tolower($0) ~ /public key:/ {print $NF}' "$work/disposable-recipient.txt")"
+          if [[ -z "$disposable_recipient" ]]; then
+            echo "::error::Could not extract the disposable age public recipient from age-keygen output."
+            cat "$work/disposable-recipient.txt"
+            exit 1
+          fi
+          age -r "$disposable_recipient" -o "$work/roundtrip.tar.gz.age" "$work/synthetic.tar.gz"
+          age -d -i "$work/disposable-identity.txt" -o "$work/roundtrip.tar.gz" "$work/roundtrip.tar.gz.age"
+          cmp "$work/synthetic.tar.gz" "$work/roundtrip.tar.gz"
+          mkdir "$work/verified"
+          tar -xzf "$work/roundtrip.tar.gz" -C "$work/verified"
+          (cd "$work/verified" && sha256sum -c SHA256SUMS)
+          echo "Synthetic archive encryption, decryption, tar integrity, and SHA-256 checks passed."
+
+      - name: Upload encrypted synthetic archive, download, and compare
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_PREFIX: ${{ vars.R2_PREFIX }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/wanger-backup-self-test"
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          prefix="${R2_PREFIX:-wanger-medtrack}"
+          object_key="$prefix/_self-test/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz.age"
+          source="$work/configured-recipient.tar.gz.age"
+          downloaded="$work/downloaded.tar.gz.age"
+          cleanup() {
+            aws s3 rm "s3://$R2_BUCKET/$object_key" --endpoint-url "$endpoint" --only-show-errors >/dev/null 2>&1 || true
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+          local_hash="$(sha256sum "$source" | awk '{print $1}')"
+          aws s3 cp "$source" "s3://$R2_BUCKET/$object_key" --endpoint-url "$endpoint" --only-show-errors
+          aws s3 cp "s3://$R2_BUCKET/$object_key" "$downloaded" --endpoint-url "$endpoint" --only-show-errors
+          remote_hash="$(sha256sum "$downloaded" | awk '{print $1}')"
+          test "$local_hash" = "$remote_hash"
+          echo "R2 synthetic encrypted-object upload/download SHA-256 verification passed."
+          aws s3 rm "s3://$R2_BUCKET/$object_key" --endpoint-url "$endpoint" --only-show-errors
+          echo "Synthetic test object deleted from R2."
+
   backup:
     needs: preflight
     if: >-
@@ -255,7 +354,6 @@ jobs:
           supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/schema.sql
           supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/data.sql --use-copy --data-only
           node scripts/backup-supabase-storage.mjs
-          (cd backup-output && find database storage -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           cat > backup-output/backup-manifest.txt <<EOF
           format=1
           created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -264,6 +362,7 @@ jobs:
           storage_export=storage/
           note=Supabase Auth managed schema and live Auth sessions are not included.
           EOF
+          bash scripts/create-backup-checksums.sh backup-output
 
       - name: Create and encrypt backup archive
         shell: bash
@@ -303,7 +402,17 @@ jobs:
             echo "::error::R2 object size verification failed."
             exit 1
           fi
-          echo "Encrypted backup uploaded and object size verified in Cloudflare R2."
+          downloaded="$RUNNER_TEMP/$(basename "$file").download"
+          aws s3 cp "s3://$R2_BUCKET/$object_key" "$downloaded" \
+            --endpoint-url "$endpoint" --only-show-errors
+          local_hash="$(sha256sum "$file" | awk '{print $1}')"
+          remote_hash="$(sha256sum "$downloaded" | awk '{print $1}')"
+          rm -f "$downloaded"
+          if [[ "$remote_hash" != "$local_hash" ]]; then
+            echo "::error::R2 downloaded archive SHA-256 does not match the local encrypted archive."
+            exit 1
+          fi
+          echo "Encrypted backup uploaded, size-checked, downloaded, and SHA-256 verified in Cloudflare R2."
 
       - name: Remove temporary backup material
         if: always()
