@@ -19,6 +19,7 @@ The archive contains sensitive health information. Never upload plaintext dumps 
 
 - The backup workflow is present and enabled in GitHub Actions.
 - The safe preflight run `52511283883` completed successfully on 2026-12-29.
+- Latest post-hardening preflight run `52978288216` completed successfully on 2026-12-31: configuration, age recipient encryption, PostgreSQL read-only connectivity, Storage API authentication, and temporary R2 write/read/cleanup all passed. The `self_test` and production `backup` jobs were skipped in this run; no production data was exported.
 - PostgreSQL connectivity passed using a read-only `SELECT 1`.
 - Supabase Storage API authentication passed.
 - R2 temporary object upload and size verification passed; the preflight cleanup removes its temporary object.
