@@ -54,6 +54,18 @@ Keep the age private identity offline in at least two secure locations, separate
 
 The workflow is `.github/workflows/backup.yml`.
 
+### Verify the owner's private age identity without production data
+- Run this workflow manually on `main` with mode `self_test`.
+- The successful run publishes a three-day GitHub Actions artifact named `medtrack-age-key-test-<run-id>`. It contains only a synthetic archive encrypted to the configured public recipient; it contains no database records or Storage objects.
+- Download the `.tar.gz.age` file from the workflow run's **Artifacts** section.
+- On the owner's own device, decrypt it with the offline private identity:
+  ```bash
+  age -d -i /secure/path/to/age-identity.txt -o synthetic.tar.gz synthetic.tar.gz.age
+  tar -tzf synthetic.tar.gz
+  ```
+- A successful decryption confirms that the private identity matches the configured GitHub recipient. Do not upload or share the identity file. Delete the downloaded ciphertext and plaintext fixture after verification.
+- The artifact is temporary and expires after three days. It is not a production backup.
+
 ### Safe preflight
 - Pushes to `backup/**` and manual runs in `preflight` mode run connectivity checks.
 - Checks include required configuration, age recipient encryption, PostgreSQL `SELECT 1`, Supabase Storage API authentication, and a temporary R2 write/read/size check/delete.
