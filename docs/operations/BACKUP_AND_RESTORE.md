@@ -122,7 +122,7 @@ The backup is not considered restore-tested until the recovery steps and applica
 - R2 API credentials must remain scoped to this bucket.
 - Client-side age encryption is the primary protection for archive contents. R2 server-side encryption is an additional layer.
 - No lifecycle/retention policy has been configured or verified. Choose a recovery-point policy before enabling daily backups; do not invent a retention period.
-- Verify Supabase SSL enforcement in the dashboard before production use.
+- A read-only database session check on 2026-12-31 observed TLS 1.3 for the active connection. This confirms transport encryption for that connection only; it does not prove that project-wide SSL enforcement is enabled. Verify the enforcement setting in the Supabase dashboard before production use.
 - Keep the age private identity offline and separately backed up.
 - Never store plaintext database dumps or Storage objects in GitHub artifacts or repository history.
 
