@@ -181,6 +181,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
       - name: Install age with post-quantum recipient support
         shell: bash
         run: |
@@ -218,11 +219,7 @@ jobs:
           printf 'Wanger MedTrack synthetic backup test only.\n' > "$work/input/backup-manifest.txt"
           printf 'synthetic_table,id,value\n1,fixture,not-real-data\n' > "$work/input/database/synthetic.csv"
           printf 'synthetic object bytes, no health information\n' > "$work/input/storage/synthetic-object.txt"
-          (cd "$work/input" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
-          if grep -qE "(^|[[:space:]])\*?SHA256SUMS$" "$work/input/SHA256SUMS"; then
-            echo "::error::Checksum manifest must never include itself."
-            exit 1
-          fi
+          bash scripts/create-backup-checksums.sh "$work/input"
           tar -czf "$work/synthetic.tar.gz" -C "$work/input" .
           age -r "$BACKUP_AGE_RECIPIENT" -o "$work/configured-recipient.tar.gz.age" "$work/synthetic.tar.gz"
           test -s "$work/configured-recipient.tar.gz.age"
@@ -357,7 +354,7 @@ jobs:
           supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/schema.sql
           supabase db dump --remote="$SUPABASE_DB_URL" --file backup-output/database/data.sql --use-copy --data-only
           node scripts/backup-supabase-storage.mjs
-          (cd backup-output && find database storage -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          bash scripts/create-backup-checksums.sh backup-output
           cat > backup-output/backup-manifest.txt <<EOF
           format=1
           created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
