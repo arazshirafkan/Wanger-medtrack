@@ -31,7 +31,10 @@ concurrency:
 
 jobs:
   preflight:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.BACKUP_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -286,7 +289,7 @@ jobs:
       always() &&
       ((github.event_name == 'schedule' && vars.BACKUP_ENABLED == 'true') ||
        (github.event_name == 'workflow_dispatch' && inputs.mode == 'backup' && inputs.confirm_production_export == true)) &&
-      (needs.preflight.result == 'success' || github.event_name == 'schedule')
+      needs.preflight.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
