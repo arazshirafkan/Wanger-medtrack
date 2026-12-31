@@ -402,7 +402,17 @@ jobs:
             echo "::error::R2 object size verification failed."
             exit 1
           fi
-          echo "Encrypted backup uploaded and object size verified in Cloudflare R2."
+          downloaded="$RUNNER_TEMP/$(basename "$file").download"
+          aws s3 cp "s3://$R2_BUCKET/$object_key" "$downloaded" \
+            --endpoint-url "$endpoint" --only-show-errors
+          local_hash="$(sha256sum "$file" | awk '{print $1}')"
+          remote_hash="$(sha256sum "$downloaded" | awk '{print $1}')"
+          rm -f "$downloaded"
+          if [[ "$remote_hash" != "$local_hash" ]]; then
+            echo "::error::R2 downloaded archive SHA-256 does not match the local encrypted archive."
+            exit 1
+          fi
+          echo "Encrypted backup uploaded, size-checked, downloaded, and SHA-256 verified in Cloudflare R2."
 
       - name: Remove temporary backup material
         if: always()
