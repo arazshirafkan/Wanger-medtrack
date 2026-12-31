@@ -34,78 +34,11 @@ jobs:
           set -euo pipefail
           fixture="$RUNNER_TEMP/backup-checksum-fixture"
           mkdir -p "$fixture/database" "$fixture/storage"
-          printf 'synthetic database fixture\n' > "$fixture/database/data.txt"
-          printf 'synthetic storage fixture\n' > "$fixture/storage/object.txt"
-          printf 'synthetic backup manifest\n' > "$fixture/backup-manifest.txt"
+          printf 'synthetic database fixture\\n' > "$fixture/database/data.txt"
+          printf 'synthetic storage fixture\\n' > "$fixture/storage/object.txt"
+          printf 'synthetic backup manifest\\n' > "$fixture/backup-manifest.txt"
           bash scripts/create-backup-checksums.sh "$fixture"
-          if grep -q 'SHA256SUMS      - name: Test age post-quantum encryption round trip
-        shell: bash
-        run: |
-          set -euo pipefail
-          age_version="v1.4.0"
-          archive="$RUNNER_TEMP/age-linux-amd64.tar.gz"
-          install_dir="$RUNNER_TEMP/age-dist"
-          mkdir -p "$install_dir"
-          curl -fsSL "https://dl.filippo.io/age/${age_version}?for=linux/amd64" -o "$archive"
-          tar -xzf "$archive" -C "$install_dir"
-          age_binary="$(find "$install_dir" -type f -name age -print -quit)"
-          age_keygen_binary="$(find "$install_dir" -type f -name age-keygen -print -quit)"
-          test -n "$age_binary"
-          test -n "$age_keygen_binary"
-          chmod +x "$age_binary" "$age_keygen_binary"
-          printf 'Wanger MedTrack backup encryption smoke test\n' > "$RUNNER_TEMP/plain.txt"
-          "$age_keygen_binary" -o "$RUNNER_TEMP/test-identity.txt"
-          recipient="$("$age_keygen_binary" -y "$RUNNER_TEMP/test-identity.txt")"
-          "$age_binary" -r "$recipient" -o "$RUNNER_TEMP/plain.txt.age" "$RUNNER_TEMP/plain.txt"
-          "$age_binary" -d -i "$RUNNER_TEMP/test-identity.txt" -o "$RUNNER_TEMP/restored.txt" "$RUNNER_TEMP/plain.txt.age"
-          cmp "$RUNNER_TEMP/plain.txt" "$RUNNER_TEMP/restored.txt"
-      - name: Validate AWS CLI v2 installation
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v aws >/dev/null 2>&1; then
-            curl -fsSL https://awscli.amazonaws.com/v2/install.sh -o "$RUNNER_TEMP/aws-install.sh"
-            sudo bash "$RUNNER_TEMP/aws-install.sh" --system
-          fi
-          aws --version
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      - uses: denoland/setup-deno@v2
-      - name: Install Deno dependencies
-        run: deno install
-      - name: Test AI and reminder security policies
-        run: |
-          deno test supabase/functions/ai-assistant/safety.test.ts
-          deno test supabase/functions/process-reminders/policy.test.ts
-          deno test supabase/functions/process-reminders/repeat_test.ts
-      - name: Type-check Supabase Edge Functions
-        run: deno check supabase/functions/ai-assistant/index.ts supabase/functions/process-reminders/index.ts supabase/functions/delete-account/index.ts
-
-  native-swift-syntax:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: "6.2.1"
-      - name: Parse native iOS Swift sources
-        run: swiftc -frontend -parse native/ios/MedTrackApp.swift native/ios/MedTrackAlarmPlugin.swift native/ios/NativeAlarmSession.swift native/ios/MedTrackAlarmIntents.swift native/ios/MedTrackAlarmAttributes.swift native/ios/MedTrackAlarmWidget.swift
-      - name: Test AlarmKit ISO-8601 date parsing
-        run: swift native/ios/Tests/DateParserSmoke.swift
-      - name: Validate Xcode project structure
-        run: plutil -lint native/ios/WangerMedTrack.xcodeproj/project.pbxproj
-      - name: Validate native property lists
-        run: |
-          python3 - <<'PY'
-          import plistlib
-          for path in ("native/ios/Info.plist", "native/ios/Widget-Info.plist", "native/ios/PrivacyInfo.xcprivacy"):
-              with open(path, "rb") as file:
-                  plistlib.load(file)
-              print(f"valid: {path}")
-          PY
- "$fixture/SHA256SUMS"; then
+          if grep -q 'SHA256SUMS$' "$fixture/SHA256SUMS"; then
             echo "Checksum manifest unexpectedly includes itself."
             exit 1
           fi
@@ -129,7 +62,7 @@ jobs:
           test -n "$age_binary"
           test -n "$age_keygen_binary"
           chmod +x "$age_binary" "$age_keygen_binary"
-          printf 'Wanger MedTrack backup encryption smoke test\n' > "$RUNNER_TEMP/plain.txt"
+          printf 'Wanger MedTrack backup encryption smoke test\\n' > "$RUNNER_TEMP/plain.txt"
           "$age_keygen_binary" -o "$RUNNER_TEMP/test-identity.txt"
           recipient="$("$age_keygen_binary" -y "$RUNNER_TEMP/test-identity.txt")"
           "$age_binary" -r "$recipient" -o "$RUNNER_TEMP/plain.txt.age" "$RUNNER_TEMP/plain.txt"
