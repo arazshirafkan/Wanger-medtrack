@@ -23,12 +23,13 @@
 
 ## Backup and recovery
 Follow [Encrypted Off-site Backup and Restore](../operations/BACKUP_AND_RESTORE.md).
-- The safe backup preflight passed on 2026-12-29: database `SELECT 1`, Storage API authentication, age recipient encryption, and R2 temporary write/read/size/delete.
+- The safe backup preflight passed on 2026-12-29 (run `52511283883`): database `SELECT 1`, Storage API authentication, age recipient encryption, and R2 temporary write/read/size/delete.
+- The synthetic end-to-end backup self-test passed on 2026-12-31 (run `52973821603`), including disposable-key encryption/decryption, archive integrity/checksums, and R2 encrypted-object upload/download/hash/delete. No production export was performed.
 - No real production backup has been created yet. The backup job was skipped in that successful preflight run.
 - Manual backup requires selecting `backup` and explicitly confirming `confirm_production_export`; it can run while `BACKUP_ENABLED=false`.
 - Scheduled backup remains disabled until a real encrypted archive has been downloaded, decrypted, integrity-checked, and recovery-tested, and retention/SSL settings are reviewed.
 - The archive does not include Supabase-managed Auth state, Storage database internals, Vault, Edge Functions, Cron, OAuth configuration, or all project settings. It is not a full-project image.
-- The selected recovery target for the one-time test is the existing MedTrack project. Do not drop or recreate Supabase-managed schemas or run unreviewed role/SQL dumps. Use a reviewed application-schema/data recovery plan.
+- The only permitted recovery target for any drill is a separate, isolated Supabase Staging project with its own project reference and credentials. Never restore into the existing MedTrack Production project. Do not drop or recreate Supabase-managed schemas or run unreviewed role/SQL dumps. Use a reviewed application-schema/data recovery plan.
 
 ## Notification acceptance
 1. Sign in to the published app on a supported browser/device.
