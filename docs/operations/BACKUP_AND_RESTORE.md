@@ -25,6 +25,7 @@ The archive contains sensitive health information. Never upload plaintext dumps 
 - The age recipient encryption smoke test passed.
 - The `backup` job was **skipped**. No production database or Storage export was created, and no real backup archive has yet been uploaded.
 - Synthetic end-to-end self-test run `52973821603` passed: synthetic archive encryption/decryption, tar integrity, SHA-256 verification, encrypted R2 upload/download/hash comparison, and test-object deletion. It used a disposable age keypair for the round-trip and did not create a production backup.
+- Dedicated configured-recipient verification run `52977172013` passed on an isolated `backup/age-key-test/**` branch: Supabase read-only connectivity, Storage API authentication, R2 preflight, synthetic archive encryption to the configured public age recipient, encrypted R2 upload/download/hash comparison, and cleanup. The backup job was skipped. It produced encrypted artifact `medtrack-age-key-test-52977172013` (expires 2027-01-03); owner-side decryption with the offline private identity and local checksum verification are still pending.
 - Scheduled backups remain disabled because `BACKUP_ENABLED=false`.
 
 A green preflight proves connectivity and configuration only. It does not prove that a real export, encryption, upload, download, decryption, or restore works.
